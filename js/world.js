@@ -129,6 +129,7 @@ export class World {
     let sg = null; if (s.signs.length) { sg = this.signMesh(s.signs); this.group.add(sg); }
     if (s.gv.p.length) this.group.add(sg = juntos(sg, this.vitrais(s)));
     (this.lampL ||= []).push(...s.lamps); s.cols.forEach(c => this.addCol(c)); s.loot.forEach(l => { l.site = this.sites.length; this.loot.push(l); });
+    (this.vidroL ||= []).push(...s.vidros);
     s.builds.forEach((b, i) => { b.loot = s.loot.slice(b.loot0, s.builds[i + 1]?.loot0); b.site = this.sites.length; this.builds.push(b); });
     { const D = new Map(); for (const q of s.pecas) { const k = q.b >= 0 ? 'b' + q.b : Math.floor(q.x / 24) + ',' + Math.floor(q.z / 24); let g = D.get(k); if (!g) D.set(k, g = { L: [], alc: q.b >= 0 ? 30 : 75 }); g.L.push(q); } for (const g of D.values()) { const c = i => { const v = g.L.map(q => q['xyz'[i]]); return (Math.min(...v) + Math.max(...v)) / 2; }; g.x = c(0); g.y = c(1); g.z = c(2); g.r = Math.max(...g.L.map(q => Math.hypot(q.x - g.x, q.z - g.z))); (this.moveisL ||= []).push(g); } }
     this.sites.push({ x, z, r, near, far, inn, sg });

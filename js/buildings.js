@@ -10,7 +10,7 @@ export const SIGNS = ['SALOON', 'IGREJA', 'HOSPITAL', 'XERIFE', 'BANCO', 'ARMAZ√
 
 // Um lugar no mundo onde se constr√≥i: guarda malhas (perto, longe, interior), colisores e loot.
 export class Site {
-  constructor(seed) { this.r = rng(seed); this.g = new G(this.r); this.far = new G(rng(seed + 1)); this.gi = new G(rng(seed + 2)); this.gv = new G(rng(seed + 3)); this.raios = []; this.fiosL = []; for (const g of [this.g, this.far, this.gi]) g.kind = 1; this.signs = []; this.pecas = []; this.lamps = []; this.cols = []; this.loot = []; this.builds = []; }
+  constructor(seed) { this.r = rng(seed); this.g = new G(this.r); this.far = new G(rng(seed + 1)); this.gi = new G(rng(seed + 2)); this.gv = new G(rng(seed + 3)); this.raios = []; this.fiosL = []; for (const g of [this.g, this.far, this.gi]) g.kind = 1; this.signs = []; this.pecas = []; this.lamps = []; this.cols = []; this.loot = []; this.builds = []; this.vidros = []; }
   at(x, y, z, k, fn) {
     const o = this.o, c = [1, 0, -1, 0], s = [0, 1, 0, -1];
     const K = ((o ? o.k : 0) + k + 8) % 4, P = o ? this.w(x, y, z) : [x, y, z];
@@ -59,6 +59,7 @@ export class Site {
       for (const s of [o[0] - .06, o[1] + .06]) { bx(this.g, s, vm, .16, hh, T, F); bx(this.far, s, vm, .16, hh, T, F); }
       bx(this.g, c, o[3] + .08, w + .34, .2, T + .04, F); bx(this.g, c, o[3] + .21, w + .5, .07, .24, F, t / 2 + .1); bx(this.far, c, o[3] + .1, w + .4, .26, T + .04, F);
       if (!door) {
+        if (!this.semVidro && o.vidro !== false) { const p = X ? this.w(c, vm, fixed) : this.w(fixed, vm, c); this.vidros.push({ x: p[0], y: p[1], z: p[2], e: X === !(this.o.k & 1) ? 0 : 1, w: w - .1, h: hh - .1 }); }
         bx(this.g, c, o[2] - .05, w + .42, .11, T + .16, F); for (const s of [-w * .36, w * .36]) bx(this.g, c + s, o[2] - .19, .1, .18, .16, F, t / 2 + .09);
         bx(this.g, c, vm, .06, hh, .08, F); bx(this.g, c, vm, w, .06, .08, F); for (const s of [o[0] + .04, o[1] - .04]) bx(this.g, s, vm, .05, hh, .1, F); for (const v of [o[2] + .03, o[3] - .03]) bx(this.g, c, v, w, .05, .1, F);
         // venezianas abertas, com travessas em relevo

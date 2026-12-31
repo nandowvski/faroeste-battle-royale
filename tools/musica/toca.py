@@ -1,5 +1,5 @@
 # Toca uma partitura (MIDI) com amostras gravadas de instrumentos de verdade (VCSL, CC0) e grava a música e a lista de notas que o jogo usa para mexer as teclas.
-# uso: python toca.py piano <vcsl> <saida.mp3> <saida.notas> <ganho de andamento> <midi> [midi...]
+# uso: python toca.py piano <vcsl> <saida.mp3> <saida.notas> <ganho de andamento> <midi> [midi...]   ou   python toca.py hino igreja|igrejona <vcsl> <saida.mp3>
 import sys, struct, os, re, subprocess, wave, random, numpy as np
 SR = 44100; NOTAS = {'C': 0, 'C#': 1, 'D': 2, 'D#': 3, 'E': 4, 'F': 5, 'F#': 6, 'G': 7, 'G#': 8, 'A': 9, 'A#': 10, 'B': 11}
 def midi(p):  # [(segundo, nota, força, duração)]
@@ -60,4 +60,56 @@ def piano(v, saida, notas, and_, ps):
     N.sort(); K = [(int(t * 1000), n - 20, min(255, int(dd * 100))) for t, n, dd, u in N if 1 <= n - 20 <= 88]; open(notas, 'wb').write(b''.join(struct.pack('<IBBH', t, k, d, 0) for t, k, d in K)); print(len(K), 'notas', round(t0), 's')
 def wave_(saida, M):
     w = wave.open(saida + '.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(M, -1, 1) * 32700).astype('<i2').tobytes()); w.close(); subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', saida + '.wav', '-codec:a', 'libmp3lame', '-b:a', '96k', saida]); os.remove(saida + '.wav'); print(saida, os.path.getsize(saida) // 1024, 'KB')
-if __name__ == '__main__': piano(sys.argv[2], sys.argv[3], sys.argv[4], float(sys.argv[5]), sys.argv[6:])
+
+# ---------- hinos (melodias de domínio público, arranjo feito aqui): órgão, gaita e harpa ----------
+AC = {'': (0, 4, 7), 'm': (0, 3, 7), '7': (0, 4, 7, 10)}
+def acorde(c): m = re.match(r'([A-G][#b]?)(m|7)?(?:/([A-G][#b]?))?$', c); nn = lambda q: (NOTAS[q[0]] + (q[1:] == '#') - (q[1:] == 'b')) % 12; r = nn(m[1]); return [(r + k) % 12 for k in AC[m[2] or '']], nn(m[3]) if m[3] else r
+def alt(q): m = re.match(r'([A-G][#b]?)(\d)$', q); return (NOTAS[m[1][0]] + (m[1][1:] == '#') - (m[1][1:] == 'b')) + 12 * (int(m[2]) + 1)
+def vozes(mel, tom=0):  # [(nota, tempos, acorde)] -> quatro vozes conduzidas pela menor distância
+    t = 0; S, A, T, B = [], [], [], []; pa, pt, pb = 62, 55, 43
+    for q, d, c in mel:
+        n = alt(q) + tom; cs, bx = acorde(c); cs = [(k + tom) % 12 for k in cs]; bx = (bx + tom) % 12; S.append([t, d, n])
+        al = [k for k in range(53, n) if k % 12 in cs]; a = min(al or [n], key=lambda k: abs(k - pa) + (4 if k > n - 3 else 0)); falta = [k for k in cs[:3] if k not in (n % 12, a % 12)] or cs[:3]
+        te = [k for k in range(46, a + 1) if k % 12 in falta and k < a]; tn = min(te or [a - 5], key=lambda k: abs(k - pt)); b = min([k for k in range(31, 52) if k % 12 == bx], key=lambda k: abs(k - pb) + (3 if k > tn else 0))
+        for V, v in ((A, a), (T, tn), (B, b)):
+            if V and V[-1][2] == v and abs(V[-1][0] + V[-1][1] - t) < .01 and V[-1][1] < 5: V[-1][1] += d
+            else: V.append([t, d, v])
+        pa, pt, pb = a, tn, b; t += d
+    return S, A, T, B, t
+GRACA = [('D4', 1, 'G')] + [x for b in [[('G4', 2, 'G'), ('B4', .5, 'G'), ('G4', .5, 'G')], [('B4', 2, 'G'), ('A4', 1, 'D/F#')], [('G4', 2, 'C'), ('E4', 1, 'C')], [('D4', 2, 'G'), ('D4', 1, 'G/B')], [('G4', 2, 'G'), ('B4', .5, 'G'), ('G4', .5, 'G')], [('B4', 2, 'Em'), ('A4', 1, 'A7')], [('D5', 3, 'D')], [('D5', 2, 'D7'), ('B4', 1, 'G')], [('D5', 2, 'G'), ('B4', .5, 'G'), ('G4', .5, 'G')], [('B4', 2, 'G7/B'), ('A4', 1, 'F')], [('G4', 2, 'C'), ('E4', 1, 'Am')], [('D4', 2, 'G'), ('D4', 1, 'G')], [('G4', 2, 'Em'), ('B4', .5, 'Em'), ('G4', .5, 'Em')], [('B4', 2, 'G/D'), ('A4', 1, 'D7')], [('G4', 3, 'G')], [('G4', 2, 'C/G')]] for x in b]
+COMIGO = [('G4', 2, 'Eb'), ('G4', 1, 'Eb'), ('F4', 1, 'Bb/D'), ('Eb4', 2, 'Cm'), ('Bb4', 2, 'Eb/G'), ('C5', 1, 'Ab'), ('Bb4', 1, 'Eb/G'), ('Bb4', 1, 'Eb'), ('Ab4', 1, 'Bb7'), ('G4', 4, 'Eb'), ('G4', 2, 'Eb'), ('Ab4', 1, 'Bb7/F'), ('Bb4', 1, 'Eb/G'), ('C5', 2, 'Ab'), ('Bb4', 2, 'Eb'), ('Ab4', 1, 'Fm'), ('F4', 1, 'Bb/D'), ('G4', 1, 'Eb'), ('A4', 1, 'F7'), ('Bb4', 4, 'Bb'),
+  ('G4', 2, 'Eb'), ('G4', 1, 'Eb'), ('F4', 1, 'Bb/D'), ('Eb4', 2, 'Cm'), ('Bb4', 2, 'Eb/G'), ('Bb4', 1, 'Eb'), ('Ab4', 1, 'Ab'), ('Ab4', 1, 'Fm'), ('G4', 1, 'C7/E'), ('F4', 4, 'Fm'), ('F4', 2, 'Bb7/D'), ('G4', 1, 'Eb'), ('Ab4', 1, 'Fm'), ('G4', 1, 'Eb/Bb'), ('F4', 1, 'Bb'), ('Eb4', 1, 'Cm'), ('Ab4', 1, 'Ab'), ('G4', 2, 'Eb/Bb'), ('F4', 2, 'Bb7'), ('Eb4', 5, 'Eb')]
+_l1 = [('E4', 1, 'Em'), ('G4', 1, 'Em'), ('B4', 1, 'Em'), ('B4', 1, 'G'), ('B4', 1, 'Em'), ('A4', .5, 'Am'), ('C5', .5, 'Am'), ('B4', .5, 'G/D'), ('A4', .5, 'D'), ('G4', 3, 'G')]; _l2 = [('A4', 1, 'D'), ('B4', 1, 'G'), ('G4', 1, 'Em'), ('E4', 1, 'C'), ('G4', 1, 'Em'), ('A4', .5, 'Am'), ('F#4', .5, 'D'), ('E4', .5, 'Bm'), ('D4', .5, 'Bm'), ('E4', 3, 'Em')]
+VENI = _l1 + _l2 + [('A4', 1, 'Am'), ('A4', 1, 'Am'), ('E4', 1, 'Am'), ('E4', 1, 'C'), ('F#4', 1, 'D'), ('G4', .5, 'G'), ('F#4', .5, 'D'), ('E4', 1, 'Am'), ('D4', 3, 'D')] + [('G4', 1, 'G'), ('A4', 1, 'D'), ('B4', 1, 'Em'), ('B4', 1, 'G'), ('B4', 1, 'Em')] + _l1[5:] + [('D5', 1, 'G'), ('D5', 3, 'D'), ('B4', 1, 'Em'), ('B4', 3, 'Em'), ('B4', 1, 'G')] + _l1[5:] + _l2[:-1] + [('E4', 5, 'Em')]
+def hino(qual, v, saida):
+    a = f'{v}/Aerophones/Edge-blown Aerophones'; h = f'{v}/Chordophones/Composite Chordophones/Folk Harp'; grande = qual == 'igrejona'; R = random.Random(7)
+    man = Banco(f'{a}/Pipe Organ/Loud', 'Rode_', 1) if grande else Banco2(f"{a}/Renaissance Organ/8'", 'RenOrgan', 1); ped = Banco(f'{a}/Pipe Organ/Loud Pedal', 'Rode_', 1) if grande else Banco2(f'{a}/Pipe Organ/Quiet Pedal', 'NT5', 1); suave = Banco2(f'{a}/Pipe Organ/Quiet', 'NT5', 1)
+    gaita = None if grande else Banco(f'{v}/Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/Vib', 'Hohner', 1); harpa = None if grande else Banco2(h, 'EWHarp', 1)
+    M = np.zeros((int(200 * SR), 2), 'f4')
+    def poe(b, t, n, d, g, pan=0, at=.03, so=.16, cent=0):
+        x = b.nota(n, cent + R.gauss(0, 1.5), d + so); m = len(x); e = np.minimum(1, np.arange(m) / (at * SR)).astype('f4'); k = min(m, int(d * SR)); q = m - k
+        if q > 0: e[k:] *= np.cos(np.arange(q) / q * np.pi / 2) ** 2
+        i = int(t * SR); pk = np.abs(x).max() + 1e-6; M[i:i + m] += x * (e[:, None] * g / pk) * np.array([1 - max(0, pan), 1 + min(0, pan)], 'f4')
+    def estrofe(mel, bt, t0, tom=0, modo=0):
+        S, A, T, B, tt = vozes(mel, tom); f = lambda t: t0 + t * bt
+        for V, g, p in ((S, .5 if modo == 0 else .2, .1), (A, .34, -.18), (T, .34, .2)):
+            for t, d, n in V:
+                poe(man, f(t) + R.uniform(0, .012), n, d * bt * .97, g * (.8 if modo else 1), p)
+                if grande and V is S: poe(suave, f(t), n + 12, d * bt * .97, .16, -p)
+        for t, d, n in B: poe(ped, f(t), n, d * bt * .98, .42 if grande else .34, 0, .06, .25)
+        if modo == 1:
+            for t, d, n in S: poe(gaita, f(t) + .02, n + 12 * (n < 60), d * bt * .96, .62, .12, .05, .12)
+            for t, d, c in [(sum(x[1] for x in mel[:i]), mel[i][1], mel[i][2]) for i in range(len(mel))]:
+                cs, bx = acorde(c); k0 = [k for k in range(48, 79) if (k - tom) % 12 in cs]
+                for j in range(int(round(d * 2))): poe(harpa, f(t + j / 2), k0[(j * 2 + int(t * 2)) % max(1, len(k0) - 1)], 1.6, .2 * R.uniform(.8, 1.1), -.3 + .1 * (j % 3), .002, .9)
+        return t0 + tt * bt
+    t = .4
+    if grande: t = estrofe(VENI, 60 / 63, t); fim = t + 3.5
+    else: t = estrofe(GRACA, 60 / 76, t); t = estrofe(GRACA, 60 / 76, t, 0, 1); t = estrofe(COMIGO, 60 / 80, t + .6, -1, 0); fim = t + 2
+    M = M[:int(fim * SR)]; g = np.random.default_rng(3); T60 = 3.6 if grande else 1.5; n = int(T60 * SR); u = np.arange(n) / SR; ir = g.standard_normal((n, 2)) * np.exp(-6.9 * u / T60)[:, None]; k = 1 - np.exp(-2 * np.pi * 3800 / SR)
+    from numpy.fft import rfft, irfft
+    N = 1 << int(np.ceil(np.log2(len(M) + n))); fq = np.fft.rfftfreq(N, 1 / SR); lp = 1 / (1 + (fq / 3200) ** 2) * (fq / (fq + 120)); W = np.stack([irfft(rfft(M[:, c], N) * rfft(ir[:, c], N) * lp, N)[:len(M)] for c in (0, 1)], 1); W *= np.sqrt((M ** 2).mean() / (W ** 2).mean()); M = M + W * (.85 if grande else .38)
+    M /= np.percentile(np.abs(M), 99.9) * 1.2; M = np.tanh(M); m = int(1.8 * SR); M[-m:] *= (np.cos(np.arange(m) / m * np.pi / 2) ** 2)[:, None]; wave_(saida, M); print(qual, round(fim), 's')
+class Banco2(Banco):  # nomes com sufixo depois da nota
+    def __init__(s, dir, filtro, oit=0): s.A = {}; s.L = {}; [s.L.__setitem__(NOTAS[m[1]] + 12 * (int(m[2]) + 1 + oit), os.path.join(dir, f)) for f in sorted(os.listdir(dir)) if f.startswith(filtro) and (m := re.search(r'_([A-G]#?)(-?\d)_', f))]; s.K = sorted(s.L)
+if __name__ == '__main__': hino(sys.argv[2], sys.argv[3], sys.argv[4]) if sys.argv[1] == 'hino' else piano(sys.argv[2], sys.argv[3], sys.argv[4], float(sys.argv[5]), sys.argv[6:])
