@@ -49,7 +49,6 @@ const R = (x, y, w, h, c, r = 1) => `<rect x="${x}" y="${y}" width="${w}" height
 const longa = (metal, extra = '') => arma(R(30, 27, 34, 3.5, metal) + R(34, 31, 22, 2.5, '#4a4850') + extra, R(22, 27, 16, 8, '#5b5a60', 2), '<path d="M23 28L2 33v10l8-1 14-8z" fill="#8a4626"/>');
 export const ITENS = {
   revolver: arma(R(32, 24, 28, 5, '#8d8b92') + R(56, 21, 3, 3, '#8d8b92'), R(20, 22, 16, 11, '#6e6c72', 3) + R(24, 24, 9, 7, '#a7a5ab', 2) + '<path d="M27 33q2 9 9 2" fill="none" stroke="#8d8b92" stroke-width="2"/>', '<path d="M21 28L10 47q4 5 10 2l8-17z" fill="#8a4626"/>'),
-  rifle: longa('#8d8b92', R(33, 35, 7, 10, '#3f3d44')),
   winchester: longa('#8d8b92', R(36, 30, 14, 5, '#a8652f') + '<path d="M26 35q0 9 10 5" fill="none" stroke="#c9a04a" stroke-width="2.500"/>'),
   escopeta: arma(R(30, 25.500, 32, 3.200, '#8d8b92') + R(30, 29.500, 32, 3.200, '#6e6c72') + R(34, 32.500, 15, 4, '#8a4626', 2), R(20, 25, 13, 10, '#5b5a60', 2) + '<path d="M21 35q2 6 9 0" fill="none" stroke="#c9a04a" stroke-width="2"/>', '<path d="M21 27L2 34v10l8-1 12-8z" fill="#8a4626"/>'),
   dinamite: `<g transform="rotate(20 32 32)">${R(20, 20, 8, 34, '#b23a2c', 3)}${R(29, 18, 8, 36, '#cc4a36', 3)}${R(38, 20, 8, 34, '#a33326', 3)}${R(19, 32, 28, 6, '#d8b56a')}<path d="M33 18q0-10 10-10" stroke="#5a4a3a" stroke-width="2" fill="none"/><circle cx="45" cy="8" r="3.500" fill="#ffc14a"/></g>`,

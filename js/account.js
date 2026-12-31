@@ -1,25 +1,25 @@
 // Conta, perfil, loja, amigos, presença e convites. Sem conta, o perfil fica só neste navegador.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { HATS, JACKETS, REVOLVERS, GEAR, PACKS, CHARS, RIFLES, BETA, PREMIO_NIVEL, MOEDAS_ABATE, moedasDaVaga, levelOf, comEfeito, ofertaAtual } from './data.js';
+import { HATS, JACKETS, REVOLVERS, GEAR, PACKS, CHARS, BETA, PREMIO_NIVEL, MOEDAS_ABATE, moedasDaVaga, levelOf, comEfeito, ofertaAtual } from './data.js';
 
 const client = globalThis.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY) ?? null;
 const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const gravar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 // quem entra ganha 2.000 moedas, mais 1.000 enquanto durar a beta (o banco dá o mesmo a quem cria conta)
-const NOVO = () => ({ nick: 'Forasteiro', login: '', xp: 0, moedas: 3000, bonus: 1, personagem: 'cowboy', chapeu: null, revolver: 'cano_longo', coldre: false, bandoleira: false, rifle: 'padrao', equip: {}, itens: [...BETA] });
+const NOVO = () => ({ nick: 'Forasteiro', login: '', xp: 0, moedas: 3000, bonus: 1, personagem: 'cowboy', chapeu: null, revolver: 'cano_longo', coldre: false, bandoleira: false, equip: {}, itens: [...BETA] });
 const ouvintes = { muda: new Set(), convite: new Set() };
 const online = new Map(); let canalPresenca = null, canalConvites = null, meuStatus = 'No menu', ultimoPremio = 0;
 const emitir = tipo => ouvintes.muda.forEach(f => f(account, tipo));
 const falha = m => { throw new Error(m); };
 
 // 'hat:cowboy@123' é o Chapéu de Cowboy com os efeitos da oferta 123 da loja
-export const partes = id => { const [t, q] = id.split(':'), [k, o] = q.split('@'), b = k.split('-')[0]; return { t, q, k, o, vaga: t === 'gear' ? b : t, tipo: t === 'gear' ? b : ['rev', 'rifle', 'win', 'esc'].includes(t) ? 'arma' : t }; };
+export const partes = id => { const [t, q] = id.split(':'), [k, o] = q.split('@'), b = k.split('-')[0]; return { t, q, k, o, vaga: t === 'gear' ? b : t, tipo: t === 'gear' ? b : ['rev', 'win', 'esc'].includes(t) ? 'arma' : t }; };
 // os efeitos do pacote beta são sorteados uma vez para cada jogador
 const sorteio = () => { const s = String(account.profile.id || account.profile.sorte || 0); let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) >>> 0; return h % 1e6; };
 export const semente = id => { const { o } = partes(id); return o ? 'L' + o : BETA.includes(id) ? 'L' + sorteio() : null; };
-const LOJA = { hat: HATS, jaq: JACKETS, rev: REVOLVERS, gear: GEAR, pack: PACKS, rifle: RIFLES };
+const LOJA = { hat: HATS, jaq: JACKETS, rev: REVOLVERS, gear: GEAR, pack: PACKS };
 export const catalogo = id => { const { t, k, tipo } = partes(id), it = LOJA[t]?.[k]; return it ? t === 'pack' ? it : comEfeito(it, tipo, semente(id)) : null; };
-const vestido = p => { if (!p.equip || !Object.keys(p.equip).length) p.equip = { ...(p.chapeu && { hat: p.chapeu }), ...(p.revolver && p.revolver !== 'cano_longo' && { rev: p.revolver }), ...(p.rifle && p.rifle !== 'padrao' && { rifle: p.rifle }), ...(p.coldre && { coldre: 'coldre' }), ...(p.bandoleira && { bandoleira: 'bandoleira' }) }; return p; };
+const vestido = p => { if (!p.equip || !Object.keys(p.equip).length) p.equip = { ...(p.chapeu && { hat: p.chapeu }), ...(p.revolver && p.revolver !== 'cano_longo' && { rev: p.revolver }), ...(p.coldre && { coldre: 'coldre' }), ...(p.bandoleira && { bandoleira: 'bandoleira' }) }; return p; };
 
 async function rpc(nome, args) {
   const { data, error } = await client.rpc(nome, args);
@@ -117,7 +117,7 @@ export const account = {
     const { t, q, vaga } = partes(id), p = this.profile, e = p.equip;
     if (!this.tem(id) || t === 'pack') falha('Você não tem este item.');
     if (id === 'rev:cano_longo' || e[vaga] === q) delete e[vaga]; else e[vaga] = q;
-    const b = v => e[v]?.split('@')[0]; p.chapeu = b('hat') || null; p.revolver = b('rev') || 'cano_longo'; p.rifle = b('rifle') || 'padrao'; p.coldre = !!e.coldre; p.bandoleira = !!e.bandoleira;
+    const b = v => e[v]?.split('@')[0]; p.chapeu = b('hat') || null; p.revolver = b('rev') || 'cano_longo'; p.coldre = !!e.coldre; p.bandoleira = !!e.bandoleira;
     guardar();
   },
   async personagem(id) {
