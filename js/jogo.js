@@ -3,7 +3,7 @@
 import { THREE } from './geo.js';
 import { ARENA, HALF, TOWNS } from './world.js';
 import { rota, coberto, livreProximo } from './rota.js';
-import { WEAPONS, AMMO, HATS, JACKETS, GEAR, BOTNAMES, CHARS, PREMIOS, PREMIO, PREMIO_MAX, DIFS, RAR, REVOLVERS, RIFLES, doGear, comPoder } from './data.js';
+import { WEAPONS, AMMO, HATS, JACKETS, GEAR, BOTNAMES, CHARS, PREMIOS, PREMIO, PREMIO_MAX, DIFS, RAR, REVOLVERS, RIFLES, doGear, comEfeito } from './data.js';
 import { Rig, HorseRig } from './anim.js';
 import { itemGeo, weaponGeo, hatGeo, muzzle, COATS } from './models.js';
 import { CHARMAT } from './render.js';
@@ -19,14 +19,14 @@ export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drin
 export const ARMAS = Object.keys(WEAPONS);
 export const frente = (yaw, p = 0) => [-Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)];
 const G_ = (t, r) => GEAR[t + (r ? '-' + r : '')];
-const DADOS = { jaqueta: it => comPoder(JACKETS[it.id], 'jaq', it.s), chapeu: it => comPoder(HATS[it.id], 'hat', it.s), bandoleira: it => comPoder(G_('bandoleira', it.r), 'bandoleira', it.s), coldre: it => comPoder(G_('coldre', it.r), 'coldre', it.s), esporas: it => comPoder(G_('esporas', it.r), 'esporas', it.s) };
+const DADOS = { jaqueta: it => comEfeito(JACKETS[it.id], 'jaq', it.s), chapeu: it => comEfeito(HATS[it.id], 'hat', it.s), bandoleira: it => comEfeito(G_('bandoleira', it.r), 'bandoleira', it.s), coldre: it => comEfeito(G_('coldre', it.r), 'coldre', it.s), ...Object.fromEntries(['esporas', 'kit', 'cantilm'].map(t => [t, it => comEfeito(G_(t, it.r), t, it.s)])) };
 export const raridade = it => it.t === 'arma' ? (WEAPONS[it.id].rare ? 1 : 0) : DADOS[it.t]?.(it)?.rar ?? -1;
 export const nomeItem = it => it.t === 'arma' ? WEAPONS[it.id].name : it.t === 'mun' ? `${AMMO[it.id].name} (${it.n})` : DADOS[it.t] ? `${DADOS[it.t](it).name}${raridade(it) > 0 ? ` (${RAR[raridade(it)]})` : ''}` : ({ bandagem: 'Bandagem', cantil: 'Cantil', bife: 'Bife', dinamite: 'Dinamite' })[it.t] + (it.n > 1 ? ` (${it.n})` : '');
 // o que o item dá a mais, em poucas palavras
 const pc = v => `+${Math.round(v * 100)}%`;
-export const bonusItem = it => { if (it.t === 'arma') { const w = WEAPONS[it.id]; return w.rare ? comPoder(w, 'arma', it.s).txt : `Dano ${w.dmg}${w.chumbos ? ' × ' + w.chumbos : ''}`; } return DADOS[it.t] ? DADOS[it.t](it).txt : { bandagem: '+50 de vida', bife: '+50 de vida', cantil: '+20% de fôlego extra', dinamite: 'Dano em área' }[it.t] || ''; };
+export const bonusItem = it => { if (it.t === 'arma') { const w = WEAPONS[it.id]; return w.rare ? comEfeito(w, 'arma', it.s).txt : `Dano ${w.dmg}${w.chumbos ? ' × ' + w.chumbos : ''}`; } return DADOS[it.t] ? DADOS[it.t](it).txt : { bandagem: '+50 de vida', bife: '+50 de vida', cantil: '+20% de fôlego extra', dinamite: 'Dano em área' }[it.t] || ''; };
 export const bonusCavalo = h => [h.mult > 1 ? `${pc(h.mult - 1)} de velocidade` : '', h.max > 200 ? `${pc(h.max / 200 - 1)} de vida (${h.max})` : '', h.est ? `${pc(h.est)} de fôlego` : ''].filter(Boolean);
-const geoItem = it => it.t === 'arma' ? weaponGeo(it.id, it.skin) : it.t === 'mun' ? itemGeo('municao_' + it.id) : it.t === 'jaqueta' ? itemGeo('jaqueta_' + it.id.split('-')[0]) : it.t === 'chapeu' ? hatGeo(it.id) : itemGeo(it.t);
+const geoItem = it => it.t === 'arma' ? weaponGeo(it.id, it.skin) : it.t === 'mun' ? itemGeo('municao_' + it.id) : it.t === 'jaqueta' ? itemGeo('jaqueta_' + it.id.split('-')[0]) : it.t === 'chapeu' ? hatGeo(it.id) : itemGeo({ kit: 'bandagem', cantilm: 'cantil' }[it.t] || it.t);
 
 const BOCA = [[16, 50, 45, 41, 33, 29, 22, 35, 28, 37, 26, 40, 41, 26, 43, 42, 30, 46, 42, 49, 59, 53, 61, 52, 49, 48, 44, 40, 40, 20, 21, 17, 5, 2], [17, 58, 52, 37, 33, 33, 42, 52, 33, 43, 35, 47, 47, 41, 47, 38, 40, 44, 38, 37, 43, 33, 42, 37, 38, 35, 38, 33, 27, 21, 18, 24, 8, 11, 7]];
 export class Jogo {
@@ -43,10 +43,10 @@ export class Jogo {
     const nomes = [...BOTNAMES].sort(() => r() - .5), chs = Object.keys(CHARS); let id = 0;
     for (let i = 0; i < total; i++) {
       const h = H[i], time = Math.min(nT - 1, Math.floor(i / tam)), c = pts[time], a = i % tam * 2.4 + 1, x = c.x + Math.cos(a) * 2.6, z = c.z + Math.sin(a) * 2.6, ch = h?.char || r.pick(chs);
-      this.novo({ id: id++, peer: h?.peer || null, bot: !h, nome: h?.nome || nomes[i % nomes.length], time, x, z, yaw: r() * TAU, char: ch, hat: h ? h.hat || '' : CHARS[ch].hat, skin: h?.skin || 'cano_longo', rifle: h?.rifle || 'padrao', gear: h?.gear || '', jaqueta: h?.jaqueta || '', esp: h?.esp || 0, pod: { ...h?.pod }, ws: null, hab: r() });
+      this.novo({ id: id++, peer: h?.peer || null, bot: !h, nome: h?.nome || nomes[i % nomes.length], time, x, z, yaw: r() * TAU, char: ch, hat: h ? h.hat || '' : CHARS[ch].hat, skin: h?.skin || 'cano_longo', rifle: h?.rifle || 'padrao', gear: h?.gear || '', jaqueta: h?.jaqueta || '', esp: h?.esp || 0, kit: h?.kit || 0, cantilm: h?.cantilm || 0, pod: { ...h?.pod }, ws: null, hab: r() });
     }
-    // cavalo de cada um + selvagens (alguns 10% mais rápidos e mais resistentes)
-    const co = Object.keys(COATS); let hid = 0; const cav = (x, z, dono) => { const f = r() < (dono === null ? .35 : .12); this.cavalos.push({ id: hid++, x, z, y: W.height(x, z), yaw: r() * TAU, vel: 0, coat: r.pick(co), max: f ? 200 + r.int(1, 2) * 10 : 200, hp: 0, mult: f ? 1.1 : 1, est: dono === null ? r.int(0, 5) * .05 : r.int(0, 2) * .05, dono, r: null, g: null, st: 'livre', t: r() * 9, sel: dono === null }); this.cavalos.at(-1).hp = this.cavalos.at(-1).max; };
+    // cavalo de cada um + selvagens; cada cavalo tem um efeito próprio: velocidade, fôlego (até 20%) ou vida (até 220)
+    const co = Object.keys(COATS); let hid = 0; const cav = (x, z, dono) => { const k = r.int(0, 2), f = r.int(1, dono === null ? 4 : 2) * .05; this.cavalos.push({ id: hid++, x, z, y: W.height(x, z), yaw: r() * TAU, vel: 0, coat: r.pick(co), max: k === 2 ? 200 + Math.min(20, Math.round(f * 200)) : 200, hp: 0, mult: k === 0 ? 1 + f : 1, est: k === 1 ? f : 0, dono, r: null, g: null, st: 'livre', t: r() * 9, sel: dono === null }); this.cavalos.at(-1).hp = this.cavalos.at(-1).max; };
     for (const a of this.atores) cav(a.x + Math.cos(a.id) * 3.5, a.z + Math.sin(a.id) * 3.5, a.id);
     for (let i = 0; i < 26;) { const x = r.range(-1700, 1700), z = r.range(-1700, 1700); if (!W.clear(x, z, 4) || W.blocked(x, z)) continue; cav(x, z, null); i++; }
     // loot: pouco e dentro das casas
@@ -59,7 +59,7 @@ export class Jogo {
     for (const b of W.builds) { if (b.z > 3000) continue; const dx = b.out[0] - b.inn[0], dz = b.out[2] - b.inn[2], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l; const bota = (p, ao, lado, it) => { const x = p[0] + ux * ao - uz * lado, z = p[2] + uz * ao + ux * lado, y = W.ground({ x, y: p[1] + .3, z }); if (Math.abs(y - p[1]) > .8 || !W.livreEm(x, y, z)) return; this.por(it, x, y, z, r() * TAU); };
       const s1 = r() < .5 ? 1 : -1, i1 = this.vestir(r), i2 = this.mantimento(r), a = r(), c = r(); if (a < .7) bota(b.inn, -.5, s1 * 1.3, i1); if (c < .5) bota(b.out, .3, -s1 * 1.5, r() < .5 ? this.vestir(r) : i2); }
   }
-  vestir(r) { const q = r(), s = r(), n = s < .56 ? 0 : s < .84 ? 1 : s < .965 ? 2 : 3, k = r.int(1, 1e9), de = T => r.pick(Object.keys(T).filter(i => T[i].rar === n)); return q < .32 ? { t: 'chapeu', id: de(HATS), s: k } : q < .62 ? { t: 'jaqueta', id: de(JACKETS), s: k } : q < .77 ? { t: 'esporas', r: n, s: k } : q < .89 ? { t: 'bandoleira', r: n, s: k } : { t: 'coldre', r: n, s: k }; }
+  vestir(r) { const q = r(), s = r(), n = s < .56 ? 0 : s < .84 ? 1 : s < .965 ? 2 : 3, k = r.int(1, 1e9), de = T => r.pick(Object.keys(T).filter(i => T[i].rar === n && !T[i].beta)); return q < .32 ? { t: 'chapeu', id: de(HATS), s: k } : q < .62 ? { t: 'jaqueta', id: de(JACKETS), s: k } : q < .7 ? { t: 'esporas', r: n, s: k } : n < 3 && q < .76 ? { t: 'kit', r: n, s: k } : n < 3 && q < .82 ? { t: 'cantilm', r: n, s: k } : q < .89 ? { t: 'bandoleira', r: n, s: k } : { t: 'coldre', r: n, s: k }; }
   mantimento(r) { const q = r(); return q < .45 ? { t: 'bandagem', n: r.int(1, 2) } : q < .7 ? { t: 'dinamite', n: 1 } : { t: 'mun', id: 'rev', n: AMMO.rev.n }; }
   sortear(r, rare) { if (rare) return { t: 'arma', id: r.pick(['revolver_raro', 'rifle_raro', 'winchester_rara', 'escopeta_rara']), s: r.int(1, 1e9) }; const q = r(); return q < .11 ? { t: 'arma', id: 'rifle' } : q < .20 ? { t: 'arma', id: 'winchester' } : q < .29 ? { t: 'arma', id: 'escopeta' } : q < .40 ? { t: 'mun', id: 'rev', n: AMMO.rev.n } : q < .49 ? { t: 'mun', id: 'rifle', n: AMMO.rifle.n } : q < .57 ? { t: 'mun', id: 'win', n: AMMO.win.n } : q < .72 ? { t: 'bandagem', n: r.int(1, 2) } : q < .80 ? { t: 'dinamite', n: r() < .25 ? 2 : 1 } : q < .85 ? { t: 'cantil' } : this.vestir(r); }
   por(it, x, y, z, ry = 0) { const id = this.lid++; this.loot.set(id, { id, it, x, y, z, ry }); return id; }
@@ -73,8 +73,8 @@ export class Jogo {
   vivo(a) { return a.st === 'vivo' || a.st === 'caido'; }
   get vivos() { let n = 0; for (const a of this.atores) if (this.vivo(a) || a.st === 'duelo') n++; return n; }
   aliados(a) { return this.atores.filter(b => b !== a && b.time === a.time); }
-  // poderes do que está vestido e da arma na mão: até 25% por tipo (crítico até 10%), mais os prêmios de abate; no duelo não vale nada
-  pecas(a) { const w = WEAPONS[a.arma]; const q = a.pod; return [comPoder(HATS[a.hat], 'hat', q.hat), comPoder(JACKETS[a.jaqueta], 'jaq', q.jaq), comPoder(doGear(a.gear, 'b'), 'bandoleira', q.bandoleira), comPoder(doGear(a.gear, 'c'), 'coldre', q.coldre), a.esp ? comPoder(G_('esporas', a.esp - 1), 'esporas', q.esporas) : null, w.rare ? comPoder(w, 'arma', a.ws) : w.type === 'rev' ? comPoder(REVOLVERS[a.skin], 'arma', q.rev) : w.type === 'rifle' ? RIFLES[a.rifle] : null]; }
+  // efeitos do que está vestido e da arma na mão: até 25% por tipo, mais os prêmios de abate; no duelo não vale nada
+  pecas(a) { const w = WEAPONS[a.arma]; const q = a.pod; return [comEfeito(HATS[a.hat], 'hat', q.hat), comEfeito(JACKETS[a.jaqueta], 'jaq', q.jaq), comEfeito(doGear(a.gear, 'b'), 'bandoleira', q.bandoleira), comEfeito(doGear(a.gear, 'c'), 'coldre', q.coldre), a.esp ? comEfeito(G_('esporas', a.esp - 1), 'esporas', q.esporas) : null, w.rare ? comEfeito(w, 'arma', a.ws) : w.type === 'rev' ? comEfeito(REVOLVERS[a.skin], 'arma', q.rev) : w.type === 'rifle' ? comEfeito(RIFLES[a.rifle], 'arma', q.rifle) : null, ...['kit', 'cantilm'].map(t => a[t] ? comEfeito(G_(t, a[t] - 1), t, q[t]) : null)]; }
   buff(a, k) { if (a.st === 'duelo') return 0; let v = 0; for (const p of this.pecas(a)) v += p?.buff?.[k] || 0; return Math.min(.25, v) + (a.premios[k] || 0) * PREMIO; }
   // abate: conta e entrega o prêmio surpresa
   abateu(a) { a.abates++; const L = Object.keys(PREMIOS).filter(k => a.premios[k] < PREMIO_MAX); if (!this.fim) this.avisar('premio', { a: a.id, k: L.length ? L[Math.random() * L.length | 0] : null, ab: a.abates }); }
@@ -101,7 +101,7 @@ export class Jogo {
     if (WEAPONS[a.arma].chumbos) return this.chumbo(a, ox, oy, oz, dx, dy, dz, boca);
     const w = WEAPONS[a.arma], q = this.raio(a, ox, oy, oz, dx, dy, dz, w.range); this.ave(a, q, ox, oy, oz, dx, dy, dz); if (q.ave) this.pedir('ave', { i: a.id, n: q.ave }); const kind = this.tipo(q), d = { i: a.id, f: q.fim.map(v => Math.round(v * 100) / 100), k: kind };
     this.ev_fogo(d, boca); if (this.rede) this.host ? this.rede.paraTodos({ k: 'fogo', d }) : this.rede.paraHost({ k: 'fogo', d }); if (this.host) { this.bots.ouviu(a); this.assustar(a); }
-    if (q.alvo || q.cavalo) { let v = w.dmg * (1 + this.buff(a, 'dmg')) * (1 - .45 * clamp((q.d - w.fall) / (w.range - w.fall), 0, 1)); if (q.cabeca) v *= w.head; if (Math.random() < this.critico(a)) v *= 1.5; if (a.bot) v *= this.dif.dano; if (q.cabeca) { if (w.matador) v = Math.max(v, 150); else if (w.tetoCabeca) v = Math.min(v, w.tetoCabeca); } v = Math.round(v); this.pedir('hit', q.alvo ? { i: a.id, a: q.alvo.id, v, c: q.cabeca ? 1 : 0, w: a.arma, p: q.parte } : { i: a.id, h: q.cavalo.id, v, w: a.arma }); return { ...q, v }; } return q;
+    if (q.alvo || q.cavalo) { let v = w.dmg * (1 + this.buff(a, 'dmg')) * (1 - .45 * clamp((q.d - w.fall) / (w.range - w.fall), 0, 1)); if (q.cabeca) v *= w.head; { const c = Math.random() < this.critico(a); if (c) v *= 1.5; if (c || q.cabeca) v *= 1 + this.buff(a, 'critd'); } if (a.bot) v *= this.dif.dano; if (q.cabeca) { if (w.matador) v = Math.max(v, 150); else if (w.tetoCabeca) v = Math.min(v, w.tetoCabeca); } v = Math.round(v); this.pedir('hit', q.alvo ? { i: a.id, a: q.alvo.id, v, c: q.cabeca ? 1 : 0, w: a.arma, p: q.parte } : { i: a.id, h: q.cavalo.id, v, w: a.arma }); return { ...q, v }; } return q;
   }
   // crítico: arma rara + pássaros abatidos, vale em qualquer acerto (x1,5)
   critico(a) { return Math.min(.25, a.aves * .01 + this.buff(a, 'crit')); } // no máximo 25%
@@ -115,7 +115,7 @@ export class Jogo {
     for (let i = 0; i < w.chumbos; i++) { const g = i ? w.cone * (i % 2 ? .45 : 1) * (.8 + Math.random() * .4) : 0, an = i * 2.4 + Math.random() * .5, c = Math.cos(an) * g, s = Math.sin(an) * g; let X = dx + rx * c + ux * s, Y = dy + uy * s, Z = dz + rz * c + uz * s; const l = Math.hypot(X, Y, Z); X /= l; Y /= l; Z /= l; const q = this.raio(a, ox, oy, oz, X, Y, Z, w.range); this.ave(a, q, ox, oy, oz, X, Y, Z); if (q.ave) aves.add(q.ave); q0 ||= q; m.push([...q.fim.map(q2), this.tipo(q)]); const t = q.alvo || q.cavalo; if (!t) continue; const o = T.get(t) || { q, v: 0, c: 0 }; o.v += w.dmg * (1 + this.buff(a, 'dmg')) * (1 - w.perde * clamp((q.d - w.fall) / 22, 0, 1)) * (q.cabeca ? w.head : 1); o.c += q.cabeca ? 1 : 0; T.set(t, o); }
     const d = { i: a.id, f: m[0].slice(0, 3), k: m[0][3], m }; this.ev_fogo(d, boca); if (this.rede) this.host ? this.rede.paraTodos({ k: 'fogo', d }) : this.rede.paraHost({ k: 'fogo', d }); if (this.host) { this.bots.ouviu(a); this.assustar(a); }
     for (const n of aves) this.pedir('ave', { i: a.id, n });
-    for (const [t, o] of T) { const v = Math.max(1, Math.round(o.v * (Math.random() < this.critico(a) ? 1.5 : 1) * (a.bot ? this.dif.dano : 1))); this.pedir('hit', o.q.alvo ? { i: a.id, a: t.id, v, c: o.c >= 4 ? 1 : 0, w: a.arma } : { i: a.id, h: t.id, v, w: a.arma }); } return q0;
+    for (const [t, o] of T) { const v = Math.max(1, Math.round(o.v * (Math.random() < this.critico(a) ? 1.5 * (1 + this.buff(a, 'critd')) : 1) * (a.bot ? this.dif.dano : 1))); this.pedir('hit', o.q.alvo ? { i: a.id, a: t.id, v, c: o.c >= 4 ? 1 : 0, w: a.arma } : { i: a.id, h: t.id, v, w: a.arma }); } return q0;
   }
   ev_fogo(d, boca) {
     const a = this.atores[d.i]; if (!a) return; const w = WEAPONS[a.arma], b = boca || this.boca(a), x = b.x, y = b.y, z = b.z, D = V2.set(d.f[0] - x, d.f[1] - y, d.f[2] - z), L = D.length() || 1; D.divideScalar(L); a.kick = 1; a.spin = w.type === 'rev' ? 0 : 1; a.tiroT = 1.6; if (a.rig) a.rig.flinch = Math.max(a.rig.flinch, 0);
@@ -126,7 +126,7 @@ export class Jogo {
   // ---------- dano (anfitrião) ----------
   ped_hit(d) { const by = this.atores[d.i]; if (d.v > 400) return; if (d.h !== undefined) return this.ferirCavalo(this.cavalos[d.h], d.v, by); this.ferir(this.atores[d.a], d.v, by, d.c, d.w, d.p); }
   ferir(a, v, by, cab, w, parte) {
-    if (!a || !this.vivo(a) || this.fim || this.t < 0) return; v = Math.max(1, Math.round(v * (1 - (w === 'chuva' ? 0 : this.buff(a, 'def'))))); a.hp -= v; if (by && by !== a) by.dano += Math.min(v, v + a.hp); if (a.bot && by) this.bots.apanhou(a, by); const mata = a.hp <= 0;
+    if (!a || !this.vivo(a) || this.fim || this.t < 0) return; v = Math.max(1, Math.round(v * (1 - this.buff(a, w === 'chuva' ? 'tox' : 'def')))); a.hp -= v; if (by && by !== a) by.dano += Math.min(v, v + a.hp); if (a.bot && by) this.bots.apanhou(a, by); const mata = a.hp <= 0;
     this.avisar('dano', { a: a.id, v, b: by?.id ?? null, c: cab ? 1 : 0, w, h: Math.max(0, a.hp), m: mata ? 1 : 0 }); if (!mata) return;
     if (a.st === 'vivo') { a.por = by?.id ?? null; const pe = a.lev < 2 && this.espera(a) < 22 && this.aliados(a).some(b => b.st === 'vivo'); if (pe) { a.hp = 100; if (by && by !== a) this.abateu(by); a.cont = 1; return this.avisar('cai', { a: a.id, b: by?.id ?? null, w, z: parte ?? (w === 'queda' || w === 'dinamite' ? 1 : 0) }); } }
     this.matar(a, by, w);
@@ -224,7 +224,7 @@ export class Jogo {
   }
   umSegundo() {
     const z = this.z; if (this.fim) return; for (const a of this.atores) { if (a.st === 'caido') { a.hp -= 100 / 40; // 40 s caído
-         if (a.hp <= 0) this.matar(a, a.por != null ? this.atores[a.por] : null, 'sangrou'); } if (z && this.vivo(a) && Math.hypot(a.x - z.x, a.z - z.z) > z.r) { a.st === 'caido' ? (a.hp -= z.dano, a.hp <= 0 && this.matar(a, null, 'chuva')) : this.ferir(a, z.dano, null, 0, 'chuva'); } if (a.st === 'duelo' && a.bot && this.t > a.volta) this.ped_duelo({ i: a.id, ok: Math.random() < .5 }); if (a.st === 'duelo' && !a.bot && (a.dt = (a.dt || 0) + 1) > 100) this.ped_duelo({ i: a.id, ok: 0 }); }
+         if (a.hp <= 0) this.matar(a, a.por != null ? this.atores[a.por] : null, 'sangrou'); } if (z && this.vivo(a) && Math.hypot(a.x - z.x, a.z - z.z) > z.r) { a.st === 'caido' ? (a.hp -= z.dano * (1 - this.buff(a, 'tox')), a.hp <= 0 && this.matar(a, null, 'chuva')) : this.ferir(a, z.dano, null, 0, 'chuva'); } if (a.st === 'duelo' && a.bot && this.t > a.volta) this.ped_duelo({ i: a.id, ok: Math.random() < .5 }); if (a.st === 'duelo' && !a.bot && (a.dt = (a.dt || 0) + 1) > 100) this.ped_duelo({ i: a.id, ok: 0 }); }
     if (z && !this.semCav && this.vivos <= 5 && z.r <= 320) this.avisar('semcavalos', {}); this.bots.diretor(); this.conferir();
   }
   quadroAtor(a, dt, fr) {
@@ -236,7 +236,7 @@ export class Jogo {
     const R = a.rig, h = a.cav !== null ? this.cavalos[a.cav] : null; R.setLod(d > 38 ? 1 : 0); const vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(p.x, p.y + 1.2, p.z), 1.6)); R.group.visible = vis; if (h) { const f = frente(h.yaw), k = a.gar ? -.52 : 0; const e = h.emp ? h.emp * .72 : 0, c = Math.cos(e), s = Math.sin(e), tr = RIDE_Y * s + .55 * (1 - c) + k * -c + k; R.group.position.set(h.x + f[0] * (k - tr), h.y + RIDE_Y * c + .55 * s - Math.sin(Math.min(1, h.pouso || 0) * Math.PI) * .1 + (h.rig ? Math.sin(h.rig.ph + .6) * Math.min(.03, h.vel * .003) : 0), h.z + f[2] * (k - tr)); R.group.rotation.order = 'YXZ'; R.group.rotation.x = e * .4; } else { R.group.position.set(p.x, p.y, p.z); R.group.rotation.x = 0; } R.group.rotation.y = a.yaw;
     a.acum = (a.acum || 0) + dt; if (!vis || (d > 60 && a.acum < .033) || (d > 130 && a.acum < .066)) return; const w = WEAPONS[a.arma], sp = Math.hypot(a.vx, a.vz), c = Math.cos(a.yaw), s = Math.sin(a.yaw), vf = sp > .1 ? (a.vx * s + a.vz * c) / sp : -1, vr = sp > .1 ? (a.vx * c - a.vz * s) / sp : 0;
     R.update(Math.min(a.acum, .1), { speed: h ? 0 : sp, mz: vf, mx: vr, crouch: a.cr > .5, pitch: a.pitch, aim: a.aim || a.tiroT > 0, ads: a.ads, run: a.corre && sp > 4, air: !a.chao && !h, ride: !!h, hy: h ? angN(h.yaw - a.yaw) : 0, down: a.st === 'caido', dor: a.dor, dead: !!m, weapon: a.arma, type: w.type === 'rev' ? 'rev' : 'long', wt: w.type, skin: this.skin(a), act: a.act, kick: a.kick, spin: a.spin }); a.acum = 0;
-    if (!m && !h && a.chao && sp > .8 && a.st === 'vivo') { a.passo += sp * dt; if (a.passo > (a.corre ? 2.1 : 1.45)) { a.passo = 0; if (d < 60) { this.audio.tocar(a.piso || 'passo_areia', a === this.camA ? { vol: a.cr > .5 ? .25 : .6 } : { x: a.x, y: a.y, z: a.z, vol: a.cr > .5 ? .3 : a.corre ? 1.25 : 1 }); if (a.piso !== 'passo_madeira' && a.corre) this.fx.dust(a.x, a.y, a.z, .8); } } }
+    if (!m && !h && a.chao && sp > .8 && a.st === 'vivo') { a.passo += sp * dt; if (a.passo > (a.corre ? 2.1 : 1.45)) { a.passo = 0; if (d < 60) { this.audio.tocar(a.piso || 'passo_areia', a === this.camA ? { vol: (a.cr > .5 ? .25 : .6) * (1 - this.buff(a, 'sil')) } : { x: a.x, y: a.y, z: a.z, vol: (a.cr > .5 ? .3 : a.corre ? 1.25 : 1) * (1 - this.buff(a, 'sil')) }); if (a.piso !== 'passo_madeira' && a.corre) this.fx.dust(a.x, a.y, a.z, .8); } } }
   }
   skin(a) { const t = WEAPONS[a.arma].type; return t === 'rev' ? a.skin : t === 'rifle' ? a.rifle : ''; }
   quadroCavalo(h, dt, fr) {
@@ -254,7 +254,7 @@ export class Jogo {
     this.criou = 0; if ((this.lf = (this.lf || 0) + 1) % 8 !== 1) return; const c = this.cam, L = []; for (const l of this.loot.values()) { const d = Math.hypot(l.x - c.x, l.z - c.z); if (d < 48) L.push([d, l]); } L.sort((a, b) => a[0] - b[0]); this.perto = L; for (let i = 0; i < Math.max(L.length, this.malhas.length); i++) { let m = this.malhas[i]; if (i >= L.length || i >= 40) { if (m) m.visible = false; continue; } if (!m) { m = new THREE.Mesh(itemGeo('cantil'), CHARMAT); m.castShadow = true; m.receiveShadow = true; this.S.add(m); this.malhas.push(m); } const l = L[i][1]; if (m.l !== l.id) { m.l = l.id; m.geometry = geoItem(l.it); const deita = l.it.t === 'arma'; m.rotation.set(0, l.ry, deita ? Math.PI / 2 : 0, 'YXZ'); m.position.set(l.x, l.y + (deita ? .03 : l.it.t === 'jaqueta' ? 0 : .01) + (['cantil', 'dinamite'].includes(l.it.t) ? .1 : 0), l.z); } m.visible = true; }
   }
   esf = new THREE.Sphere();
-  acao(a, k, d, x) { a.act = { k, t: 0, d: d || ACT[k], ...x }; return a.act; }
+  acao(a, k, d, x) { a.act = { k, t: 0, d: d || ACT[k] * (k === 'bandage' ? 1 - this.buff(a, 'heal') : 1), ...x }; return a.act; }
   // ---------- rede: retratos ----------
   meu() { const a = this.eu, h = a.cav !== null && !a.gar ? this.cavalos[a.cav] : null, q = v => Math.round(v * 100) / 100; return [q(a.x), q(a.y), q(a.z), q(a.yaw), q(a.pitch), this.flags(a), ARMAS.indexOf(a.arma), a.act ? ACTS.indexOf(a.act.k) : -1, a.act ? q(a.act.d) : 0, ...(h ? [q(h.yaw), q(h.vel)] : [])]; }
   flags(a) { return (a.cr > .5 ? 1 : 0) | (a.corre ? 2 : 0) | (a.aim ? 4 : 0) | (a.ads ? 8 : 0) | (a.chao ? 0 : 16); }

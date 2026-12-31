@@ -11,7 +11,7 @@ import { audio } from './audio.js';
 import { settings, onSettings } from './settings.js';
 import { initMenu } from './menu.js';
 import { initHud } from './hud.js';
-import { account } from './account.js';
+import { account, semente as sementeDe } from './account.js';
 import { CHARS } from './data.js';
 import { Jogo } from './jogo.js';
 import { Jogador } from './jogador.js';
@@ -69,8 +69,8 @@ function foto(id) {
   const [t, k] = id.split(':'), g = new THREE.Group(), m = (geo, x = 0, y = 0, s = 1, rx = 0, ry = Math.PI / 2, rz = 0) => { const q = new THREE.Mesh(geo, CHARMAT); geo.computeBoundingBox(); const b = geo.boundingBox.getCenter(new THREE.Vector3()), o = new THREE.Group(); q.position.copy(b).negate(); o.add(q); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.position.set(x, y, 0); g.add(o); }; let w = 300, h = 190, d = 1.35;
   if (t === 'w' || t === 'i') { const [, , sk] = id.split(':'), lg = t === 'w' && !k.startsWith('rev'); m(t === 'w' ? weaponGeo(k, sk) : itemGeo(k.replace(/-\d$/, '')), 0, 0, 1, t === 'i' ? .2 : 0, t === 'i' ? .5 : Math.PI / 2, lg ? .62 : t === 'w' ? .55 : .2); w = h = 220; d = lg ? 2.3 : t === 'w' ? .95 : .72; }
   else if (t === 'char') { w = 220; h = 300; const r = new Rig(k, CHARS[k].hat); for (let i = 0; i < 30; i++) r.update(.03, { speed: 0, weapon: null }); r.group.position.y = -.98; r.group.rotation.y = Math.PI + .35; g.add(r.group); d = 5.1; }
-  else if (t === 'jaq') { m(itemGeo('jaqueta_' + k.split('-')[0]), 0, 0, 1, .2, .5); d = .9; } else if (t === 'gear' && k.startsWith('esporas')) { m(itemGeo('esporas'), 0, 0, 1, .4, .6); d = .7; }
-  else if (t === 'hat') { m(hatGeo(k), 0, 0, 1, .32, .7); d = 1.35; } else if (t === 'rev') { m(weaponGeo('revolver', k), 0, 0, 1, 0, Math.PI / 2, -.12); d = 1.15; } else if (t === 'rifle') { m(weaponGeo('rifle', k), 0, 0, 1, 0, Math.PI / 2, .35); d = 2.6; } else if (t === 'gear') { m(itemGeo(k.replace(/-\d$/, '')), 0, 0, 1, .5, .5); d = k === 'coldre' ? 1.5 : 1.7; } else if (k === 'beta') { m(weaponGeo('revolver', 'dourado'), -.12, .16, 1.25, 0, Math.PI / 2, -.12); m(weaponGeo('rifle', 'dourado'), 0, -.13, .85, 0, Math.PI / 2, .12); d = 2.2; } else { m(hatGeo('vaqueiro'), -.18, .12, .9, .32, .7); m(itemGeo('coldre'), .24, .05, .8, .4, .5); m(itemGeo('bandoleira'), .02, -.16, .6, .5, .5); d = 2; }
+  else if (t === 'jaq') { m(itemGeo('jaqueta_' + k.split('-')[0]), 0, 0, 1, .2, .5); d = .9; } else if (t === 'gear' && /^(esporas|kit|cantilm)/.test(k)) { m(itemGeo(k.startsWith('kit') ? 'bandagem' : k.startsWith('c') ? 'cantil' : 'esporas'), 0, 0, 1, .4, .6); d = .7; }
+  else if (t === 'hat') { m(hatGeo(k), 0, 0, 1, .32, .7); d = 1.35; } else if (t === 'rev') { m(weaponGeo('revolver', k), 0, 0, 1, 0, Math.PI / 2, -.12); d = 1.15; } else if (t === 'rifle') { m(weaponGeo('rifle', k), 0, 0, 1, 0, Math.PI / 2, .35); d = 2.6; } else if (t === 'gear') { m(itemGeo(k.replace(/-\d$/, '')), 0, 0, 1, .5, .5); d = k === 'coldre' ? 1.5 : 1.7; } else if (k === 'beta') { m(weaponGeo('revolver', 'dourado'), -.3, .2, 1.15, 0, Math.PI / 2, -.12); m(weaponGeo('rifle', 'dourado'), 0, 0, .85, 0, Math.PI / 2, .08); m(hatGeo('pistoleiro'), .28, .24, .9, .32, .7); m(itemGeo('jaqueta_couro'), 0, -.27, .8, .5, .5); d = 2.2; } else { m(hatGeo('vaqueiro'), -.18, .12, .9, .32, .7); m(itemGeo('coldre'), .24, .05, .8, .4, .5); m(itemGeo('bandoleira'), .02, -.16, .6, .5, .5); d = 2; }
   P.s.add(g); P.r.setSize(w * 1.5, h * 1.5, false); P.c.aspect = w / h; P.c.position.set(0, 0, d); P.c.lookAt(0, 0, 0); P.c.updateProjectionMatrix(); P.r.render(P.s, P.c); P.s.remove(g); const c = document.createElement('canvas'); c.width = w * 1.5; c.height = h * 1.5; { const x = c.getContext('2d'); x.drawImage(P.r.domElement, 0, 0); if (t === 'w' || t === 'i' || t === 'gear' || t === 'jaq') enquadra(c, x, t === 'w' ? (k.startsWith('rev') ? -.3 : -.62) : 0); } fotos.set(id, c); return c;
 }
 const esperaFoto = []; const prever = (id, c) => { if (!pronto) return esperaFoto.push([id, c]); const f = foto(id); c.getContext('2d').clearRect(0, 0, c.width, c.height); c.getContext('2d').drawImage(f, 0, 0, c.width, c.height); };
@@ -97,8 +97,8 @@ function abertura() {
 }
 
 // ---------- partida ----------
-// o que está equipado na conta entra vestido na partida, com os mesmos poderes
-const cara = () => { const p = account.profile, e = p.equip || {}, b = v => (e[v] || '').split('@')[0], n = v => +(b(v).split('-')[1] || 0), pod = {}; for (const v in e) { const o = e[v].split('@')[1]; if (o) pod[v] = 'L' + o; } return { nome: p.nick, char: p.personagem, hat: b('hat'), skin: b('rev') || 'cano_longo', rifle: b('rifle') || 'padrao', jaqueta: b('jaq'), gear: (e.bandoleira ? 'b' + n('bandoleira') : '') + (e.coldre ? 'c' + n('coldre') : ''), esp: e.esporas ? n('esporas') + 1 : 0, pod }; };
+// o que está equipado na conta entra vestido na partida, com os mesmos efeitos
+const cara = () => { const p = account.profile, e = p.equip || {}, b = v => (e[v] || '').split('@')[0], n = v => +(b(v).split('-')[1] || 0), pod = {}; for (const v in e) { const s = sementeDe((['hat', 'jaq', 'rev', 'rifle'].includes(v) ? v : 'gear') + ':' + e[v]); if (s) pod[v] = s; } return { nome: p.nick, char: p.personagem, hat: b('hat'), skin: b('rev') || 'cano_longo', rifle: b('rifle') || 'padrao', jaqueta: b('jaq'), gear: (e.bandoleira ? 'b' + n('bandoleira') : '') + (e.coldre ? 'c' + n('coldre') : ''), esp: e.esporas ? n('esporas') + 1 : 0, kit: e.kit ? n('kit') + 1 : 0, cantilm: e.cantilm ? n('cantilm') + 1 : 0, pod }; };
 function comecar(cfg, rd = null) {
   encerrar(); fecharMenu(); jogo = new Jogo({ W, S, fx, audio }, cfg, rd); papel.ping = null; jg = new Jogador(jogo, { cam, F, papel, hud, audio, fx, settings, W, foto, fim: terminar }); menu.hide(); hud.show(true); audio.musica('jogo'); pausado = false; chuva = 0; jogo.cam = cam.position; cam.position.set(jogo.eu.x, jogo.eu.y + 2, jogo.eu.z); travar(); enviar = 0; if (TESTE) globalThis.T = { jogo, jg, cam, R, S, F, W, settings, hud };
 }

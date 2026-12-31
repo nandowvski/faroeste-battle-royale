@@ -1,7 +1,7 @@
 // Menus: login, principal, jogar, amigos, loja, configurações, pausa, resultado, carregando.
 import { account, catalogo } from './account.js';
 import { settings, saveSettings, DEF, PRESETS } from './settings.js';
-import { VERSION, HATS, JACKETS, SIMB, ofertaAtual, faltaOferta, REVOLVERS, GEAR, PACKS, CHARS, RAR, RARC, levelOf } from './data.js';
+import { VERSION, HATS, JACKETS, SIMB, ofertaAtual, faltaOferta, REVOLVERS, GEAR, PACKS, CHARS, RAR, RARC, MAXLV, PREMIO_NIVEL, levelOf } from './data.js';
 import { ic } from './icons.js';
 import { desenharMira } from './hud.js';
 
@@ -12,6 +12,7 @@ const logo = (cls = '') => `<div class="logo ${cls}" aria-label="Faroeste Battle
 <path fill="#c89a5c" d="M120 107l2 5 5.500.300-4.300 3.400 1.500 5.300-4.700-3-4.700 3 1.500-5.300-4.300-3.400 5.500-.300z"/>
 <text x="120" y="80" text-anchor="middle" class="l1" textLength="230" lengthAdjust="spacingAndGlyphs">FAROESTE</text>
 <text x="120" y="102" text-anchor="middle" class="l2" textLength="188" lengthAdjust="spacing">BATTLE ROYALE</text></svg><span class="beta">BETA</span></div>`;
+const pc = l => l.lv < MAXLV ? Math.min(99, Math.floor(l.xp / l.need * 100)) : 100; // quanto falta para upar
 const moeda = '<i class="moeda">★</i>';
 const filete = '<div class="filete"><span>★</span></div>';
 // Teclado ABNT2: [código, largura em unidades]
@@ -33,11 +34,16 @@ export function initMenu(hooks = {}) {
   ui.innerHTML = '<div class="tela"></div><div class="camada modal" hidden></div><div class="camada carreg" hidden></div><div class="aviso-t"></div>';
   const [raiz, modalEl, carregEl, toastEl] = ui.children;
   const tempoLoja = () => { const m = Math.ceil(faltaOferta() / 6e4); return `${m / 60 | 0} h ${m % 60} min`; };
-  let atual = null, anterior = 'menu', abaLoja = 'destaques', abaCfg = 'conta', selItem = null, capturando = null, abriuEm = 0, sala = null, ultRes = null, toastT = 0, pedindo = false;
+  let atual = null, anterior = 'menu', abaLoja = 'chapeus', abaCfg = 'conta', selItem = null, capturando = null, abriuEm = 0, sala = null, ultRes = null, toastT = 0, pedindo = false;
   let listaAmigos = null, modoLogin = 'entrar', dentro = false;
   const op = { modo: 'solo', jogadores: 40, bots: 'completar', dif: 'medio', cam: 'tp', online: false };
   const $ = s => raiz.querySelector(s), $$ = s => [...raiz.querySelectorAll(s)];
 
+  // aba aberta há tempo continua no jogo antigo: avisa quando sai versão nova e troca os arquivos guardados
+  let novaVersao = '';
+  const verVersao = async () => { try { const v = (await (await fetch('versao.txt', { cache: 'no-store' })).text()).trim(); if (/^v\d+\.\d+$/.test(v) && v !== VERSION && v !== novaVersao) { novaVersao = v; if (atual === 'menu') render(true); } } catch { } };
+  setTimeout(verVersao, 3000); setInterval(() => { if (atual) verVersao(); }, 120000);
+  const renovar = async () => { const L = new Set([location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && /\.(m?js|css|bin)$/.test(u))]); await Promise.allSettled([...L].map(u => fetch(u, { cache: 'reload' }))); location.reload(); };
   function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 3200); }
   async function tentar(f, ok) {
     if (pedindo) return false; pedindo = true; ui.classList.add('ocupado');
@@ -86,8 +92,8 @@ export function initMenu(hooks = {}) {
     menu() {
       const p = account.profile, l = levelOf(p.xp);
       const item = (a, i, t) => `<button class="m-item" data-a="${a}">${ic(i)}<span>${t}</span></button>`;
-      return `${lado('')}<nav class="principal">${item('jogar', 'jogar', 'JOGAR')}${item('configuracoes', 'config', 'CONFIGURAÇÕES')}${item('amigos', 'amigos', 'AMIGOS')}${item('loja', 'loja', 'LOJA')}${item('sair', 'sair', 'SAIR')}</nav>
-        <div class="perfil"><div class="avatar">${ic('chapeu')}</div><div><b>${esc(p.nick)}</b><span>Nv. ${l.lv}${account.convidado ? ' · sem conta' : ''}</span><div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div><button class="engr" data-a="configuracoes" aria-label="Configurações">${ic('config')}</button></div>
+      return `${lado('')}${novaVersao ? `<div class="novidade">Saiu a versão ${novaVersao}<button class="bt ouro" data-a="renovar">Atualizar agora</button></div>` : ''}<nav class="principal">${item('jogar', 'jogar', 'JOGAR')}${item('configuracoes', 'config', 'CONFIGURAÇÕES')}${item('amigos', 'amigos', 'AMIGOS')}${item('loja', 'loja', 'LOJA')}${item('sair', 'sair', 'SAIR')}</nav>
+        <div class="perfil"><div class="avatar">${ic('chapeu')}</div><div><b>${esc(p.nick)}</b><span class="nv"><b>Nível ${l.lv}</b>${account.convidado ? '<em>sem conta</em>' : ''}${l.lv < MAXLV ? `<em>${pc(l)}% para o nível ${l.lv + 1}</em>` : '<em>nível máximo</em>'}</span><div class="xp" title="${l.xp} de ${l.need} XP"><i style="width:${pc(l)}%"></i></div></div><button class="engr" data-a="configuracoes" aria-label="Configurações">${ic('config')}</button></div>
         <div class="dicas solta">${dicas(['ENTER', 'Selecionar'], ['↑↓', 'Navegar'])}</div><div class="assina">FAROESTE • BATTLE ROYALE</div>`;
     },
     jogar() {
@@ -121,16 +127,17 @@ export function initMenu(hooks = {}) {
     },
     loja() {
       const p = account.profile, lv = levelOf(p.xp).lv;
-      const of = '@' + ofertaAtual(), da = (T, t) => Object.keys(T).filter(k => T[k].price && T[k].rar < 3).sort((a, b) => T[a].rar - T[b].rar || T[a].price - T[b].price).map(k => t + ':' + k + of), roda = (L, n) => L[(ofertaAtual() * 7 + n * 3) % L.length], chs = da(HATS, 'hat'), jqs = da(JACKETS, 'jaq'), acs = da(GEAR, 'gear'), rvs = da(REVOLVERS, 'rev');
-      const ids = { destaques: ['pack:beta', roda(chs, 1), roda(jqs, 2), roda(acs, 3), roda(rvs, 1), roda(acs, 4)], chapeus: chs, jaquetas: jqs, revolveres: [...rvs, 'rifle:dourado'], acessorios: acs, pacotes: ['pack:beta', 'pack:fronteira'], meus: ['rev:cano_longo', ...p.itens.filter(i => !i.startsWith('pack:') && catalogo(i)).sort()] }[abaLoja];
+      const of = '@' + ofertaAtual(), da = (T, t) => Object.keys(T).filter(k => T[k].price && T[k].rar < 3).sort((a, b) => T[a].rar - T[b].rar || T[a].price - T[b].price).map(k => t + ':' + k + of), inf = p.infinito;
+      const venda = abaLoja === 'pacotes' ? ['pack:beta', 'pack:fronteira'] : { chapeus: da(HATS, 'hat'), jaquetas: da(JACKETS, 'jaq'), revolveres: da(REVOLVERS, 'rev'), acessorios: da(GEAR, 'gear') }[abaLoja];
+      const tipos = { chapeus: ['hat'], jaquetas: ['jaq'], revolveres: ['rev', 'rifle'], acessorios: ['gear'], pacotes: [] }[abaLoja], seus = [...(abaLoja === 'revolveres' ? ['rev:cano_longo'] : []), ...p.itens.filter(i => tipos.includes(i.split(':')[0]) && !venda.includes(i) && catalogo(i)).sort()], ids = [...venda, ...seus];
       if (!ids.includes(selItem)) selItem = ids[0];
       const buff = (id, it) => it.txt || (id === 'rev:cano_longo' ? 'O revólver de todo forasteiro' : 'Só visual');
-      const acao = id => { const it = catalogo(id); if (account.tem(id)) return id.startsWith('pack:') ? { t: id === 'pack:beta' ? 'Seu para sempre' : 'Comprado', off: 1 } : { t: account.equipado(id) ? (id === 'rev:cano_longo' ? 'Equipado' : 'Equipado ✓') : 'Equipar', a: 'equipar', off: id === 'rev:cano_longo' && account.equipado(id) }; if (it.beta) return { t: 'Só na beta', off: 1 }; if (lv < it.level) return { lock: it.level, off: 1 }; return { t: moeda + it.price.toLocaleString('pt-BR'), a: 'comprar', off: p.moedas < it.price }; };
+      const acao = id => { const it = catalogo(id); if (account.tem(id)) return id.startsWith('pack:') ? { t: id === 'pack:beta' ? 'Seu para sempre' : 'Comprado', off: 1 } : { t: account.equipado(id) ? (id === 'rev:cano_longo' ? 'Equipado' : 'Equipado ✓') : 'Equipar', a: 'equipar', off: id === 'rev:cano_longo' && account.equipado(id) }; if (it.beta) return { t: 'Só na beta', off: 1 }; if (lv < it.level && !inf) return { lock: it.level, off: 1 }; return { t: moeda + it.price.toLocaleString('pt-BR'), a: 'comprar', off: !inf && p.moedas < it.price }; };
       const card = id => { const it = catalogo(id), ac = acao(id); return `<div class="item ${id === selItem ? 'sel' : ''}" data-a="sel" data-v="${id}" tabindex="0" role="button">${account.equipado(id) ? '<span class="selo">EQUIPADO</span>' : id === 'pack:beta' ? '<span class="selo">GRÁTIS NA BETA</span>' : ''}<canvas data-p="${id}" width="300" height="190"></canvas><b>${it.name}</b><i style="color:${RARC[it.rar || 0]}">${SIMB[it.rar || 0]} ${RAR[it.rar || 0]}</i><small>${buff(id, it)}</small>
         ${ac.lock ? `<div class="trancado">${ic('cadeado')}Nv. ${ac.lock}<span>${moeda}${it.price.toLocaleString('pt-BR')}</span></div>` : `<button class="preco" data-a="${ac.a || 'nada'}" data-v="${id}" ${ac.off ? 'disabled' : ''}>${ac.t}</button>`}</div>`; };
-      const nav = `<nav class="abas">${[['destaques', 'estrela', 'DESTAQUES'], ['chapeus', 'chapeu', 'CHAPÉUS'], ['jaquetas', 'jaqueta', 'JAQUETAS'], ['revolveres', 'revolver', 'ARMAS'], ['acessorios', 'cinto', 'ACESSÓRIOS'], ['pacotes', 'presente', 'PACOTES'], ['meus', 'estrela', 'MEUS ITENS']].map(([k, i, t]) => `<button class="${k === abaLoja ? 'sel' : ''}" data-a="abaLoja" data-v="${k}">${ic(i)}${t}</button>`).join('')}<div class="nota-caixa"><b>Poderes novos em ${tempoLoja()}</b>A cada 12 horas os itens mudam de poderes. O que você comprar fica com os que tem agora. Lendários só na partida.</div></nav>`;
+      const nav = `<nav class="abas">${[['chapeus', 'chapeu', 'CHAPÉUS'], ['jaquetas', 'jaqueta', 'JAQUETAS'], ['revolveres', 'revolver', 'ARMAS'], ['acessorios', 'cinto', 'ACESSÓRIOS'], ['pacotes', 'presente', 'PACOTES']].map(([k, i, t]) => `<button class="${k === abaLoja ? 'sel' : ''}" data-a="abaLoja" data-v="${k}">${ic(i)}${t}</button>`).join('')}<div class="nota-caixa"><b>Efeitos novos em ${tempoLoja()}</b>A cada 12 horas os itens mudam de efeitos. O que você comprar fica com os que tem agora. Lendários só na partida.</div></nav>`;
       const a = acao(selItem);
-      return painel('t-loja', 'LOJA', 'Equipe-se para a fronteira.', `<div class="moedas">${moeda}${p.moedas.toLocaleString('pt-BR')}</div><div class="nivel">Nv. ${lv}</div>`, `${nav}<div class="grade">${ids.map(card).join('')}</div>`,
+      return painel('t-loja', 'LOJA', 'Equipe-se para a fronteira.', `<div class="moedas">${moeda}${inf ? '∞' : p.moedas.toLocaleString('pt-BR')}</div><div class="nivel">Nv. ${lv}</div>`, `${nav}<div class="grade">${venda.map(card).join('')}${seus.length ? `<h3>${ic('estrela')}SEUS ITENS</h3>${seus.map(card).join('')}` : ''}</div>`,
         `<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="${a.a || 'nada'}" data-v="${selItem}" ${a.off || !a.a ? 'disabled' : ''}>${a.a === 'equipar' ? 'Equipar selecionado' : a.a ? 'Comprar selecionado' : a.lock ? `Requer nível ${a.lock}` : 'Comprar selecionado'}</button>`);
     },
     configuracoes() {
@@ -169,7 +176,7 @@ export function initMenu(hooks = {}) {
       const n = (t, v) => `<div><span>${t}</span><b>${v}</b></div>`;
       return `${lado('RESULTADO')}<div class="painel resultado">${filete}<h1>${r.venceu ? 'VITÓRIA!' : 'FIM DE PARTIDA'}</h1><p class="sub">${r.venceu ? 'O último de pé na fronteira.' : `Você ficou em ${r.posicao ?? '-'}º lugar.`}</p>
         <div class="numeros">${n('POSIÇÃO', r.posicao != null ? r.posicao + 'º' : '-')}${n('ABATES', r.abates ?? 0)}${n('DANO', Math.round(r.dano || 0))}${n('TEMPO', r.tempo != null ? `${Math.floor(r.tempo / 60)}:${String(Math.floor(r.tempo % 60)).padStart(2, '0')}` : '-')}</div>
-        <div class="premio"><span>+${r.xp || 0} XP</span><span>${moeda}+${r.moedas || 0}</span></div><div class="nivel-b"><b>Nv. ${r.nivelDepois ?? l.lv}${r.nivelDepois > r.nivelAntes ? ' · subiu de nível!' : ''}</b><div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div>
+        <div class="premio"><span>+${r.xp || 0} XP</span><span>${moeda}+${r.moedas || 0}</span></div>${r.nivelDepois > r.nivelAntes ? `<p class="nota">${(r.nivelDepois - r.nivelAntes) * PREMIO_NIVEL} moedas são do nível novo</p>` : ''}<div class="nivel-b"><b>Nv. ${r.nivelDepois ?? l.lv}${r.nivelDepois > r.nivelAntes ? ' · subiu de nível!' : ''}</b>${l.lv < MAXLV ? `<span>${pc(l)}% para o nível ${l.lv + 1}</span>` : ''}<div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div>
         <div class="linha"><button class="bt" data-a="abandonar">Menu principal</button><button class="bt ouro" data-a="denovo">Jogar de novo</button></div></div>`;
     },
   };
@@ -262,6 +269,7 @@ export function initMenu(hooks = {}) {
     aceitar: async id => { await tentar(() => account.responder(id, true), 'Agora vocês são amigos.'); carregarAmigos(); },
     recusar: async id => { await tentar(() => account.responder(id, false)); carregarAmigos(); },
     remover: async id => { const a = listaAmigos.find(a => a.id === id); if (!await confirmar(a.aceita ? 'Remover amigo' : 'Cancelar pedido', a.nick, a.aceita ? 'Remover' : 'Cancelar pedido', 'Voltar')) return; await tentar(() => account.remover(id)); carregarAmigos(); },
+    renovar,
     abaLoja: v => { abaLoja = v; selItem = null; render(true); },
     sel: v => { if (selItem !== v) { selItem = v; render(true); } },
     comprar: async id => { const it = catalogo(id); selItem = id; if (!await confirmar('Comprar item', `${it.name} por ${it.price} moedas?`, 'Comprar')) return; if (await tentar(() => account.comprar(id), 'Comprado!')) som('compra'); render(true); },
