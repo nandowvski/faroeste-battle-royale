@@ -156,10 +156,10 @@ export class World {
     const s = new Site(900 + i * 31), r = s.r;
     s.at(t.x, t.y, t.z, t.k, () => {
       [t.a, t.b].forEach((row, side) => {
-        const tot = row.reduce((a, n) => a + (LEN[n] || 10) + 6, 0); let x = -tot / 2; if (!side) t.postes = [[x - 1.2, -10.4]];
+        const tot = row.reduce((a, n) => a + (LEN[n] || 10) + 6, 0); let x = -tot / 2; const rua = q => { for (const o of [20, 14, -31, -15.1, 34, 40.6, -5]) if (Math.abs(q - o) < 2.3) q = o + (q < o ? -2.3 : 2.3); return [q, -6.9]; }; if (!side) t.postes = [rua(x - 1.2)];
         for (const n of row) { const w = (LEN[n] || 10); const D = n === 'igreja' ? 8.5 : n === 'estabulo' ? 7 : n === 'saloon' ? 6.5 : n === 'hospital' ? 5.5 : 4.5; const cx = x + w / 2 + 2, z = 11 + D; s.at(side ? -cx : cx, 0, side ? z : -z, side ? 2 : 0, () => this.put(s, n));
           const e = side ? -(x + w + 4) : x + w + 4, ez = side ? 13 : -13; const q = r(); if (q < .3) s.barrel(e, ez); else if (q < .6) { s.crate(e, ez, .9); s.crate(e + .1, ez + (side ? 1 : -1), .75); } else s.hay(e, ez);
-          x += w + 6; if (!side) t.postes.push([x - 1, -10.4]); }
+          x += w + 6; if (!side) t.postes.push(rua(x - 1)); }
       });
       t.postes = t.postes.map(([x, z]) => { const p = s.w(x, 0, z); return [p[0], p[2]]; });
       const W = (x, z) => { const p = s.w(x, 0, z); this.water.push([p[0], p[2]]); };
