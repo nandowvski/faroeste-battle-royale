@@ -69,6 +69,7 @@ export class Rig {
     }
     if (k === 'throw') { this.hold(''); this.arm(1, fp ? V(.1, -.1, -.6).lerp(V(.25, -.5, -.2), smooth(.6, 1, u)) : abs(.12, 1.55, -.5).lerp(abs(.26, .95, 0), smooth(.6, 1, u)), null, poleR); fp ? this.arm(-1, V(-.24, -.55, -.2), null, poleL) : this.free(-1, swing, s); return; }
     if (k === 'revive') { this.hold(''); const pr = Math.abs(Math.sin(u * 40)) * .05; for (const sd of [1, -1]) this.arm(sd, fp ? V(sd * .08, -.2 - pr, -.5) : V(sd * .08, .42 - pr, -.42), null, V(sd, 0, .4)); return; }
+    if (k === 'mapa') { this.hold(''); for (const sd of [1, -1]) { const lh = qe(Q(), 1.35, sd * .35, sd * -.35); fp ? this.arm(sd, V(sd * .385, -.17, -.46), lh, V(sd * .8, -1, .3)) : this.arm(sd, abs(sd * .2, 1.22, -.36), null, V(sd * .6, -1, .2)); } return; }
     if (!W) { this.hold(''); if (k === 'whistle') this.arm(-1, fp ? V(-.02, -.12, -.16) : abs(0, 1.6, -.15), null, poleL); else fp ? this.arm(-1, V(-.26, -.6, -.1 + swing * .1), null, poleL) : this.free(-1, swing, s); if (p.ride) this.arm(1, fp ? V(.05, -.4, -.4) : V(.06, 1.12, -.36), null, poleR); else fp ? this.arm(1, V(.26, -.6, -.1 - swing * .1), null, poleR) : this.free(1, -swing, s); return; }
     // ---- arma na mão ----
     this.hold('w' + W + p.skin, weaponGeo(W, p.skin, this.lod)); const hip = p.type === 'rev' ? (fp ? V(.155, -.175, -.4) : V(.12, .06, -.47)) : fp ? V(.13, -.175, -.25) : V(.1, -.03, -.37), hq = Q(), rifle = p.wt === 'rifle', P = V(), q = Q();

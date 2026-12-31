@@ -1,0 +1,81 @@
+// Efeitos: fumaça, poeira, faíscas, rastro das balas, chuva tóxica, parede da zona e fenos rolando.
+import { THREE, G, MAT, DET } from './geo.js';
+import { clamp, rng, damp } from './util.js';
+const V = new THREE.Vector3(), W2 = new THREE.Vector3();
+export class FX {
+  constructor(scene) {
+    this.scene = scene; this.t = 0; this.wind = new THREE.Vector3(1.9, 0, .7);
+    // ---- partículas (um desenho só) ----
+    const N = this.N = 420, q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]);
+    this.pA = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage); this.pB = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage); q.setAttribute('a', this.pA); q.setAttribute('b', this.pB); q.instanceCount = 0;
+    const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `attribute vec4 a,b; varying vec2 u; varying vec4 c; varying float s; void main(){ u=position.xy; c=b; s=fract(a.x*7.3+a.z*3.1)*6.28; vec4 m=viewMatrix*vec4(a.xyz,1.); float k=cos(s+a.w),l=sin(s+a.w); m.xy+=mat2(k,l,-l,k)*position.xy*abs(a.w); gl_Position=projectionMatrix*m; }`, fragmentShader: `varying vec2 u; varying vec4 c; varying float s; void main(){ float r=length(u), an=atan(u.y,u.x); float e=.82+.12*cos(an*5.+s)+.06*cos(an*9.-s*2.); float al=c.a*smoothstep(e,e-.42,r); if(al<.004)discard; vec3 k=c.rgb*(.86+.22*u.y); gl_FragColor=vec4(k,al); #include <tonemapping_fragment>\n #include <colorspace_fragment>\n}`.replace('); #include', ');\n#include') });
+    this.pm = new THREE.Mesh(q, pm); this.pm.frustumCulled = false; this.pm.renderOrder = 5; scene.add(this.pm); this.P = [];
+    // ---- rastros ----
+    const tq = new THREE.InstancedBufferGeometry(); tq.setAttribute('position', q.attributes.position); tq.setIndex([0, 1, 2, 0, 2, 3]); const M = this.M = 60;
+    this.tA = new THREE.InstancedBufferAttribute(new Float32Array(M * 4), 4).setUsage(THREE.DynamicDrawUsage); this.tB = new THREE.InstancedBufferAttribute(new Float32Array(M * 4), 4).setUsage(THREE.DynamicDrawUsage); tq.setAttribute('a', this.tA); tq.setAttribute('b', this.tB); tq.instanceCount = 0;
+    const tm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.NormalBlending, vertexShader: `attribute vec4 a,b; varying vec2 u; varying float al,k; void main(){ u=position.xy; k=b.w; al=abs(a.w); vec3 A=(viewMatrix*vec4(a.xyz,1.)).xyz,B=(viewMatrix*vec4(b.xyz,1.)).xyz; if(A.z>-.1){A=mix(B,A,clamp((-.1-B.z)/(A.z-B.z),0.,1.));} if(B.z>-.1){B=mix(A,B,clamp((-.1-A.z)/(B.z-A.z),0.,1.));} vec3 p=mix(A,B,u.y*.5+.5); vec2 d=normalize(B.xy/-B.z-A.xy/-A.z+1e-5); float w=(k>0.?.022:.03)*(1.+max(0.,-p.z)*.02); p.xy+=vec2(-d.y,d.x)*u.x*w; gl_Position=projectionMatrix*vec4(p,1.); }`, fragmentShader: `varying vec2 u; varying float al,k; void main(){ float e=1.-abs(u.x); if(k>0.) gl_FragColor=vec4(mix(vec3(1.,.72,.25),vec3(1.,.97,.8),e),al*e*smoothstep(-1.,.4,u.y)); else gl_FragColor=vec4(.93,.89,.82,al*e*.42); }` });
+    this.tm = new THREE.Mesh(tq, tm); this.tm.frustumCulled = false; this.tm.renderOrder = 6; scene.add(this.tm); this.T = [];
+    this.flash = new THREE.PointLight(0xffb04a, 0, 14, 1.6); scene.add(this.flash);
+    this.rain(scene); this.wall(scene); this.weeds(scene);
+  }
+  put(x, y, z, o = {}) { if (this.P.length >= this.N) this.P.shift(); this.P.push({ x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, s: o.s || .2, g: o.g ?? .6, gr: o.gr || 0, dr: o.dr ?? 2, c: o.c || [.9, .8, .66], a: o.a ?? .5, l: o.l || .8, t: 0, fl: o.fl || 0 }); }
+  puff(x, y, z, n, c, sp = 1, s = .16, a = .5, l = .9) { for (let i = 0; i < n; i++) this.put(x, y, z, { vx: (Math.random() - .5) * sp * 2, vy: Math.random() * sp * 1.4, vz: (Math.random() - .5) * sp * 2, s: s * (.6 + Math.random() * .8), g: s * 2.4, c, a, l: l * (.6 + Math.random() * .7) }); }
+  dust(x, y, z, k = 1) { this.put(x + (Math.random() - .5) * .3, y + .08, z + (Math.random() - .5) * .3, { vx: (Math.random() - .5) * .7, vy: .35 + Math.random() * .4, vz: (Math.random() - .5) * .7, s: .12 * k, g: .55 * k, c: [.83, .62, .4], a: .3, l: .9 }); }
+  impact(x, y, z, kind) {
+    if (kind === 'carne') { this.puff(x, y, z, 5, [.45, .07, .05], 1.1, .05, .75, .35); return; }
+    const c = kind === 'madeira' ? [.55, .37, .22] : [.8, .6, .39]; this.puff(x, y, z, 7, c, 1.5, .1, .6, .7); for (let i = 0; i < 5; i++) this.put(x, y, z, { vx: (Math.random() - .5) * 5, vy: Math.random() * 4, vz: (Math.random() - .5) * 5, s: .022, g: 0, gr: 9, dr: .4, c: kind === 'madeira' ? [.42, .27, .15] : [.6, .42, .26], a: 1, l: .5 });
+  }
+  muzzle(x, y, z, dx, dy, dz, big = 1) {
+    for (let i = 0; i < 4; i++) { const k = .1 + i * .13; this.put(x + dx * k, y + dy * k, z + dz * k, { s: (.1 - i * .018) * big, g: .6, c: [3.2, 1.9, .55], a: .95, l: .05, fl: 1 }); }
+    for (let i = 0; i < 6; i++) this.put(x + dx * .1, y + dy * .1, z + dz * .1, { vx: dx * (2 + Math.random() * 4) + (Math.random() - .5), vy: dy * 3 + .4 + Math.random() * .5, vz: dz * (2 + Math.random() * 4) + (Math.random() - .5), s: .05 * big, g: .5 * big, dr: 5, c: [.86, .83, .78], a: .34, l: .9 + Math.random() * .6 });
+    this.flash.position.set(x + dx * .3, y + dy * .3, z + dz * .3); this.flash.intensity = 26 * big; this.fl = .05;
+  }
+  tracer(ax, ay, az, bx, by, bz, trail = true) { const d = Math.hypot(bx - ax, by - ay, bz - az); if (d < 1) return; if (this.T.length > this.M / 2 - 1) this.T.shift(); this.T.push({ a: [ax, ay, az], b: [bx, by, bz], d, t: 0, trail }); }
+  explosion(x, y, z) { for (let i = 0; i < 14; i++) this.put(x, y + .5, z, { vx: (Math.random() - .5) * 11, vy: Math.random() * 8, vz: (Math.random() - .5) * 11, s: .5, g: 3.4, dr: 4, c: [3, 1.35, .32], a: .95, l: .28 + Math.random() * .2, fl: 1 }); for (let i = 0; i < 26; i++) this.put(x, y + .4, z, { vx: (Math.random() - .5) * 12, vy: 1 + Math.random() * 8, vz: (Math.random() - .5) * 12, s: .5, g: 1.9, dr: 3, c: i % 3 ? [.42, .35, .29] : [.8, .6, .4], a: .7, l: 1.6 + Math.random() * 1.6 }); for (let i = 0; i < 22; i++) this.put(x, y + .4, z, { vx: (Math.random() - .5) * 16, vy: 4 + Math.random() * 10, vz: (Math.random() - .5) * 16, s: .06, g: 0, gr: 14, dr: .3, c: [.4, .27, .16], a: 1, l: 1.3 }); this.flash.position.set(x, y + 1.5, z); this.flash.intensity = 260; this.fl = .18; }
+  // ---- chuva: riscos ao redor da câmera, só fora do círculo seguro ----
+  rain(scene) {
+    const n = 2600, r = rng(5), P = [], K = []; for (let i = 0; i < n; i++) { const x = r() * 60, y = r() * 26, z = r() * 60, s = r(); for (const k of [-1, 1, 0]) { P.push(x, y, z); K.push(k, s); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(K, 2)); this.rU = { t: { value: 0 }, cam: { value: new THREE.Vector3() }, zone: { value: new THREE.Vector4(0, 0, 9e9, 0) }, op: { value: 0 } };
+    this.rm = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.rU, vertexShader: `attribute vec2 k; uniform float t; uniform vec3 cam; uniform vec4 zone; varying float a; varying float e; void main(){ vec3 p=position; p.y=mod(p.y-t*(17.+k.y*7.),26.); p.x+=p.y*.12; p.xz=mod(p.xz-cam.xz,60.)-30.+cam.xz; p.y+=cam.y-9.; float d=distance(p.xz,zone.xy); a=smoothstep(-1.5,1.5,d-zone.z)*smoothstep(30.,20.,distance(p.xz,cam.xz)); vec3 v=normalize(p-cam), s=normalize(cross(v,vec3(.12,1.,0.))); float dst=distance(p,cam); p+=s*k.x*(.007+dst*.0011); e=k.x==0.?0.:1.; if(k.x==0.) p+=vec3(-.12,-1.,0.)*(.55+k.y*.55); if(a<.02) p=vec3(0.,-9999.,0.); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: `uniform float op; varying float a,e; void main(){ gl_FragColor=vec4(mix(vec3(.5,1.,.35),vec3(.75,1.,.6),e),a*op*(.18+.5*e)); }` }));
+    this.rm.frustumCulled = false; this.rm.renderOrder = 7; this.rm.visible = false; scene.add(this.rm);
+  }
+  // ---- parede da zona: cortina verde com nuvens e raios na borda ----
+  wall(scene) {
+    const g = new THREE.CylinderGeometry(1, 1, 1, 160, 1, true); g.translate(0, .5, 0); this.wU = { t: { value: 0 }, r: { value: 1000 }, det: DET, inside: { value: 0 }, cam: { value: new THREE.Vector3() }, h: { value: 700 } };
+    this.wm = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.wU, vertexShader: `varying vec3 w; varying float an; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; an=atan(position.z,position.x); gl_Position=projectionMatrix*viewMatrix*p; }`, fragmentShader: `varying vec3 w; varying float an; uniform float t,r,inside,h; uniform vec3 cam; uniform sampler2D det; void main(){ float arc=an*r; vec2 u=vec2(arc,w.y); float n=texture2D(det,u*vec2(.0021,.0034)+vec2(t*.004,0.)).g, m=texture2D(det,u*vec2(.0072,.0105)-vec2(t*.011,t*.004)).g; float rn=texture2D(det,vec2(arc*.11+w.y*.012,w.y*.006+t*.9)).b; float rel=w.y-cam.y; float dist=distance(w,cam);
+      vec3 c=mix(vec3(.035,.16,.085),vec3(.22,.46,.16),smoothstep(.32,.72,n*.6+m*.4)); c+=vec3(.14,.3,.1)*smoothstep(.68,.86,rn)*.55; float low=smoothstep(70.,0.,w.y-cam.y+20.); c=mix(c,vec3(.3,.62,.22),low*.45);
+      float a=mix(.80,.94,smoothstep(.35,.65,n)); a*=smoothstep(h,h*.6,w.y-cam.y+0.); a*=mix(1.,.28,inside); float near=smoothstep(26.,2.,dist); a*=1.-near*.62;
+      float z=texture2D(det,vec2(w.y*.012+t*.03,floor(t*7.)*.137)).g; float bolt=smoothstep(.02,.0,abs(fract(arc/220.+ (z-.5)*.22)-.5)*1.); c+=vec3(.5,1.,.4)*bolt*.35; float gl=smoothstep(9.,0.,dist); c+=vec3(.25,.7,.2)*gl*.5;
+      gl_FragColor=vec4(c,a); #include <colorspace_fragment>\n}`.replace('a); #include', 'a);\n#include') }));
+    this.wm.frustumCulled = false; this.wm.renderOrder = 4; this.wm.visible = false; scene.add(this.wm);
+  }
+  zone(z, cam, inside, dt) { // z: {x,z,r} ou null
+    this.in = damp(this.in || 0, inside ? 1 : 0, 3, dt); if (!z || z.r > 2650) { this.wm.visible = this.rm.visible = false; return; }
+    const d = Math.abs(Math.hypot(cam.x - z.x, cam.z - z.z) - z.r); this.wm.visible = z.r > 1; this.wm.position.set(z.x, cam.y - 60, z.z); this.wm.scale.set(z.r, 760, z.r); this.wU.t.value = this.t; this.wU.r.value = z.r; this.wU.inside.value = this.in; this.wU.cam.value.copy(cam);
+    this.rm.visible = inside || d < 34; if (this.rm.visible) { this.rU.t.value = this.t; this.rU.cam.value.copy(cam); this.rU.zone.value.set(z.x, z.z, z.r, 0); this.rU.op.value = 1; }
+  }
+  // ---- fenos ----
+  weeds(scene) {
+    const r = rng(21), g = new G(r); g.jit = .2; const pt = () => { const a = r() * 6.28, c = r() * 2 - 1, s = Math.sqrt(1 - c * c), R = .62 + r() * .38; return [Math.cos(a) * s * R, c * R, Math.sin(a) * s * R]; };
+    for (let i = 0; i < 210; i++) { const a = pt(), l = .35 + r() * .5, t = pt(), b = [a[0] + (t[0] - a[0]) * l, a[1] + (t[1] - a[1]) * l, a[2] + (t[2] - a[2]) * l], m = [(a[0] + b[0]) / 2 * 1.18, (a[1] + b[1]) / 2 * 1.18, (a[2] + b[2]) / 2 * 1.18], w = .014 + r() * .012, c = r.pick([0xb98d55, 0xa87a45, 0xcaa166, 0x8f6a3c]); for (const [p, q] of [[a, m], [m, b]]) for (const o of [[w, w, 0], [0, w, w]]) { g.quad([p[0] - o[0], p[1] - o[1], p[2] - o[2]], [q[0] - o[0], q[1] - o[1], q[2] - o[2]], [q[0] + o[0], q[1] + o[1], q[2] + o[2]], [p[0] + o[0], p[1] + o[1], p[2] + o[2]], c); g.quad([p[0] + o[0], p[1] + o[1], p[2] + o[2]], [q[0] + o[0], q[1] + o[1], q[2] + o[2]], [q[0] - o[0], q[1] - o[1], q[2] - o[2]], [p[0] - o[0], p[1] - o[1], p[2] - o[2]], c); } }
+    this.wd = new THREE.InstancedMesh(g.build(), MAT, 9); this.wd.castShadow = true; this.wd.frustumCulled = false; this.wd.count = 0; scene.add(this.wd); this.W = [];
+  }
+  weed(x, y, z, vx, vz, s = .5) { this.W.push({ x, y: y + s, z, vx, vz, vy: 0, s, q: new THREE.Quaternion(), life: 60, fix: 1 }); }
+  update(dt, cam, world, audio) {
+    this.t += dt; const P = this.P, A = this.pA.array, B = this.pB.array; let n = 0;
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t >= p.l) { P.splice(i, 1); continue; } }
+    for (const p of P) { const k = Math.exp(-p.dr * dt); p.vx *= k; p.vz *= k; p.vy = p.vy * k - p.gr * dt; p.x += (p.vx + (p.gr || p.fl ? 0 : this.wind.x * .25)) * dt; p.y += p.vy * dt; p.z += (p.vz + (p.gr || p.fl ? 0 : this.wind.z * .25)) * dt; const u = p.t / p.l, o = n++ * 4; A[o] = p.x; A[o + 1] = p.y; A[o + 2] = p.z; A[o + 3] = p.s + p.g * Math.sqrt(u) * (p.fl ? u : 1); B[o] = p.c[0]; B[o + 1] = p.c[1]; B[o + 2] = p.c[2]; B[o + 3] = p.a * (1 - u) * Math.min(1, u * 12 + (p.fl ? 1 : .2)); }
+    this.pm.geometry.instanceCount = n; this.pm.visible = n > 0; if (n) { this.pA.clearUpdateRanges(); this.pA.addUpdateRange(0, n * 4); this.pB.clearUpdateRanges(); this.pB.addUpdateRange(0, n * 4); this.pA.needsUpdate = this.pB.needsUpdate = true; }
+    n = 0; const TA = this.tA.array, TB = this.tB.array; this.T = this.T.filter(t => (t.t += dt) < .5);
+    for (const t of this.T) { const h = t.t * 420, L = 16, a = clamp((h - L) / t.d, 0, 1), b = clamp(h / t.d, 0, 1), at = u => t.a.map((v, i) => v + (t.b[i] - v) * u); if (a < 1) { const p = at(a), q = at(b), o = n++ * 4; TA.set([...p, 1], o); TB.set([...q, 1], o); } if (t.trail) { const q = at(b), o = n++ * 4; TA.set([...t.a, .9 * (1 - t.t / .5)], o); TB.set([...q, -1], o); } }
+    this.tm.geometry.instanceCount = n; this.tm.visible = n > 0; if (n) { this.tA.needsUpdate = this.tB.needsUpdate = true; }
+    if (this.fl > 0) { this.fl -= dt; if (this.fl <= 0) this.flash.intensity = 0; }
+    // fenos: nascem contra o vento e rolam pulando
+    const gust = 1 + .6 * Math.sin(this.t * .4) + .3 * Math.sin(this.t * 1.3); this.gust = gust; if (world && cam.z < 3000 && this.W.length < 6 && Math.random() < dt * .35) { const a = Math.random() * 6.28, d = 25 + Math.random() * 40, x = cam.x - this.wind.x * 14 + Math.cos(a) * d, z = cam.z - this.wind.z * 14 + Math.sin(a) * d; if (!world.blocked(x, z) && world.waterAt(x, z) < -1e8) this.W.push({ x, y: world.height(x, z) + .5, z, vx: 0, vz: 0, vy: 0, s: .38 + Math.random() * .28, q: new THREE.Quaternion(), life: 50 }); }
+    n = 0; const m = this.m4 ||= new THREE.Matrix4(), qd = this.qd ||= new THREE.Quaternion(); this.W = this.W.filter(w => { w.life -= dt; return w.life > 0 && Math.hypot(w.x - cam.x, w.z - cam.z) < 130; });
+    this.W.forEach((w, i) => { if (!w.fix) { w.vx = damp(w.vx, this.wind.x * gust * 1.5, .8, dt); w.vz = damp(w.vz, this.wind.z * gust * 1.5, .8, dt); } w.vy -= 9 * dt; const ox = w.x, oz = w.z; w.x += w.vx * dt; w.z += w.vz * dt; w.y += w.vy * dt; const g = (w.z > 3000 ? 0 : world ? world.height(w.x, w.z) : 0) + w.s * .92, sp = Math.hypot(w.vx, w.vz); if (w.y < g) { w.y = g; w.vy = sp > 1 && Math.random() < .5 ? .8 + Math.random() * sp * .5 : 0; } const pv = { x: w.x, y: w.y - w.s, z: w.z }; if (world && world.collide(pv, w.s * .8, w.s * 1.6, .15)) { w.x = pv.x; w.z = pv.z; w.vx *= .6; w.vz *= .6; if (Math.hypot(w.x - ox, w.z - oz) < .005) w.life -= dt * 6; }
+      if (sp > .05) { V.set(w.vz, 0, -w.vx).normalize(); qd.setFromAxisAngle(V, sp * dt / w.s); w.q.premultiply(qd); } if (i < 9) { m.compose(V.set(w.x, w.y, w.z), w.q, W2.setScalar(w.s * Math.min(1, w.life))); this.wd.setMatrixAt(n++, m); } audio?.feno('f' + i, w.x, w.y, w.z, sp); });
+    this.wd.count = n; if (n) this.wd.instanceMatrix.needsUpdate = true;
+  }
+  clear() { this.P.length = this.T.length = this.W.length = 0; }
+}

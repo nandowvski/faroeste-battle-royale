@@ -20,10 +20,10 @@ export function person(o) {
   add('pele', U(.02, head, neck), (x, y, z, n) => { let c = lerpC(S, 0xc05a40, .22 * (st(.03, 0, Math.hypot(Math.abs(x) - .045, y - 1.675, z + .085)) + st(.022, 0, Math.hypot(x, y - 1.688, z + .125)))); if (o.stub) c = lerpC(c, 0x5a4030, .42 * st(1.668, 1.65, y) * st(1.58, 1.6, y) * st(.02, -.02, z)); return c; }, 2500, headW, { h: .0042, facet: .3, keep: 0 });
   add('labios', lips, F ? 0xb4574a : lerpC(S, 0x9a4a3c, .45), 200, headW, { h: .0028, bh: .008, facet: .1, keep: 1 });
   const eye = r => ball(.034, 1.7215, -.0868, r), eyeCut = (r, R) => mir(and(.0004, eye(r), (x, y, z) => z > -.0868 ? .01 : Math.hypot(x - .0335, y - 1.7215) - R));
-  add('olhos', mir(eye(.0165)), 0xd9cdbf, 200, only(3), { h: .0024, facet: 0, bh: .008, keep: 1, jit: 0 });
+  add('olhos', mir(eye(.0165)), 0xc9bba9, 200, only(3), { h: .0024, facet: 0, bh: .008, keep: 1, jit: 0 });
   add('iris', eyeCut(.0169, .0088), o.eye || 0x5a3a20, 90, only(3), { h: .0016, facet: 0, bh: .004, keep: 1, jit: 0, thin: 1 });
   add('pupila', eyeCut(.0173, .0043), 0x0c0806, 60, only(3), { h: .0012, facet: 0, bh: .003, keep: 1, jit: 0, thin: 1 });
-  add('palpebras', and(.002, mir(ball(.034, 1.7215, -.0868, .0184)), (x, y, z) => { const a = Math.abs(x) - .034; return Math.min((F ? 1.7288 : 1.7278) - y - a * a * 18, y - (F ? 1.7138 : 1.7142) - a * a * 14); }), (x, y) => F && y > 1.7225 && y < 1.7312 ? H(0x3a1a12) : lerpC(S, 0x5a2c1e, y > 1.72 ? .3 : .16), 300, only(3), { h: .003, facet: .1, bh: .008, keep: 1 });
+  add('palpebras', and(.002, mir(ball(.034, 1.7215, -.0868, .0184)), (x, y, z) => { const a = Math.abs(x) - .034; return Math.min((F ? 1.7275 : 1.7262) - y - a * a * 18, y - (F ? 1.7138 : 1.7142) - a * a * 14); }), (x, y) => F && y > 1.7225 && y < 1.7312 ? H(0x3a1a12) : lerpC(S, 0x5a2c1e, y > 1.72 ? .3 : .16), 300, only(3), { h: .003, facet: .1, bh: .008, keep: 1 });
   add('sobrancelha', mir(U(.004, cone(.016, F ? 1.746 : 1.7415, -.1075, F ? .0038 : .0062, .038, F ? 1.753 : 1.7505, -.104, F ? .0042 : .0068), cone(.038, F ? 1.753 : 1.7505, -.104, F ? .0042 : .0068, .06, F ? 1.748 : 1.748, -.087, .0035))), o.hair, 160, only(3), { h: .0032, bh: .008, keep: 1 });
   // cabelo
   const hairC = (x, y, z) => H(o.hair).map(q => q * (.82 + .45 * noise(x * 90, y * 14, z * 60)));
