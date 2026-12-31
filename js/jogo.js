@@ -10,7 +10,7 @@ import { CHARMAT } from './render.js';
 import { Zona, duracao } from './zona.js';
 import { Bots } from './bots.js';
 import { Aves } from './aves.js';
-import { clamp, damp, dampAng, rng, TAU } from './util.js';
+import { clamp, damp, dampAng, lerp, rng, TAU } from './util.js';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), SOM = { rev: 'tiro_rev', rifle: 'tiro_rifle', winchester: 'tiro_winchester', escopeta: 'tiro_escopeta' };
 export const RIDE_Y = .62, TIME = { solo: 1, dupla: 2, trio: 3, esquadrao: 4 };
