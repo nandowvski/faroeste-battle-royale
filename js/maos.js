@@ -1,0 +1,159 @@
+// Mãos e armas em primeira pessoa: dedos de verdade, recarga bala a bala, saque, mira, coice e itens.
+// Tudo no espaço da câmera (x direita, y cima, -z frente). A mão esquerda é a direita espelhada.
+import { THREE } from './geo.js'; import { CHARMAT } from './render.js'; import { clamp, damp, lerp, smooth } from './util.js'; import { SEG } from './data.js'; import { models } from './assets.js';
+import { itemGeo, skinned } from './models.js'; import { DEDOS } from './dedos.js'; import { ArmaViva, PENTE, pico, recarga } from './armas.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), qe = (x, y, z, q = Q()) => q.setFromEuler(E.set(x, y, z)), M4 = new THREE.Matrix4(), sen = Math.sin, cos = Math.cos;
+const EIXO = V(...DEDOS[4].d).normalize().cross(V(...DEDOS[4].n).normalize()).negate().normalize(), X = V(1, 0, 0), Y = V(0, 1, 0), t1 = Q(), t2 = Q(), a1 = V(), a2 = V(), a3 = V(), a4 = V();
+// mão em cada peça: [punho, giro, dedos (indicador, médio, anelar, mínimo, polegar)]. Gerado por tools/pegadas.mjs
+const PEGA = {
+  rev: [[0.067,0.006,0.069], [-0.2,0.5,0], [[0.42,0.85,0.55],[0.18,1.621,1.102,0],[1.02,1.173,0.765,0],[0.78,0.897,0.585,0],[0.666,-0.199,0.8,0.441,0.512]]],
+  revE: [[0.098,0.009,0.014], [-0.34,0.85,0.1], [[0,0,1.102,0],[0,0,1.102,0],[0.72,0.828,0.54,0],[0.69,0.793,0.518,0],[-0.426,-0.478,-0.78,0.061,1.187]]],
+  winchester: [[0.067,0.055,0.118], [-0.38,0.5,0.1], [[0.42,0.75,0.45],[0,0,0,0],[0.09,1.483,0.967,0],[0.78,0.897,0.585,0],[-0.152,-0.272,0.787,-0.065,0.631]]],
+  escopeta: [[0.067,0.051,0.135], [-0.38,0.5,0.1], [[0.42,0.75,0.45],[0,0,1.102,0],[0,0,0,0],[0.75,0.862,0.563,0],[-0.087,-0.263,0.8,-0.009,0.53]]],
+  fuste: [[0.051,-0.013,-0.205], [0.1,0.72,-1.3], [[0,0,1.102,0],[0.45,1.173,0.765,0],[0.9,1.035,0.675,0],[1.02,1.173,0.765,0],[0.42,-0.12,0.064,0.674,1.102]]],
+  fusteEsc: [[0.051,-0.008,-0.158], [0.1,0.72,-1.3], [[0.06,0.069,1.102,0],[0.36,1,0.652,0],[0.78,0.897,0.585,0],[0.9,1.035,0.675,0],[0.584,-0.285,-0.203,1.006,0.871]]],
+  cantil: [[0.153,-0.061,0.067], [0,0.35,0.1], [[0.36,0.414,0.27,0],[0.42,0.483,0.315,0],[0.48,0.552,0.36,0],[0.63,0.724,0.473,0],[-0.019,0.118,-0.8,-0.094,0.559]]],
+  bandagem: [[0.12,-0.003,0.052], [0,0.25,0], [[0.6,0.69,0.45,0],[0.6,0.69,0.45,0],[0.6,0.69,0.45,0],[0.6,0.69,0.45,0],[-0.126,-0.099,0.239,0.461,0.107]]],
+  dinamite: [[0.099,-0.03,0.054], [0,0.35,0], [[0.48,0.552,0.36,0],[0.51,0.586,0.383,0],[0.42,0.483,0.315,0],[0.42,0.483,0.315,0],[0.442,1.074,0.693,1.009,-0.096]]],
+  bife: [[0.127,-0.021,0.08], [0.05,0.5,-1.4], [[0.54,1.276,1.102,0],[0.12,0.138,1.102,0],[0.06,0.069,0.045,0],[0.06,0.069,0.045,0],[-0.116,0.074,0.585,0.536,0.651]]],
+};
+
+// gestos soltos
+const G = {
+  solta: [[.35, .45, .25, .06], [.4, .5, .3, 0], [.45, .55, .3, -.03], [.5, .55, .3, -.08], [.1, .25, 0, .25, .2]],
+  punho: [[1.25, 1.55, .9, 0], [1.3, 1.6, .95, 0], [1.3, 1.6, .95, 0], [1.3, 1.55, .9, 0], [.0, .95, .35, .5, .7]],
+  ninho: [[.7, .95, .6, .02], [.28, .5, .35, .02], [.32, .55, .35, 0], [.42, .6, .4, -.05], [-.156, -.007, 0, .244, .362]],
+  pinca: [[.7, .95, .6, 0], [.95, 1.15, .7, 0], [1.2, 1.4, .8, 0], [1.3, 1.45, .8, 0], [-.156, -.007, 0, .244, .362]],
+  aberta: [[.1, .15, .1, .1], [.08, .15, .1, 0], [.1, .16, .1, -.05], [.12, .2, .12, -.12], [.1, -.1, 0, .1, .1]],
+  gira: [[.55, .85, .5, .05], [.25, .5, .3, 0], [.3, .55, .35, -.05], [.35, .6, .35, -.1], [.25, -.1, 0, .2, .15]],
+  empurra: [[.25, .35, .2, .05], [.3, .4, .25, 0], [.35, .45, .25, 0], [.4, .5, .3, -.05], [.1, .1, 0, .15, .1]],
+  folha: [[.35, .5, .3, .05], [.35, .5, .3, 0], [.35, .5, .3, -.03], [.4, .5, .3, -.08], [-.35, .75, .1, .1, .1]],
+};
+const cores = new Map(), cor = (m, g) => { const k = m + '|' + g; if (cores.has(k)) return cores.get(k); const L = []; for (const q of models.get(m) || []) if (q.g === g) for (let i = 0; i < q.n; i += 3) L.push([q.c[i * 4], q.c[i * 4 + 1], q.c[i * 4 + 2]]); L.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]); const c = L.length ? L[L.length * .7 | 0].map(v => v / 65535) : null; cores.set(k, c); return c; };
+const geos = new Map();
+// braços do personagem: pele, luva, manga e jaqueta com as cores do modelo dele
+function braco(ch, jq) {
+  const k = ch + '|' + jq; if (geos.has(k)) return geos.get(k); const pele = cor(ch, 'bracos') || [.6, .35, .22], luva = cor(ch, 'luvas'), curta = !jq && cor(ch, 'dobra'), manga = cor(jq ? 'jq_' + jq : ch, 'manga') || [.3, .2, .15], pu = !jq && cor(ch, 'punho') || manga.map(v => v * .72), L = [], esc = manga.map(v => Math.min(1, v * 1.1));
+  for (const g of models.get('mao1p')) { const n = g.g, c = n === 'mao' ? !luva && pele : n === 'pontas' ? luva && pele : n === 'luva' ? luva : n === 'manga' ? !curta && esc : n === 'punho' ? !curta && pu : n === 'botao' ? !curta && [.7, .6, .42] : n === 'curta' ? curta && esc : n === 'dobra' ? curta : null; if (c) L.push([g, c, jq && jq !== 'guarda_po' && !['mao', 'pontas', 'luva'].includes(n) && n !== 'botao' ? 175 * 257 : 0]); }
+  const n = L.reduce((s, [g]) => s + g.n, 0), P = new Float32Array(n * 6), N = new Int8Array(n * 8), C = new Uint16Array(n * 8), SI = new Uint8Array(n * 8), SW = new Uint8Array(n * 8); let o = 0;
+  for (const s of [1, -1]) for (const [g, c, al] of L) { for (let i = 0; i < g.n; i++) { const j = s > 0 ? i : i - i % 3 + 2 - i % 3, q = o + i; for (let a = 0; a < 3; a++) { const f = a ? 1 : s; P[q * 3 + a] = g.p[j * 3 + a] / 8000 * f; N[q * 4 + a] = g.nr[j * 4 + a] * f; C[q * 4 + a] = Math.min(65535, g.c[j * 4 + a] * c[a]); } C[q * 4 + 3] = al || g.c[j * 4 + 3]; for (let a = 0; a < 4; a++) { SW[q * 4 + a] = g.sw ? g.sw[j * 4 + a] : a ? 0 : 255; SI[q * 4 + a] = (g.si ? g.si[j * 4 + a] : 0) + (s > 0 ? 1 : 18); } } o += g.n; }
+  const B = new THREE.BufferGeometry(), A = (a, b, c, d) => B.setAttribute(a, new THREE.BufferAttribute(b, c, d)); A('position', P, 3); A('normal', N, 4, true); A('color', C, 4, true); A('skinIndex', SI, 4); A('skinWeight', SW, 4, true); geos.set(k, B); return B;
+}
+// ossos: 0 raiz; de cada lado: antebraço, mão e 5 dedos de 3 juntas
+const OSSOS = [[-1, 0, 0, 0]]; for (const s of [1, -1]) { const b = OSSOS.length; OSSOS.push([0, 0, 0, 0], [0, 0, 0, 0]); for (const d of DEDOS) { const u = V(...d.d).normalize(); OSSOS.push([b + 1, d.o[0] * s, d.o[1], d.o[2]]); for (let j = 0; j < 2; j++) OSSOS.push([OSSOS.length - 1, u.x * d.l[j] * s, u.y * d.l[j], u.z * d.l[j]]); } }
+const espQ = (q, s) => s > 0 ? q : q.set(q.x, -q.y, -q.z, q.w);
+const PG = {}; for (const k in PEGA) { const [p, e, d] = PEGA[k]; PG[k] = { p: V(...p), q: qe(...e), d }; }
+// ponta da pinça (entre polegar e indicador) no espaço da mão
+const ponta = (d, i) => { const D = DEDOS[i], u = V(...D.d).normalize(), a = d[i], q = i < 4 ? Q().setFromAxisAngle(X, a[3] || 0).multiply(t1.setFromAxisAngle(Y, a[0])) : qe(a[0], a[1], a[2]), p = V(...D.o); for (let k = 0; k < 3; k++) { if (k) q.multiply(t1.setFromAxisAngle(i < 4 ? Y : EIXO, i < 4 ? a[k] : a[2 + k])); p.addScaledVector(a1.copy(u).applyQuaternion(q), D.l[k] - (k === 2 ? .004 : 0)); } return p; };
+const PINCA = ponta(G.pinca, 0).add(ponta(G.pinca, 4)).multiplyScalar(.5);
+
+export class Maos {
+  constructor(char, hat, { jacket = '' } = {}) {
+    this.group = new THREE.Group(); this.mesh = skinned(braco(char, jacket.split('-')[0]), OSSOS); this.mesh.castShadow = false; this.group.add(this.mesh); this.held = new THREE.Mesh(itemGeo('cantil'), CHARMAT); this.held.visible = false; this.held.frustumCulled = false; this.group.add(this.held); this.arma = new ArmaViva(this.group, false);
+    this.t = 0; this.ph = 0; this.b = { ads: 0, run: 0, down: 0 }; this.gp = V(.2, -.5, -.3); this.gq = Q(); this.H = [1, -1].map(s => ({ s, p: V(s * .3, -.6, -.2), q: Q(), ip: V(), iq: Q(), d: G.solta.map(a => [...a]), k: '', an: V(s * .36, -.44, .04) })); this.primeiro = true; this.kA = 0; this.rolo = 0;
+  }
+  // põe a mão: P e R no espaço da câmera; R já no lado certo; ped: gesto; an: de onde vem o cotovelo; k: troca de gesto (suaviza)
+  mao(i, P, R, ped, an, k, dt, vel = 22) {
+    const h = this.H[i], S = this.mesh.skeleton.bones, s = h.s, b = i ? 18 : 1; if (h.k !== k) { h.ip.copy(h.p).sub(P); h.iq.copy(R).invert().premultiply(h.q); h.k = k; } if (this.primeiro) { h.ip.set(0, 0, 0); h.iq.identity(); } const f = Math.exp(-13 * dt); h.ip.multiplyScalar(f); h.iq.slerp(t1.identity(), 1 - f); h.p.copy(P).add(h.ip); h.q.copy(h.iq).multiply(R);
+    h.an.x = damp(h.an.x, an[0], 9, dt); h.an.y = damp(h.an.y, an[1], 9, dt); h.an.z = damp(h.an.z, an[2], 9, dt); const v = this.primeiro ? 1e3 : vel; for (let f = 0; f < 5; f++) for (let j = 0; j < h.d[f].length; j++) h.d[f][j] = damp(h.d[f][j], ped[f][j] ?? 0, v, dt);
+    const m = S[b + 1]; m.position.copy(h.p); m.quaternion.copy(h.q); const z = a1.copy(h.an).sub(h.p).normalize(), x = a2.set(1, 0, 0).applyQuaternion(h.q), y = a3.crossVectors(z, x); if (y.lengthSq() < .05) y.set(0, 1, 0).applyQuaternion(h.q); y.normalize(); x.crossVectors(y, z); const w = a4.set(0, 0, 1).applyQuaternion(h.q), dobra = clamp(w.dot(z), -1, 1); S[b].quaternion.setFromRotationMatrix(M4.makeBasis(x, y, z)); S[b].position.copy(h.p).addScaledVector(w, .004 * (1 - dobra));
+    for (let f = 0; f < 5; f++) { const a = h.d[f], q = S[b + 2 + f * 3].quaternion; if (f < 4) q.setFromAxisAngle(X, a[3]).multiply(t1.setFromAxisAngle(Y, a[0])); else qe(a[0], a[1], a[2], q); espQ(q, s); for (let j = 1; j < 3; j++) espQ(S[b + 2 + f * 3 + j].quaternion.setFromAxisAngle(f < 4 ? Y : EIXO, f < 4 ? a[j] : a[2 + j]), s); }
+  }
+  // mão presa a uma peça com transformação (P, R): devolve punho e giro
+  em(nome, s, P, R, p, q) { const g = PG[nome]; p.copy(g.p); p.x *= s; p.applyQuaternion(R).add(P); espQ(q.copy(g.q), s).premultiply(R); return g.d; }
+  toca(n) { this.som?.(n); }
+  marca(u, L) { const a = this.uM ?? 0; for (const [t, n] of L) if (a < t && u >= t) this.toca(n); this.uM = u; }
+  update(dt, p) {
+    const s = this.b, k0 = this.primeiro ? 1e3 : 1; this.t += dt; const t = this.t, act = p.act, seg = SEG[act?.k], k = seg ? 'throw' : act?.k; let u = act ? clamp(act.t / act.d, 0, 1) : 0; s.ads = damp(s.ads, p.ads ? p.ads : 0, 15 * k0, dt); s.run = damp(s.run, p.run && !act ? 1 : 0, 8 * k0, dt); s.down = damp(s.down, p.down ? 1 : 0, 7 * k0, dt);
+    const sp = p.speed || 0; this.ph += dt * (sp < .1 ? 0 : 4.2 + sp * 1.55); const ph = this.ph; this.A = damp(this.A || 0, clamp(sp / 5, 0, 1.2), 8, dt); const solto = 1 - s.ads * .88, bw = this.A * solto; this.sx = damp(this.sx || 0, clamp(p.swayX || 0, -.05, .05), 18, dt); this.sy = damp(this.sy || 0, clamp(p.swayY || 0, -.05, .05), 18, dt);
+    // balanço do passo em oito, respiração e atraso do mouse, comuns a tudo o que está nas mãos
+    const bx = sen(ph * .5) * .013 * bw + sen(t * .9) * .0016 * solto - this.sx * solto, by = -Math.abs(cos(ph * .5)) * .013 * bw + sen(t * 1.55) * .0024 * solto - this.sy * solto, kick = p.kick || 0, tiro = kick > this.kA + .25; this.kA = kick; const S1 = [.37, -.43, .06], S2 = [-.36, -.44, .04], P = V(), R = Q(), L = V(), LR = Q(), H = V(), HR = Q(), fora = (i, x = .26) => this.mao(i, H.set(i ? -x : x, -.62, -.12), HR.identity(), G.solta, i ? S2 : S1, 'fora', dt);
+    const fecha = () => { this.primeiro = false; }; if (k !== 'reload') this.uM = 0;
+    if (s.down > .4) { // caído: uma mão no ferimento, a outra puxa o corpo
+      this.arma.some(); this.held.visible = false; const m = sp > .15 ? 1 : 0, e = sen(t * 3.4), r = sen(t * 2.3) * .006; this.mao(0, H.set(.12, -.215 + r, -.38), qe(-.5, 1.05, -.9, HR), G.solta, [.4, -.4, .05], 'caido', dt); this.mao(1, m ? L.set(-.2, -.2 + Math.max(0, e) * .05, -.46 + e * .13) : L.set(-.05, -.235 + r, -.38), m ? qe(-.25, -.1, 1.3, LR) : qe(-.4, -1.05, .95, LR), m ? G.aberta : G.solta, S2, 'caido' + m, dt); return fecha();
+    }
+    const item = k === 'drink' ? 'cantil' : k === 'bandage' ? 'bandagem' : k === 'come' ? 'bife' : k === 'throw' && u < .52 ? seg || 'dinamite' : null;
+    if (item) {
+      this.arma.some(); this.held.visible = true; if (this.itA !== item) { this.held.geometry = itemGeo(item); this.itA = item; } const io = smooth(0, .16, u) * smooth(1, .88, u), nome = PG[item] ? item : 'dinamite'; let le = null;
+      if (seg) { P.set(.17 + bx, -.185 + by, -.5); qe(-.12, .35, -.1, R); const e = this.entra = Math.min(1, (this.entra || 0) + dt * 4); P.y -= (1 - e) ** 2 * .3; if (item === 'bife') qe(.5, .4, .1, R); if (item === 'cantil') P.set(.15 + bx, -.17 + by, -.58 - (1 - e) * .1); }
+      else if (k === 'come') { const g = Math.max(0, sen(u * Math.PI * 10)) * io; P.set(.26, -.5, -.35).lerp(L.set(.055, -.165 + g * .05, -.40 + g * .06), io); qe(lerp(.1, .75, io) + g * .25, .35, .1, R); }
+      else if (k === 'drink') { const g = sen(u * 34) * .006 * io; P.set(.26, -.5, -.35).lerp(L.set(.03, -.085 + g, -.36), io); qe(lerp(.1, 1.1 + sen(u * 17) * .05, io), .15, lerp(-.2, .08, io), R); const c = pico(.03, .1, .14, .2, u); if (c > .01) le = () => { L.set(-.2, -.45, -.25).lerp(H.set(-.05, -.02, -.4), c); this.mao(1, L, qe(.1, -.5, .5, LR), G.pinca, S2, 'tampa', dt); }; }
+      else if (k === 'bandage') { // o rolo dá voltas no antebraço esquerdo, que fica atravessado na frente
+        const w = u * Math.PI * 12; P.set(.01 + sen(w * .17) * .03, -.15 + cos(w) * .075, -.44 + sen(w) * .075).lerp(L.set(.28, -.5, -.25), 1 - io); qe(-w * .15, .1, 1.35 + sen(w) * .15, R); le = () => { L.set(.13, -.12, -.47).lerp(H.set(-.2, -.5, -.2), 1 - io); this.mao(1, L, qe(.12, -1.15, .4, LR), G.punho, [-.42, -.34, -.22], 'enfaixa', dt); }; }
+      else { const w = smooth(0, .3, u), r = smooth(.3, .5, u); P.set(.18, -.2, -.48).lerp(L.set(.24, .03, -.3), w).lerp(L.set(.12, .06, -.6), r); qe(-.1 + w * .7 - r * 1.5, .3, -.1, R); }
+      this.held.position.copy(P); this.held.quaternion.copy(R); const d = this.em(nome, 1, P, R, H, HR); this.mao(0, H, HR, d, S1, 'item' + item, dt); if (le) le(); else fora(1); return fecha();
+    }
+    this.itA = ''; this.entra = 0; this.held.visible = false;
+    if (k === 'throw') { this.arma.some(); const r = smooth(.6, 1, u); this.mao(0, H.set(.12, .02, -.52).lerp(L.set(.3, -.55, -.2), r), qe(-.5 - r * .4, .5, .2, HR), G.aberta, S1, 'solto', dt); fora(1); return fecha(); }
+    if (k === 'revive') { this.arma.some(); const e = Math.abs(sen(u * 40)) * .045, i = smooth(0, .05, u); this.mao(0, H.set(.055, -.14 - e - (1 - i) * .3, -.44), qe(-.75, .55, -.75, HR), G.empurra, S1, 'rev', dt); this.mao(1, L.set(-.05, -.165 - e - (1 - i) * .3, -.43), qe(-.75, -.6, .75, LR), G.empurra, S2, 'rev', dt); return fecha(); }
+    if (k === 'mapa') { this.arma.some(); for (const i of [0, 1]) { const g = i ? -1 : 1; this.mao(i, H.set(g * .4, -.2, -.4), qe(.35, g * .35, g * -.35, HR), G.folha, [g * .5, -.6, -.1], 'mapa', dt); } return fecha(); }
+    if (!p.weapon) { this.arma.some(); fora(0); fora(1); return fecha(); }
+    // ---- arma na mão ----
+    const wt = p.wt, rv = wt === 'rev', esc = wt === 'escopeta', ar = this.arma, tr = ar.k; ar.troca(p.weapon, wt, p.skin); if (tr !== ar.k) this.tr = 0; const mag = PENTE[wt], rec = k === 'reload', tem = rec ? act.tem ?? 0 : mag, n = rec ? clamp(act.n ?? mag - tem, 1, rv ? 6 : esc ? 2 : 30) : 0, C = rec ? recarga(wt, u, n) : null, io = C ? C.io : 0;
+    let lev = 0; if (k === 'cycle' && !rv && !esc) lev = pico(.2, .4, .46, .68, u); if (C?.al !== undefined) lev = C.al; const ads = s.ads * (1 - io);
+    if (rv) P.set(.165, -.165, -.50); else if (esc) P.set(.165, -.18, -.50); else P.set(.165, -.18, -.50); qe(0, rv ? .05 : .035, 0, R); L.set(0, rv ? -.0865 : esc ? -.092 : -.0975, rv ? -.48 : -.41); P.lerp(L, ads); R.slerp(t1.identity(), ads); P.x += bx; P.y += by; R.multiply(qe(this.sy * 1.2 * solto, -this.sx * 1.3 * solto, -this.sx * 1.1 * solto + sen(ph * .5) * .02 * bw, t2));
+    if (s.run > .01) { const r = s.run * (1 - ads); P.lerp(rv ? L.set(.19 + bx * 1.6, -.235 + by * 1.8, -.46) : L.set(.04 + bx * 1.6, -.2 + by * 1.8, -.40), r); R.slerp(rv ? qe(.75 + sen(ph) * .05, .2, .1, t2) : qe(.1 + sen(ph) * .03, .95, .22, t2), r); }
+    // coice: sobe e recua na hora e volta macio
+    this.co = tiro ? 1 : damp(this.co || 0, 0, 9, dt); const c = Math.max(kick, this.co * .8), m = 1 - s.ads * .55; R.multiply(qe(c * (rv ? .34 : esc ? .2 : .13) * m, c * .02, c * (rv ? .06 : .03) * m, t2)); P.add(L.set(0, c * (rv ? .016 : .008) * m, c * (rv ? .045 : esc ? .06 : .045)));
+    let giro = 0; if (rv) giro = k === 'draw' ? smooth(.22, .92, u) : (p.spin ?? 1) < 1 && !rec ? smooth(.0, 1, p.spin) : 0;
+    if (k === 'draw') { const w = 1 - smooth(0, rv ? .5 : .85, u); P.addScaledVector(L.set(rv ? .05 : .02, -.3, rv ? .12 : .05), w); R.multiply(qe(rv ? -.9 * w : .7 * w, rv ? 0 : .5 * w, 0, t2)); }
+    if (C) this.recarrega(C, wt, u, n, P, R);
+    else { if (lev > 0) { P.add(L.set(-.01, -.012, .015).multiplyScalar(lev)); R.multiply(qe(lev * .1, lev * .04, lev * .16, t2)); } }
+    if (!C && rv && !giro) { const a = pico(.1, .19, .24, .34, ar.tS); this.eng = a; R.multiply(qe(a * .05, 0, 0, t2)); } else this.eng = 0;
+    // giro no dedo em volta do guarda-mato
+    const AP = ar.m.position, AQ = ar.m.quaternion; AP.copy(P); AQ.copy(R); if (giro > 0 && giro < 1) { const pv = L.set(0, -.004, -.05); AQ.multiply(t2.setFromAxisAngle(X, giro * Math.PI * 2)); AP.add(a1.copy(pv).applyQuaternion(R)).sub(pv.applyQuaternion(AQ)); }
+    this.held.position.copy(AP); this.held.quaternion.copy(AQ);
+    ar.posa(dt, { R: C, u, n, tem, tiro, lev, saca: k === 'draw' ? u : 1 });
+    // mão direita
+    const dir = rv ? 'rev' : wt; let d = this.em(dir, 1, P, R, H, HR), kd = 'arma' + ar.k, an = S1;
+    if (giro > 0 && giro < 1) { const g = pico(0, .15, .8, 1, giro); d = G.gira; H.add(L.set(.016, -.012, .012).multiplyScalar(g).applyQuaternion(R)); kd = 'gira'; }
+    else if (lev > 0) { const pv = L.set(0, .006, -.122), q = t2.setFromAxisAngle(X, lev * .92); H.copy(PG.winchester.p).sub(pv).applyQuaternion(q).add(pv).applyQuaternion(R).add(P); HR.copy(R).multiply(q).multiply(PG.winchester.q); kd = 'arma' + ar.k; }
+    if (this.eng > .01) { d = d.slice(); d[4] = d[4].map((v, i) => v + [.35, -.25, 0, -.1, -.1][i] * this.eng); }
+    if (rv && !C && ar.tS < .09) { d = d.slice(); d[0] = [d[0][0] + .06, d[0][1] + .2, d[0][2] + .1, d[0][3] || 0]; }
+    this.maoD = { d, kd, an }; if (C && wt === 'winchester') this.balaDir(C, u, P, R, H, HR, dt); else this.mao(0, H, HR, d, an, kd, dt, kd === 'gira' ? 30 : 22);
+    // mão esquerda
+    if (C && wt !== 'winchester') this.balaEsq(C, wt, u, n, tem, P, R, dt);
+    else if (k === 'pickup') this.mao(1, L.set(-.08, -.36 + pico(0, .4, .5, 1, u) * .12, -.5), qe(-.5, -.3, .9, LR), G.solta, S2, 'pega', dt);
+    else if (k === 'whistle') { const w = pico(0, .25, .75, 1, u); this.mao(1, L.set(-.17, -.5, -.3).lerp(H.set(-.075, -.215, -.27), w), qe(1.1, -.2, .5, LR), G.pinca, S2, 'assobio', dt); }
+    else if (k === 'bate') { const g = Math.abs(sen(u * Math.PI * 3)), e = pico(0, .12, .88, 1, u); this.mao(1, L.set(-.24, -.5, -.2).lerp(H.set(-.17, -.36 + g * .17, -.56), e), qe(-.2, -.1, 1.35, LR), G.aberta, S2, 'bate', dt); }
+    else if (k === 'empina') this.mao(1, L.set(-.1, -.27, -.46), qe(.1, -.5, .5, LR), G.punho, S2, 'redea', dt);
+    else if (!rv) { const e = this.em(esc ? 'fusteEsc' : 'fuste', -1, P, R, L, LR); this.mao(1, L, LR, e, [-.34, -.46, .0], 'fuste' + ar.k, dt); }
+    else if (s.ads > .3 && !p.ride && !giro) { const e = this.em('revE', -1, P, R, L, LR); this.mao(1, L, LR, e, S2, 'dupla', dt); }
+    else fora(1); fecha();
+  }
+  // onde a arma fica em cada fase da recarga
+  recarrega(C, wt, u, n, P, R) {
+    const L = a4, tr = C.on ? pico(.3, .5, .6, .8, C.f) : 0;
+    if (wt === 'rev') {
+      P.lerp(L.set(.075, -.16, -.50), C.io); R.slerp(qe(.05, .0, .10, t2), C.io); P.add(L.set(.01, .01, -.01).multiplyScalar(C.sobe)).add(L.set(.01, .022, .01).multiplyScalar(C.desce)); R.multiply(qe(C.sobe * .85 - C.desce * .38 + tr * .02, C.desce * .62, -C.sobe * .15 - C.desce * .12 + tr * .02, t2));
+      const e = pico(.855, .885, .888, .905, u), g = pico(.895, .915, .925, .98, u); R.multiply(qe(e * .1, 0, e * .5 - g * .42, t2)); P.x += -e * .02 + g * .018; P.y -= g * .006;
+      this.marca(u, [[.07, 'rev_abre'], [.175, 'rev_ejeta'], ...Array.from({ length: n }, (_, i) => [C.a + C.slot * (i + .52), 'rev_bala']), [.912, 'rev_fecha']]);
+    } else if (wt === 'winchester') {
+      P.lerp(L.set(.06, -.18, -.47), C.io); R.slerp(qe(.42, .12, 1.15, t2), C.io); P.y -= tr * .003; R.multiply(qe(tr * .012, 0, tr * .015, t2)); if (C.al > 0) R.multiply(qe(C.al * .1, 0, C.al * .1, t2));
+      this.marca(u, [...Array.from({ length: n }, (_, i) => [C.a + C.slot * (i + .5), 'win_bala']), [.885, 'alavanca']]);
+    } else {
+      P.lerp(L.set(.075, -.18, -.45), C.io); R.slerp(qe(.02, .22, .18, t2), C.io); R.multiply(qe(C.ab * .22 + C.ej * (1 - smooth(.2, .3, u)) * .06 - C.fecha * .1, 0, tr * .015, t2)); P.y += C.fecha * .02 - tr * .004;
+      this.marca(u, [[.09, 'esc_abre'], [.18, 'esc_ejeta'], ...Array.from({ length: n }, (_, i) => [C.a + C.slot * (i + .52), 'esc_bala']), [.89, 'esc_fecha']]);
+    }
+  }
+  // revólver e escopeta: a esquerda abre, busca as balas no cinto e encaixa uma por uma
+  balaEsq(C, wt, u, n, tem, P, R, dt) {
+    const rv = wt === 'rev', ar = this.arma, M = ar.m, an = rv ? [-.33, -.46, -.06] : [-.32, -.44, .02], p = V(), q = Q(), alvo = V(), cinto = V(-.16, -.5, -.26); M.updateMatrixWorld(true);
+    const pinca = rv ? qe(0, 0, .82).multiply(qe(.9, .35, .2)) : qe(0, 0, .5).multiply(qe(.55, .35, -.2)); espQ(pinca, -1); const naMao = (r, qg) => { q.copy(R).multiply(qg); a2.copy(PINCA); a2.x *= -1; p.copy(r).applyQuaternion(R).add(P).sub(a2.applyQuaternion(q)); };
+    if (C.on || u >= C.a - .07 && u < C.b) { // pinça levando a bala
+      const pri = u < C.a, i = pri ? 0 : C.i, f = pri ? 0 : C.f; let j; if (rv) { const e = clamp(6 - tem, 1, 6); j = 6 + ((((e - 1 - Math.min(i, e - 1)) - ar.giro) % 6) + 6) % 6; const jj = 6 + (((i - ar.giro) % 6) + 6) % 6; j = jj; } else j = 7 - Math.min(i, 1); if (!rv && n === 1) j = 7; const b = M.skeleton.bones[j]; b.updateWorldMatrix(true, false); const r = V(...(rv ? [0, 0, 0] : [0, 0, 0])).applyMatrix4(b.matrixWorld); M.worldToLocal(r);
+      const ax = V(0, 0, 1); if (!rv) ax.applyQuaternion(M.skeleton.bones[1].quaternion); const rq = rv ? Q() : M.skeleton.bones[1].quaternion.clone(), L = rv ? .046 : .064, vem = pri ? 0 : smooth(0, .3, f), rec = smooth(.62, .82, f), fora = L * (1 - C.entra) * (pri ? 1 : 1) + .035 * (1 - vem) + rec * .05; const lado = (1 - vem) + rec; alvo.copy(r).addScaledVector(ax, fora).add(a1.set(-.022, -.012, 0).multiplyScalar(lado));
+      const bala = f < .6; if (bala) { ar.solto(alvo, smooth(-.02, .12, pri ? 1 : i ? f : 1)); ar.m.skeleton.bones[rv ? 12 : 8].quaternion.copy(rq); } a3.copy(alvo).addScaledVector(ax, rv ? -.004 : -.008); if (!bala) a3.copy(r).addScaledVector(ax, .004 + rec * .05).add(a1.set(-.022, -.012, 0).multiplyScalar(rec)); naMao(a3, rq.clone().multiply(pinca)); const v = pri ? smooth(C.a - .07, C.a, u) : 1; if (v < 1) { a1.copy(p); p.lerpVectors(cinto, a1, v); if (bala) ar.m.skeleton.bones[rv ? 12 : 8].position.add(a2.copy(p).sub(a1).applyQuaternion(t1.copy(R).invert())); }
+      this.mao(1, p, q, rv ? G.ninho : G.pinca, an, 'pinca', dt, 26);
+    } else if (rv && u < C.a) { // abre o tambor, empurra a vareta e vai ao cinto
+      const e = smooth(.24, .3, u), c = V(-.055, .025, -.085); naMao(c.add(a1.set(-.02, -.02, -.02)), espQ(qe(.1, .9, -.7), -1)); p.lerp(cinto, e); this.mao(1, p, q, G.empurra, an, 'abre', dt);
+    } else if (rv) { p.set(-.3, -.6, -.2); this.mao(1, p, q.identity(), G.solta, an, 'fora', dt); }
+    else { const b = M.skeleton.bones[1], pv = V(b.position.x, b.position.y, b.position.z), g = PG.fusteEsc, e = u < C.a ? smooth(.21, .32, u) : 0; p.copy(g.p); p.x *= -1; p.sub(pv).applyQuaternion(b.quaternion).add(pv).applyQuaternion(R).add(P); espQ(q.copy(g.q), -1).premultiply(b.quaternion).premultiply(R); p.lerp(cinto, e); this.mao(1, p, q, e > .3 ? G.pinca : g.d, [-.34, -.46, 0], u < C.a ? 'fuste' + ar.k : 'volta', dt); }
+  }
+  // winchester: a esquerda segura o fuste e a direita empurra as balas pela portinhola
+  balaDir(C, u, P, R, H, HR, dt) {
+    const ar = this.arma, { d, kd, an } = this.maoD; if (u < .05 || u >= C.b) { this.mao(0, H, HR, d, an, kd, dt); return; }
+    const pri = u < C.a, f = pri ? 0 : C.f, r = V(.019, .031, -.046), q = Q(), p = V(), vem = smooth(0, .3, f), rec = smooth(.62, .85, f), gq = qe(0, .42, 0), ax = V(0, 0, 1).applyQuaternion(gq), alvo = r.clone().addScaledVector(ax, .046 * (1 - C.entra) + .03 * (1 - vem) + rec * .03).add(a1.set(.035, -.012, .02).multiplyScalar((1 - vem) + rec)), bala = f < .6 && u > C.a - .05;
+    if (bala) { ar.solto(alvo, C.i ? smooth(.0, .14, f) : 1); ar.m.skeleton.bones[6].quaternion.copy(gq); } a3.copy(alvo).addScaledVector(ax, -.005); q.copy(R).multiply(gq).multiply(qe(.1, -.12, .15)); p.copy(a3).applyQuaternion(R).add(P).sub(a2.copy(PINCA).applyQuaternion(q)); const v = smooth(.05, C.a, u); if (pri) { a1.copy(p); p.lerp(a2.set(.2, -.45, -.28), sen(v * Math.PI) * .8); if (bala) ar.m.skeleton.bones[6].position.add(a2.copy(p).sub(a1).applyQuaternion(t1.copy(R).invert())); } this.mao(0, p, q, G.pinca, [.36, -.42, .05], 'bala', dt, 26);
+  }
+}

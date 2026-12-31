@@ -3,7 +3,7 @@
 import { THREE } from './geo.js'; import { CHARMAT } from './render.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 import { SEG } from './data.js';
-import { HB, QB, charGeo, horseGeo, skinned, weaponGeo, itemGeo } from './models.js';
+import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { HB, QB, charGeo, horseGeo, skinned, weaponGeo, itemGeo } from './models.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ');
 const qe = (q, x, y, z) => q.setFromEuler(E.set(x, y, z)), UA = .29, FA = .26, M4 = new THREE.Matrix4();
 const a = V(), b = V(), c = V(), d = V(), e = V(), f = V(), q1 = Q(), q2 = Q(), q3 = Q();
@@ -21,7 +21,7 @@ export class Rig {
     this.mesh = skinned(g, HB); this.mesh.castShadow = !this.fp; this.group.add(this.mesh);
   }
   setLod(l) { if (l === (this.lod || 0)) return; this.lod = l; this.look(...this.lk); }
-  hold(key, geo) { if (this.key === key) return; this.key = key; this.held.visible = !!geo; if (geo) this.held.geometry = geo; }
+  hold(key, geo) { if (this.viva && key[0] !== 'w') this.viva.some(); if (this.key === key) return; this.key = key; this.held.visible = !!geo; if (geo) this.held.geometry = geo; }
   // braço por dois ossos. side 1 = direito
   arm(side, T, hand, pole, w = 1) {
     const B = this.mesh.skeleton.bones, i = side > 0 ? 4 : 7, z = side > 0 && this.ombro || 0, S = a.set(side * .2 + .09 * z, .2 - .1 * z, .3 * z).applyQuaternion(this.cq).add(this.cp); const D = b.subVectors(T, S); let L = clamp(D.length(), .12, UA + FA - .004); D.normalize();
@@ -104,16 +104,13 @@ export class Rig {
     }
     const kick = p.kick || 0; { const kv = V(0, kick * (fp ? .012 : .02), kick * (fp ? .055 : .06)).applyQuaternion(q); P.add(kv); q.multiply(qe(hq, kick * (p.type === 'rev' ? .28 : .1), 0, kick * .03)); }
     let Lh = null, rot = 0; const lw = V();
-    if (this.bala) this.bala.visible = false;
-    if (k === 'reload') { // arma tomba para o lado, a mão vai ao cinto, traz cada bala e empurra; no fim, fecha com um tranco
-      const rv = p.type === 'rev', esc = p.wt === 'escopeta', n = rv ? 6 : esc ? 2 : 5, io = smooth(0, .13, u) * smooth(1, .9, u), t0 = rv ? .27 : .18, t1 = .82, on = u > t0 && u < t1, fr = on ? (u - t0) / (t1 - t0) * n % 1 : 0, go = on ? smooth(0, .42, fr) * (1 - smooth(.62, 1, fr)) : 0, tr = on ? Math.sin(clamp((fr - .4) / .2, 0, 1) * Math.PI) : 0, solta = rv || esc ? smooth(.1, .17, u) * smooth(.28, .2, u) : 0, fecha = smooth(t1, t1 + .05, u) * smooth(t1 + .14, t1 + .06, u);
-      P.lerp(fp ? (long ? V(.055, -.185, -.31) : V(.05, -.15, -.385)) : (long ? V(.1, 1.2, -.33) : V(.07, 1.27, -.37)).add(V(0, -s.crouch * .33, 0)), io); q.slerp(long ? qe(hq, esc ? -.32 : .26, .34, .6) : qe(hq, .5, .34, .42), io);
-      q.multiply(qe(hq, solta * (rv ? 1.05 : -.25) - fecha * .3 + tr * .035, Math.sin(u * 17) * .02 * io, tr * .07 - fecha * .45)); P.add(V(-fecha * .012, solta * .05 - tr * .01 + fecha * .02, tr * .012));
-      const gate = V(-.012, long ? .0 : .03, long ? -.07 : -.06).applyQuaternion(q).add(P).add(V(-.05, -.045, .03)), cinto = fp ? V(-.13, -.47, -.2) : abs(-.13, .97, -.14), sup = long ? V(-.03, -.03, fp ? -.24 : -.3).applyQuaternion(q).add(P) : V(-.055, -.07, .01).add(P);
-      if (on) { lw.lerpVectors(cinto, gate, go).add(V(-.05, .015, -.02).multiplyScalar(Math.sin(go * Math.PI))); lw.add(V(.006, .004, -.004).multiplyScalar(tr)); } else lw.lerpVectors(sup, cinto, u < t0 ? smooth(t0 * .55, t0, u) : smooth(t1 + .07, t1, u)); Lh = lw;
-      if (on && fr > .05 && fr < .56) { if (!this.bala) { const g = new THREE.CylinderGeometry(.0068, .0068, .036, 8).rotateX(Math.PI / 2); this.bala = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xe0a948 })); this.bala.frustumCulled = false; this.group.add(this.bala); } const z = esc ? 1.9 : long ? 1.25 : 1; this.bala.material.color.setHex(esc ? 0xb8402c : 0xe0a948); this.bala.scale.set(z, z, z); this.bala.visible = true; this.bala.quaternion.copy(q); this.bala.position.copy(lw).add(V(.045, .05, -.03)); }
-      if (long && !esc) rot = Math.sin(clamp((u - .84) / .11, 0, 1) * Math.PI) * .8;
-    } else if (k === 'cycle' && long) { rot = Math.sin(u * Math.PI); q.multiply(qe(hq, rot * .11, 0, rot * .1)); P.y -= rot * .015; }
+    // de perto, a recarga e a alavanca usam a arma com peças soltas; de longe basta a malha fechada
+    const viva = !fp && !this.lod && (k === 'reload' || k === 'cycle' && long), mag = PENTE[p.wt] || 6, tem = act?.tem ?? 0, nb = Math.max(1, Math.min(act?.n ?? mag - tem, p.wt === 'winchester' ? 30 : mag)), C = k === 'reload' ? recarga(p.wt, u, nb) : null; let Rh = null;
+    if (C) {
+      const rv = p.type === 'rev', esc = p.wt === 'escopeta', io = C.io, go = C.on ? smooth(0, .4, C.f) * (1 - smooth(.64, 1, C.f)) : 0, tr = C.on ? pico(.3, .5, .6, .8, C.f) : 0; P.lerp(long ? V(.09, 1.2, -.33) : V(.06, 1.27, -.37), io); P.y -= s.crouch * .33 * io; q.slerp(long ? (esc ? qe(hq, C.ab * .2, .3, .2) : qe(hq, .3, .25, 1.0)) : qe(hq, C.sobe * .8 - C.desce * .35, .3 + C.desce * .3, .1), io); q.multiply(qe(hq, tr * .03, 0, tr * .04 - (C.fecha || 0) * .3)); P.y += (C.fecha || 0) * .02;
+      const gate = (rv ? V(-.045, .03, -.02) : esc ? V(.0, .075, -.02) : V(.03, .03, -.03)).add(V(rv || esc ? -.04 : .045, -.02, .05)).applyQuaternion(q).add(P), cinto = abs(rv || esc ? -.15 : .17, .98, -.16); lw.lerpVectors(cinto, gate, C.on ? .72 + go * .28 : u < C.a ? smooth(C.a - .1, C.a, u) * .72 : (1 - smooth(C.b, C.b + .08, u)) * .72);
+      if (rv || esc && u > .22 && u < C.b + .02) { if (!rv || u > .1 && u < C.b + .04) Lh = lw; } else if (!esc && u > .06 && u < C.b + .03) Rh = lw; rot = C.al || 0; if (esc && !Lh && C.ab > .02) Lh = lw.set(-.03, -.03 - C.ab * .13, -.27).applyQuaternion(q).add(P);
+    } else if (k === 'cycle' && long) { rot = pico(.2, .4, .46, .68, u); q.multiply(qe(hq, rot * .11, 0, rot * .1)); P.y -= rot * .015; }
     else if (k === 'draw') { const w = 1 - smooth(0, 1, u); P.lerp(fp ? V(.22, -.45, -.18) : long ? V(.2, 1.65, .12) : V(.24, .98, -.02), w); q.slerp(qe(hq, long ? 1.2 : -1.2, 0, 0), w); }
     else if (k === 'pickup') { Lh = lw.copy(fp ? V(-.1, -.45, -.35) : V(-.12, .7, -.42)); }
     else if (k === 'whistle') Lh = lw.copy(fp ? V(-.13, -.27, -.42) : abs(0, 1.6, -.15));
@@ -122,7 +119,9 @@ export class Rig {
     let sp2 = p.type === 'rev' ? (k === 'draw' ? smooth(.25, .95, u) : p.spin || 0) : 0;
     if (sp2 > 0 && sp2 < 1) { const pv2 = V(0, .012, -.045), h = hq.setFromAxisAngle(V(1, 0, 0), sp2 * Math.PI * 2), Q2 = q.clone().multiply(h); this.held.quaternion.copy(Q2); this.held.position.copy(P).add(pv2.clone().applyQuaternion(q)).sub(pv2.applyQuaternion(Q2)); }
     else { this.held.position.copy(P); this.held.quaternion.copy(q); }
-    const rh = q2.copy(q).multiply(RX90).clone(), wr = V(0, long ? 0 : -.012, long ? .035 : .012).applyQuaternion(q).add(P).sub(V(-.022, -.055, 0).applyQuaternion(rh)); if (rot) wr.add(V(0, -.05 * rot, .02 * rot)); this.arm(1, wr, rh, poleR);
+    if (viva) { const v = this.viva ||= new ArmaViva(this.group, true); v.troca(W, p.wt, p.skin); v.m.position.copy(this.held.position); v.m.quaternion.copy(this.held.quaternion); this.held.visible = false; v.posa(dt, { R: C, u, n: nb, tem, lev: rot }); if (C && C.on && C.f > .08 && C.f < .6) { const L = p.type === 'rev' ? .046 : .064, i = p.type === 'rev' ? 6 + (((C.i - v.giro) % 6) + 6) % 6 : p.wt === 'escopeta' ? 7 - Math.min(C.i, 1) : 0, z = L * (1 - C.entra) + .03 * (1 - smooth(0, .3, C.f)); v.solto(i ? v.camara(i, a) .add(b.set(0, 0, z)) : a.set(.02, .031, -.046 + z)); } }
+    else { this.viva?.some(); if (this.key) this.held.visible = true; }
+    const rh = q2.copy(q).multiply(RX90).clone(), wr = V(0, long ? 0 : -.012, long ? .035 : .012).applyQuaternion(q).add(P).sub(V(-.022, -.055, 0).applyQuaternion(rh)); if (rot) wr.add(V(0, -.05 * rot, .02 * rot)); Rh ? this.arm(1, Rh, null, poleR) : this.arm(1, wr, rh, poleR);
     if (Lh) this.arm(-1, Lh, null, poleL);
     else if (long) { const lh = q.clone().multiply(LFORE); this.arm(-1, V(0, .028, fp ? -.3 : -.36).applyQuaternion(q).add(P).sub(V(.03, -.05, 0).applyQuaternion(lh)), lh, poleL); }
     else if (p.ride && !fp) this.arm(-1, V(-.06, 1.12, -.36), null, poleL);

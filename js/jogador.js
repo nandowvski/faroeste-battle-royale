@@ -1,7 +1,7 @@
 // O jogador desta tela: controles, câmera em 1ª e 3ª pessoa, armas, itens, mapa de papel, espectador e dados do HUD.
 import { THREE } from './geo.js';
 import { WEAPONS, AMMO, HATS, MOEDAS_ABATE, RARC, SIMB, RAR, SEG, pele, peleItem, comEfeito, poeGear, armaItem } from './data.js';
-import { Rig } from './anim.js';
+import { Maos } from './maos.js';
 import { muzzle } from './models.js';
 import { SIZE } from './world.js';
 import { Duelo } from './duelo.js';
@@ -25,7 +25,9 @@ export class Jogador {
     o.comeca = () => { this.hud.aviso('VALENDO!', j.explorar ? 'O mapa é todo seu' : 'Seja o último de pé', 2.6); this.audio.tocar('sino', { vol: .7 }); this.sacar(); };
     this.refazMaos(); this.folha = this.papel.malha(); this.folha.visible = false; this.F.add(this.folha); this.duelo = null; this.papel.zoom = 1; this.papel.cx = this.papel.cz = 0;
   }
-  refazMaos() { if (this.maos) this.F.remove(this.maos.group); this.maos = new Rig(this.a.char, this.a.hat, { fp: true, jacket: this.a.jaqueta, gear: this.a.gear }); this.F.add(this.maos.group); }
+  refazMaos() { if (this.maos) this.F.remove(this.maos.group); this.maos = new Maos(this.a.char, this.a.hat, { jacket: this.a.jaqueta }); this.maos.som = n => this.somArma(n); this.F.add(this.maos.group); }
+  // cada peça da recarga toca na hora em que se mexe: o som próprio, se existir, ou o parecido mais próximo
+  somArma(n) { if (this.audio.tocar(n)) return; const [k, tom, vol] = { rev_abre: ['vazio', .72, 1], rev_ejeta: ['vazio', 1.9, .7], rev_bala: ['vazio', 1.3, .9], rev_fecha: ['alavanca', 1.75, .75], win_bala: ['vazio', .85, 1], esc_abre: ['alavanca', .85, .8], esc_ejeta: ['vazio', 1.5, .8], esc_bala: ['vazio', .7, 1], esc_fecha: ['alavanca', 1.3, 1] }[n] || []; if (k) this.audio.tocar(k, { tom, vol }); }
   destruir() { if (this.arco) this.j.S.remove(this.arco); this.F.remove(this.maos.group, this.folha); this.hud.mapa(false); if (this.duelo) this.j.S.remove(this.duelo.rig.group); }
   tecla(n) { return this.k.has(this.settings.teclas[n]); }
   apertou(n) { return this.ap.has(this.settings.teclas[n]); }
@@ -83,7 +85,7 @@ export class Jogador {
     if (it.t === 'arma') { const rv = WEAPONS[it.id].type === 'rev', s = rv ? 0 : !i.armas[1] ? 1 : !i.armas[2] ? 2 : i.sel || 1, v = i.armas[s]; if (v && v.id !== 'revolver') solta({ t: 'arma', id: v.id, p: v.p, s: v.s }); i.armas[s] = { id: it.id, s: it.s, p: it.p ?? WEAPONS[it.id].mag }; if (s === i.sel || !i.sel && !rv) this.sacar(s); }
     else if (it.t === 'mun') { const m = AMMO[it.id].max, n = i.res[it.id] + it.n; i.res[it.id] = Math.min(m, n); if (n > m) solta({ ...it, n: n - m }); } else if (it.t === 'bandagem' || it.t === 'dinamite' || it.t === 'bife') { const [c, m] = { bandagem: ['band', 5], dinamite: ['din', 3], bife: ['bife', 5] }[it.t], n = i[c] + (it.n || 1); i[c] = Math.min(m, n); if (n > m) solta({ t: it.t, n: n - m }); } else if (it.t === 'cantil') i.gole = 3; else if (it.t === 'jaqueta') { if (a.jaqueta) solta({ t: 'jaqueta', id: a.jaqueta, s: a.pod.jaq ?? undefined }); this.j.pedir('look', { i: a.id, o: { jaqueta: it.id, pod: { jaq: it.s ?? null } } }); } else if (it.t === 'chapeu') { if (HATS[a.hat]) solta({ t: 'chapeu', id: a.hat, s: a.pod.hat ?? undefined }); this.j.pedir('look', { i: a.id, o: { hat: it.id, pod: { hat: it.s ?? null } } }); } else if (it.t === 'kit' || it.t === 'cantilm') { if (a[it.t]) solta({ t: it.t, r: a[it.t] - 1, s: a.pod[it.t] ?? undefined }); this.j.pedir('look', { i: a.id, o: { [it.t]: (it.r || 0) + 1, pod: { [it.t]: it.s ?? null } } }); } else if (it.t === 'esporas') { if (a.esp) solta({ t: 'esporas', r: a.esp - 1, s: a.pod.esporas ?? undefined }); this.j.pedir('look', { i: a.id, o: { esp: (it.r || 0) + 1, pod: { esporas: it.s ?? null } } }); this.hud.aviso('ESPORAS', `No cavalo, aperte ${nomeTecla(this.settings.teclas.espora)} para acelerar`, 3); } else if (it.t === 'bandoleira' || it.t === 'coldre') { const l = it.t[0], n = a.gear.indexOf(l); if (n >= 0) solta({ t: it.t, r: +a.gear[n + 1] || 0, s: a.pod[it.t] ?? undefined }); this.j.pedir('look', { i: a.id, o: { gear: poeGear(a.gear, l, it.r), pod: { [it.t]: it.s ?? null } } }); }
   }
-  recarregar() { const a = this.a, w = this.arma, p = this.pente; if (a.act && a.act.k !== 'cycle' || p.p >= w.mag || !this.inv.res[w.ammo] && !this.duelo) return; this.j.acao(a, 'reload', w.reload * (1 - this.j.buff(a, 'reload'))); a.act.som = this.audio.tocar(w.long ? 'recarga_long' : 'recarga_rev'); }
+  recarregar() { const a = this.a, w = this.arma, p = this.pente; if (a.act && a.act.k !== 'cycle' || p.p >= w.mag || !this.inv.res[w.ammo] && !this.duelo) return; this.j.acao(a, 'reload', w.reload * (1 - this.j.buff(a, 'reload')), { tem: p.p, n: this.duelo ? w.mag - p.p : Math.min(w.mag - p.p, this.inv.res[w.ammo]) }); if (!this.primeira) a.act.som = this.audio.tocar(w.long ? 'recarga_long' : 'recarga_rev'); }
   cancelar() { const a = this.a; if (a.act) { a.act.som?.parar?.(); a.act = null; } }
   fechar() { if (!this.abreInv && !this.abreMapa) return false; if (this.abreInv) { this.abreInv = false; this.audio.tocar('clique'); } this.mapa(false); return true; }
   mapa(b) { if (!!this.abreMapa === !!b) return; this.abreMapa = b; this.hud.mapa(b); this.folha.visible = false; if (b) { if (this.a.st === 'vivo') { this.cancelar(); this.j.acao(this.a, 'mapa'); } this.papel.t = 9; this.papel.cur = { x: 620, y: 500 }; this.audio.tocar('bandagem', { tom: 1.5, vol: .7 }); } else if (this.a.act?.k === 'mapa') { this.a.act = null; if (this.a.st === 'vivo') this.sacar(); } }
