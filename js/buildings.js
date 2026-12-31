@@ -138,6 +138,7 @@ export class Site {
     this.solid(.8, h + .08, 0, w - 1.6, .16, d, FLOOR); for (let i = 0; i < 40; i++) this.gi.box(.8, h - .02, -z + .17 + i * .325, w - 1.7, .03, .3, 0x9a6238, 'YXx'); for (let i = 1; i < 5; i++) g.box(.8, h - .14, -z + i * 2.6, w - 1.8, .22, .22, 0x745038); for (const a of [-1.6, 3.4]) for (const q of [-1.3, 3.9]) { this.solid(a + (a < 0 ? -2.2 : 0), h / 2 + .1, q, .22, h - .3, .22, 0x745038, g); } this.solid(-6.7, h + .08, 3.25, 1.6, .16, 6.5, FLOOR); this.solid(-6.7, h + .08, -6, 1.6, .16, 1, FLOOR);
     for (let i = 0; i < 13; i++) { const y = F + (h + .16 - F) * (i + 1) / 13; this.solid(-6.65, y / 2 + .1, 0 - .2 - i * .4, 1.4, y - .2, .4, i & 1 ? 0x9a6238 : 0x8c5f40, g); }
     this.solid(-5.85, h + .65, -2.7, .08, 1, 5.6, 0x775338, g);
+    this.solid(-x, h + .08, 0, .2, .18, d, 0x745038); // viga que fecha a fresta entre os andares
     const win = c => [c - .6, c + .6, h + 1.1, h + 2.3, RED];
     this.wall('x', z, -x, x, h + .16, h2, [win(-4.5), [-.7, .7, h + .16, h + 2.4, RED], win(4.5)], WOOD, 1); this.wall('x', -z, -x, x, h + .16, h2, [win(-2), win(4)], WOOD, -1);
     this.wall('z', x, -z, z, h + .16, h2, [win(-3), win(3)], WOOD, 1); this.wall('z', -x, -z, z, h + .16, h2, [win(3)], WOOD, -1);

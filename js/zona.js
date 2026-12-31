@@ -1,7 +1,7 @@
 // Chuva tóxica: o círculo é função do tempo e da semente, então todos os jogadores veem o mesmo sem trocar mensagens.
 import { rng, lerp, clamp } from './util.js';
 const RAIO = [2700, 1500, 950, 560, 300, 140, 50, 0], ESPERA = [.09, .07, .06, .055, .045, .04, .03], ENCOLHE = [.13, .11, .1, .085, .07, .06, .055], DANO = [1, 1, 2, 3, 5, 8, 10, 14];
-export const duracao = n => n <= 30 ? 960 : n <= 40 ? 1260 : 1560;
+export const duracao = n => n <= 30 ? 1080 : n <= 40 ? 1380 : 1740;
 export class Zona {
   constructor(W, seed, T) {
     this.T = T; const r = rng(seed ^ 0x51a7); this.c = [{ x: 0, z: 0, r: RAIO[0] }];
