@@ -1,6 +1,6 @@
 // Conta, perfil, loja, amigos, presença e convites. Sem conta, o perfil fica só neste navegador.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { HATS, JACKETS, REVOLVERS, GEAR, PACKS, CHARS, RIFLES, BETA, PREMIO_NIVEL, moedasDaVaga, levelOf, comEfeito, ofertaAtual } from './data.js';
+import { HATS, JACKETS, REVOLVERS, GEAR, PACKS, CHARS, RIFLES, BETA, PREMIO_NIVEL, MOEDAS_ABATE, moedasDaVaga, levelOf, comEfeito, ofertaAtual } from './data.js';
 
 const client = globalThis.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY) ?? null;
 const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -13,7 +13,7 @@ const emitir = tipo => ouvintes.muda.forEach(f => f(account, tipo));
 const falha = m => { throw new Error(m); };
 
 // 'hat:cowboy@123' é o Chapéu de Cowboy com os efeitos da oferta 123 da loja
-export const partes = id => { const [t, q] = id.split(':'), [k, o] = q.split('@'), b = k.split('-')[0]; return { t, q, k, o, vaga: t === 'gear' ? b : t, tipo: t === 'gear' ? b : t === 'rev' || t === 'rifle' ? 'arma' : t }; };
+export const partes = id => { const [t, q] = id.split(':'), [k, o] = q.split('@'), b = k.split('-')[0]; return { t, q, k, o, vaga: t === 'gear' ? b : t, tipo: t === 'gear' ? b : ['rev', 'rifle', 'win', 'esc'].includes(t) ? 'arma' : t }; };
 // os efeitos do pacote beta são sorteados uma vez para cada jogador
 const sorteio = () => { const s = String(account.profile.id || account.profile.sorte || 0); let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) >>> 0; return h % 1e6; };
 export const semente = id => { const { o } = partes(id); return o ? 'L' + o : BETA.includes(id) ? 'L' + sorteio() : null; };
@@ -110,7 +110,7 @@ export const account = {
     if (this.tem(id)) falha('Você já tem este item.');
     if (levelOf(p.xp).lv < it.level) falha(`Nível ${it.level} necessário.`);
     if (p.moedas < it.price) falha('Moedas insuficientes.');
-    p.moedas -= it.price; p.itens = [...new Set([...p.itens, id, ...(it.items || [])])]; guardar();
+    p.moedas -= it.price; p.itens = [...new Set([...p.itens, id, ...(it.items || []).map(i => i + '@' + ofertaAtual())])]; guardar();
   },
   async equipar(id) {
     if (this.user) return aplicar(await rpc('equipar', { p_id: id }));
@@ -136,7 +136,7 @@ export const account = {
     if (jogadores >= 30 && segundos >= 30 && agora - ultimoPremio >= 90000) {
       const a = Math.min(Math.max(abates | 0, 0), 25), c = colocacao;
       xp = Math.min(30 + a * 25 + Math.min(segundos / 10 | 0, 90) + (c === 1 ? 200 : c <= 3 ? 120 : c <= 10 ? 60 : 0), 500);
-      ultimoPremio = agora; p.xp += xp; moedas = moedasDaVaga(c, Math.ceil(jogadores / ({ solo: 1, dupla: 2, trio: 3, esquadrao: 4 }[modo] || 1))) + (levelOf(p.xp).lv - antes) * PREMIO_NIVEL; p.moedas += moedas; guardar();
+      ultimoPremio = agora; p.xp += xp; moedas = moedasDaVaga(c, Math.ceil(jogadores / ({ solo: 1, dupla: 2, trio: 3, esquadrao: 4 }[modo] || 1))) + a * MOEDAS_ABATE + (levelOf(p.xp).lv - antes) * PREMIO_NIVEL; p.moedas += moedas; guardar();
     }
     return { xp, moedas, nivelAntes: antes, nivelDepois: levelOf(p.xp).lv };
   },

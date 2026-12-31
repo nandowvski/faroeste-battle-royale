@@ -19,14 +19,14 @@ export const RANCHES = [
   ...[[195, 325], [575, 445], [915, 425], [715, 555], [795, 75], [920, 115], [470, 300], [1180, 330], [560, 640], [1120, 420]].map(([x, y], i) => ({ ...M(x, y), k: i % 4, name: 'Rancho', kind: 'rancho' }))];
 export const LAKES = [[-1250, -1150, 30], [1380, 300, 32], [-260, 1560, 28]].map(([x, z, r]) => ({ x, z, r }));
 const line = a => a.map(p => M(p[0], p[1]));
-const ROADS = [
+export const ROADS = [
   [[440, 165], [500, 185], [552, 222], [610, 280], [655, 318], [700, 345], [745, 360]],
   [[745, 360], [775, 310], [815, 268], [870, 240], [940, 215], [1015, 190]],
   [[745, 360], [680, 372], [605, 400], [530, 420], [470, 450], [425, 485], [390, 540], [345, 570]],
   [[425, 485], [390, 455], [380, 420], [365, 375]],
   [[745, 360], [690, 425], [685, 480], [692, 540], [695, 603], [750, 655], [800, 700], [830, 740]],
   [[745, 360], [790, 410], [850, 450], [930, 465], [980, 510], [1010, 570]]].map(line);
-const RIVER = [line([[798, 95], [806, 150], [800, 195], [770, 218], [715, 235], [705, 278], [650, 320], [606, 360], [612, 410], [690, 462], [745, 510], [760, 545], [820, 590], [826, 660], [872, 745], [900, 800]]), line([[690, 100], [712, 145], [765, 172], [800, 195]])];
+export const RIVER = [line([[798, 95], [806, 150], [800, 195], [770, 218], [715, 235], [705, 278], [650, 320], [606, 360], [612, 410], [690, 462], [745, 510], [760, 545], [820, 590], [826, 660], [872, 745], [900, 800]]), line([[690, 100], [712, 145], [765, 172], [800, 195]])];
 // Montanhas vermelhas da imagem: [px, py, raio, altura]
 const PEAKS = [[380, 75, 60, 120], [452, 62, 50, 80], [345, 110, 48, 70], [300, 140, 70, 130], [340, 185, 60, 80], [250, 190, 62, 90], [265, 290, 62, 120], [235, 330, 60, 90], [225, 400, 56, 110], [195, 440, 55, 90], [150, 490, 62, 90], [250, 440, 40, 60], [965, 60, 62, 110], [1015, 82, 58, 90], [1065, 100, 54, 95], [1105, 130, 52, 80], [1160, 165, 50, 70], [1120, 225, 30, 45], [910, 65, 40, 55], [1030, 487, 42, 85], [1065, 500, 40, 80], [1098, 522, 32, 70], [822, 500, 34, 60], [850, 494, 30, 55], [872, 535, 36, 70], [985, 645, 38, 95], [1040, 640, 40, 90], [938, 638, 30, 55], [515, 530, 42, 60], [560, 590, 46, 70], [600, 580, 40, 75], [585, 625, 36, 60], [455, 672, 34, 40], [495, 655, 34, 45], [600, 692, 46, 65], [1040, 290, 26, 40], [610, 95, 24, 35], [935, 285, 22, 40], [1190, 440, 40, 70], [1230, 230, 50, 90], [440, 610, 26, 45], [720, 690, 24, 60]];
 const LEN = { saloon: 15, igreja: 20, hospital: 13, estande: 13, estabulo: 13 };
@@ -175,9 +175,12 @@ export class World {
       const rs = [ring(m.in ? 1.5 : 1.62, 0, 0xcf7f4c), ring(1.34, H * .16, C2), ring(1.12, H * .3, C1), ring(1, H * .34, C4), ring(.97, H * .5, C1), ring(.99, H * .53, C2), ring(.93, H * .72, C3), ring(.95, H * .75, C1), ring(.88, H * .97, C3), ring(.8, H, 0xd89058)];
       const P = rs.map((q, ri) => Array.from({ length: seg }, (_, s) => { const a = s / seg * TAU, k = q.k * lerp(1, off[s], .9) * (1 + (r() - .5) * .07); return [m.x + Math.cos(a) * m.R * k, y + q.yy + (ri > 7 ? (r() - .5) * H * .05 : 0), m.z + Math.sin(a) * m.R * k]; }));
       let pr = null; if (m.in) { // o pé da rocha desce até o chão em volta, mesmo na encosta, e a colisão segue o contorno
-        pr = []; for (let s = 0; s < seg; s++) { const p = P[0][s], q = P[1][s], g0 = this.height(p[0], p[2]), g1 = this.height(q[0], q[2]); p[1] = g0 - 3; q[1] = Math.max(q[1], g1 + 2.5); const t = clamp(3.4 / (q[1] - p[1]), 0, 1); pr.push(lerp(Math.hypot(p[0] - m.x, p[2] - m.z), Math.hypot(q[0] - m.x, q[2] - m.z), t)); if (P[2][s][1] < q[1] + 1) P[2][s][1] = q[1] + 1; if (P[3][s][1] < P[2][s][1] + .5) P[3][s][1] = P[2][s][1] + .5; } m.pr = pr; }
+        pr = []; for (let s = 0; s < seg; s++) { const p = P[0][s], q = P[1][s], g0 = this.height(p[0], p[2]), g1 = this.height(q[0], q[2]); p[1] = g0 - 3; q[1] = Math.max(q[1], g1 + 2.5); const t = clamp(3.4 / (q[1] - p[1]), 0, 1); pr.push(lerp(Math.hypot(p[0] - m.x, p[2] - m.z), Math.hypot(q[0] - m.x, q[2] - m.z), t)); if (P[2][s][1] < q[1] + 1) P[2][s][1] = q[1] + 1; if (P[3][s][1] < P[2][s][1] + .5) P[3][s][1] = P[2][s][1] + .5; const e = Math.min(12 / (q[1] - p[1]), .8); p[0] += (p[0] - q[0]) * e; p[2] += (p[2] - q[2]) * e; p[1] = Math.min(p[1], this.height(p[0], p[2])) - 12; } m.pr = pr; }
+      else { // a serra da borda também desce até o chão dentro do mapa, e ninguém entra nela
+        const g = (x, z) => this.height(clamp(x, -1999, 1999), clamp(z, -1999, 1999)); pr = []; for (let s = 0; s < seg; s++) { for (const p of [P[0][s], P[1][s]]) if (Math.max(Math.abs(p[0]), Math.abs(p[2])) < 2060) p[1] = Math.min(p[1], g(p[0], p[2]) - (p === P[0][s] ? 30 : -6)); let R = m.R; for (let i = 0; i < 40; i++) { const f = i / 10, k = Math.min(f | 0, 3), a = P[k][s], b = P[k + 1][s], u = f - k, x = lerp(a[0], b[0], u), z = lerp(a[2], b[2], u); if (lerp(a[1], b[1], u) > g(x, z) + 1.6) { R = Math.hypot(x - m.x, z - m.z); break; } } pr.push(R); } m.pr = pr; const B = Math.max(...pr), q = v => clamp(v, -2000, 2000); if (Math.abs(m.x) - B < 1990 && Math.abs(m.z) - B < 1990) this.addCol({ cyl: 1, pr, x: m.x, z: m.z, r: B, y0: y - 160, y1: y + H, x0: q(m.x - B), x1: q(m.x + B), z0: q(m.z - B), z1: q(m.z + B) }); }
       for (let i = 0; i < rs.length - 1; i++) for (let s = 0; s < seg; s++) { const t = (s + 1) % seg, k = g.j(); g.tri(P[i][s], P[i + 1][s], P[i + 1][t], rs[i].col, k); g.tri(P[i][s], P[i + 1][t], P[i][t], rs[i].col, k * .97); }
-      const top = P.at(-1), c = [m.x, y + H * 1.01, m.z]; for (let s = 0; s < seg; s++) g.tri(c, top[(s + 1) % seg], top[s], 0xdc9a60);
+      for (let s = 0; s < seg; s++) for (let i = 1; i < P.length; i++) P[i][s][1] = Math.max(P[i][s][1], P[i - 1][s][1] + .4);
+ const top = P.at(-1), c = [m.x, y + H * 1.01, m.z]; for (let s = 0; s < seg; s++) g.tri(c, top[(s + 1) % seg], top[s], 0xdc9a60);
       if (m.in) { m.c = m.R * 1.04; const M0 = Math.max(...pr); this.addCol({ cyl: 1, x: m.x, z: m.z, r: m.R * 1.06, y0: y - 60, y1: y + H * .98, x0: m.x - m.R * 1.06, x1: m.x + m.R * 1.06, z0: m.z - m.R * 1.06, z1: m.z + m.R * 1.06 }); this.addCol({ cyl: 1, pr, x: m.x, z: m.z, r: m.R * 1.3, y0: y - 60, y1: y + H * .3, x0: m.x - M0, x1: m.x + M0, z0: m.z - M0, z1: m.z + M0 }); }
     }
     for (const g of groups.values()) { const m = World.mesh(g.build(), false); this.group.add(m); }
@@ -233,7 +236,7 @@ export class World {
     }
     this.grass.count = n; this.grass.instanceMatrix.needsUpdate = true; this.peb.count = pn; this.peb.instanceMatrix.needsUpdate = true;
   }
-  livreEm(x, y, z, r = .3) { let ok = true; this.near(x, z, r, c => { if (c.y1 > y + .12 && c.y0 < y + .5 && (c.cyl ? Math.hypot(x - c.x, z - c.z) < c.r + r : x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r)) ok = false; }); return ok; }
+  livreEm(x, y, z, r = .3) { let ok = true; this.near(x, z, r, c => { if (c.y1 > y + .12 && c.y0 < y + .5 && (c.cyl ? Math.hypot(x - c.x, z - c.z) < (c.pr ? this.raioPedra(c, x - c.x, z - c.z) : c.r) + r : x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r)) ok = false; }); return ok; }
   blocked(x, z) { const a = this.cells.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)); if (a) for (const c of a) if (x > c.x0 - .2 && x < c.x1 + .2 && z > c.z0 - .2 && z < c.z1 + .2) return true; return false; }
   // escolhe o detalhe por distância
   update(p) {
@@ -247,13 +250,15 @@ export class World {
   near(x, z, r, fn) {
     const S = 16, st = ++this.stamp; for (let i = Math.floor((x - r) / S); i <= Math.floor((x + r) / S); i++) for (let j = Math.floor((z - r) / S); j <= Math.floor((z + r) / S); j++) { const a = this.cells.get(i * 4096 + j); if (a) for (const c of a) if (c.st !== st) { c.st = st; fn(c); } }
   }
+  // raio contra o contorno irregular da rocha: anda aos poucos, no passo da distância que falta
+  rayPedra(c, ox, oy, oz, dx, dy, dz, max) { const M = c.max ||= Math.max(...c.pr), h = Math.hypot(dx, dz); let t = 0; for (let i = 0; i < 90 && t < max; i++) { const x = ox + dx * t - c.x, z = oz + dz * t - c.z, d = Math.hypot(x, z), y = oy + dy * t; if (d > M && x * dx + z * dz > 0) return -1; const f = d > M + 4 ? d - M : d - this.raioPedra(c, x, z); if (f < .06) { if (y > c.y0 && y < c.y1) return i ? t : -1; t += 1; continue; } t += Math.max(.05, f * .7) / Math.max(h, .05); } return -1; }
   raioPedra(c, dx, dz) { const n = c.pr.length, u = (Math.atan2(dz, dx) / (Math.PI * 2) + 1) % 1 * n, i = u | 0; return lerp(c.pr[i % n], c.pr[(i + 1) % n], u - i); }
   // preso embaixo do chão ou dentro de uma rocha?
   limbo(p) { if (!Number.isFinite(p.x + p.y + p.z)) return true; if (p.z > 3000) return p.y < -3; if (p.y < this.height(p.x, p.z) - .5) return true; for (const m of this.mesaList) if (m.pr) { const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz); if (d < m.R * 1.7 && d < this.raioPedra(m, dx, dz) - .6 && p.y < m.y + m.h * .3) return true; } return false; }
   // empurra um cilindro (raio r, altura h) para fora dos sólidos; degraus até "step" sobem
   collide(p, r, h, step = .45) {
     let hit = false; for (let it = 0; it < 2; it++) this.near(p.x, p.z, r, c => {
-      if (p.y + h <= c.y0 + .02 || p.y + step >= c.y1) return;
+      if (c.cerca && p.pula) return; if (p.y + h <= c.y0 + .02 || p.y + step >= c.y1) return;
       if (c.cyl) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), R = r + (c.pr ? this.raioPedra(c, dx, dz) : c.r); if (d < R && d > 1e-4) { p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; hit = true; } return; }
       const qx = clamp(p.x, c.x0, c.x1), qz = clamp(p.z, c.z0, c.z1), dx = p.x - qx, dz = p.z - qz, d = dx * dx + dz * dz; if (d >= r * r) return; hit = true;
       if (d > 1e-8) { const l = Math.sqrt(d), k = r / l; p.x = qx + dx * k; p.z = qz + dz * k; }
@@ -268,7 +273,7 @@ export class World {
   ray(ox, oy, oz, dx, dy, dz, max, terrain = true) {
     let best = max; const S = 16, st = ++this.stamp; let i = Math.floor(ox / S), j = Math.floor(oz / S); const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1, tx = Math.abs(S / dx), tz = Math.abs(S / dz); let mx = dx ? ((dx > 0 ? (i + 1) * S - ox : ox - i * S) / Math.abs(dx)) : Infinity, mz = dz ? ((dz > 0 ? (j + 1) * S - oz : oz - j * S) / Math.abs(dz)) : Infinity, t = 0;
     while (t < best) {
-      const a = this.cells.get(i * 4096 + j); if (a) for (const c of a) { if (c.st === st) continue; c.st = st; const q = c.cyl ? rayCyl(c, ox, oy, oz, dx, dy, dz) : rayBox(c, ox, oy, oz, dx, dy, dz); if (q >= 0 && q < best) best = q; }
+      const a = this.cells.get(i * 4096 + j); if (a) for (const c of a) { if (c.st === st) continue; c.st = st; const q = c.pr ? this.rayPedra(c, ox, oy, oz, dx, dy, dz, best) : c.cyl ? rayCyl(c, ox, oy, oz, dx, dy, dz) : rayBox(c, ox, oy, oz, dx, dy, dz); if (q >= 0 && q < best) best = q; }
       if (mx < mz) { t = mx; mx += tx; i += si; } else { t = mz; mz += tz; j += sj; }
     }
     if (terrain && oz < 3000) { let p = 0; for (let s = 1.5; p < best; s = Math.min(10, s * 1.12)) { const q = Math.min(best, p + s); if (oy + dy * q < this.height(ox + dx * q, oz + dz * q)) { let a = p, b = q; for (let k = 0; k < 7; k++) { const m = (a + b) / 2; oy + dy * m < this.height(ox + dx * m, oz + dz * m) ? b = m : a = m; } if (b < best) best = b; break; } p = q; if (q >= best) break; } }

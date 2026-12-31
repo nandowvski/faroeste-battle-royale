@@ -1,7 +1,7 @@
 // Menus: login, principal, jogar, amigos, loja, configurações, pausa, resultado, carregando.
 import { account, catalogo } from './account.js';
 import { settings, saveSettings, DEF, PRESETS } from './settings.js';
-import { VERSION, HATS, JACKETS, SIMB, ofertaAtual, faltaOferta, REVOLVERS, GEAR, PACKS, CHARS, RAR, RARC, MAXLV, PREMIO_NIVEL, levelOf } from './data.js';
+import { VERSION, HATS, JACKETS, SIMB, ofertaAtual, faltaOferta, REVOLVERS, GEAR, PACKS, CHARS, RAR, RARC, MAXLV, PREMIO_NIVEL, MOEDAS_ABATE, levelOf } from './data.js';
 import { ic } from './icons.js';
 import { desenharMira } from './hud.js';
 
@@ -128,16 +128,18 @@ export function initMenu(hooks = {}) {
     loja() {
       const p = account.profile, lv = levelOf(p.xp).lv;
       const of = '@' + ofertaAtual(), da = (T, t) => Object.keys(T).filter(k => T[k].price && T[k].rar < 3).sort((a, b) => T[a].rar - T[b].rar || T[a].price - T[b].price).map(k => t + ':' + k + of), inf = p.infinito;
-      const venda = abaLoja === 'pacotes' ? ['pack:beta', 'pack:fronteira'] : { chapeus: da(HATS, 'hat'), jaquetas: da(JACKETS, 'jaq'), revolveres: da(REVOLVERS, 'rev'), acessorios: da(GEAR, 'gear') }[abaLoja];
-      const tipos = { chapeus: ['hat'], jaquetas: ['jaq'], revolveres: ['rev', 'rifle'], acessorios: ['gear'], pacotes: [] }[abaLoja], seus = [...(abaLoja === 'revolveres' ? ['rev:cano_longo'] : []), ...p.itens.filter(i => tipos.includes(i.split(':')[0]) && !venda.includes(i) && catalogo(i)).sort()], ids = [...venda, ...seus];
+      const T = (k, f) => Object.keys(GEAR).filter(i => i.split('-')[0] === k && GEAR[i].price).sort().map(i => 'gear:' + i + of);
+      // cada grupo é uma fileira: do comum ao épico
+      const grupos = { chapeus: [['', da(HATS, 'hat')]], jaquetas: [['', da(JACKETS, 'jaq')]], revolveres: [['', da(REVOLVERS, 'rev')]], acessorios: [['COLDRES', T('coldre')], ['BANDOLEIRAS', T('bandoleira')], ['ESPORAS', T('esporas')], ['KITS DE CURATIVOS', T('kit')], ['CANTIS', T('cantilm')]], pacotes: [['', ['pack:novato', 'pack:fronteira', 'pack:barao', 'pack:beta']]] }[abaLoja].map(([t, l]) => [t, l.filter(i => !account.tem(i))]).filter(g => g[1].length), venda = grupos.flatMap(g => g[1]);
+      const tipos = { chapeus: ['hat'], jaquetas: ['jaq'], revolveres: ['rev', 'rifle'], acessorios: ['gear'], pacotes: ['pack'] }[abaLoja], seus = [...(abaLoja === 'revolveres' ? ['rev:cano_longo'] : []), ...p.itens.filter(i => tipos.includes(i.split(':')[0]) && !venda.includes(i) && catalogo(i)).sort()], ids = [...venda, ...seus];
       if (!ids.includes(selItem)) selItem = ids[0];
       const buff = (id, it) => it.txt || (id === 'rev:cano_longo' ? 'O revólver de todo forasteiro' : 'Só visual');
       const acao = id => { const it = catalogo(id); if (account.tem(id)) return id.startsWith('pack:') ? { t: id === 'pack:beta' ? 'Seu para sempre' : 'Comprado', off: 1 } : { t: account.equipado(id) ? (id === 'rev:cano_longo' ? 'Equipado' : 'Equipado ✓') : 'Equipar', a: 'equipar', off: id === 'rev:cano_longo' && account.equipado(id) }; if (it.beta) return { t: 'Só na beta', off: 1 }; if (lv < it.level && !inf) return { lock: it.level, off: 1 }; return { t: moeda + it.price.toLocaleString('pt-BR'), a: 'comprar', off: !inf && p.moedas < it.price }; };
       const card = id => { const it = catalogo(id), ac = acao(id); return `<div class="item ${id === selItem ? 'sel' : ''}" data-a="sel" data-v="${id}" tabindex="0" role="button">${account.equipado(id) ? '<span class="selo">EQUIPADO</span>' : id === 'pack:beta' ? '<span class="selo">GRÁTIS NA BETA</span>' : ''}<canvas data-p="${id}" width="300" height="190"></canvas><b>${it.name}</b><i style="color:${RARC[it.rar || 0]}">${SIMB[it.rar || 0]} ${RAR[it.rar || 0]}</i><small>${buff(id, it)}</small>
         ${ac.lock ? `<div class="trancado">${ic('cadeado')}Nv. ${ac.lock}<span>${moeda}${it.price.toLocaleString('pt-BR')}</span></div>` : `<button class="preco" data-a="${ac.a || 'nada'}" data-v="${id}" ${ac.off ? 'disabled' : ''}>${ac.t}</button>`}</div>`; };
-      const nav = `<nav class="abas">${[['chapeus', 'chapeu', 'CHAPÉUS'], ['jaquetas', 'jaqueta', 'JAQUETAS'], ['revolveres', 'revolver', 'ARMAS'], ['acessorios', 'cinto', 'ACESSÓRIOS'], ['pacotes', 'presente', 'PACOTES']].map(([k, i, t]) => `<button class="${k === abaLoja ? 'sel' : ''}" data-a="abaLoja" data-v="${k}">${ic(i)}${t}</button>`).join('')}<div class="nota-caixa"><b>Efeitos novos em ${tempoLoja()}</b>A cada 12 horas os itens mudam de efeitos. O que você comprar fica com os que tem agora. Lendários só na partida.</div></nav>`;
+      const nav = `<nav class="abas">${[['chapeus', 'chapeu', 'CHAPÉUS'], ['jaquetas', 'jaqueta', 'JAQUETAS'], ['revolveres', 'revolver', 'ARMAS'], ['acessorios', 'cinto', 'ACESSÓRIOS'], ['pacotes', 'presente', 'PACOTES']].map(([k, i, t]) => `<button class="${k === abaLoja ? 'sel' : ''}" data-a="abaLoja" data-v="${k}">${ic(i)}${t}</button>`).join('')}<div class="nota-caixa"><b>Efeitos novos em ${tempoLoja()}</b>A cada 12 horas os itens mudam de efeitos. O que você comprar fica com os que tem agora. Lendários só na partida.${abaLoja === 'revolveres' ? ' Você já nasce com o revólver equipado.' : ''}</div></nav>`;
       const a = acao(selItem);
-      return painel('t-loja', 'LOJA', 'Equipe-se para a fronteira.', `<div class="moedas">${moeda}${inf ? '∞' : p.moedas.toLocaleString('pt-BR')}</div><div class="nivel">Nv. ${lv}</div>`, `${nav}<div class="grade">${venda.map(card).join('')}${seus.length ? `<h3>${ic('estrela')}SEUS ITENS</h3>${seus.map(card).join('')}` : ''}</div>`,
+      return painel('t-loja', 'LOJA', 'Equipe-se para a fronteira.', `<div class="moedas">${moeda}${inf ? '∞' : p.moedas.toLocaleString('pt-BR')}</div><div class="nivel">Nv. ${lv}</div>`, `${nav}<div class="grade">${grupos.map(([t, L]) => (t ? `<h3>${t}</h3>` : '') + L.map(card).join('')).join('')}${seus.length ? `<h3>${ic('estrela')}SEUS ITENS</h3>${seus.map(card).join('')}` : ''}</div>`,
         `<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="${a.a || 'nada'}" data-v="${selItem}" ${a.off || !a.a ? 'disabled' : ''}>${a.a === 'equipar' ? 'Equipar selecionado' : a.a ? 'Comprar selecionado' : a.lock ? `Requer nível ${a.lock}` : 'Comprar selecionado'}</button>`);
     },
     configuracoes() {
@@ -149,7 +151,7 @@ export function initMenu(hooks = {}) {
         conta: () => `<div class="conta-topo"><div><h3>NICK</h3><form class="nick"><input name="nick" value="${esc(p.nick)}" maxlength="16" spellcheck="false" autocomplete="off"><button class="bt ouro-b">Trocar nick</button></form></div>
           <div><h3>CONTA</h3><p class="nota">${account.convidado ? 'Jogando sem conta: o progresso fica só neste navegador.' : 'Login: <b>' + esc(p.login) + '</b>'}</p><button class="bt" data-a="sair">${account.convidado ? 'Entrar ou criar conta' : 'Sair da conta'}</button></div></div>
           <h3>PERSONAGEM</h3><div class="pers">${Object.entries(CHARS).map(([k, c]) => `<button class="${p.personagem === k ? 'sel' : ''}" data-a="pers" data-v="${k}"><canvas data-p="char:${k}" width="220" height="300"></canvas><b>${c.name}</b></button>`).join('')}</div>`,
-        mira: () => `<div class="duas"><div>${esc_('mira.estilo', 'Estilo', [['cruz', 'Cruz'], ['cruz_t', 'Cruz T'], ['circulo', 'Círculo'], ['ponto', 'Ponto']])}
+        mira: () => `<div class="duas"><div>${esc_('mira.estilo', 'Estilo', [['cruz', 'Cruz'], ['cruz_t', 'Cruz T'], ['circulo', 'Círculo'], ['ponto', 'Ponto']])}${esc_('mira.movimento', 'Movimento', [['parada', 'Parada'], ['abre', 'Abre ao andar']])}
           <div class="op"><span>Cor</span><div class="cores">${['#ffffff', '#5dff5d', '#ffe14a', '#ff4a3a', '#4ad8ff', '#ff6ae0'].map(c => `<button class="${settings.mira.cor === c ? 'sel' : ''}" style="--c:${c}" data-a="opc" data-k="mira.cor" data-v="${c}" aria-label="Cor ${c}"></button>`).join('')}<input type="color" data-k="mira.cor" value="${settings.mira.cor}"></div></div>
           ${barra('mira.tamanho', 'Tamanho', 2, 24, 1, 'n')}${barra('mira.abertura', 'Abertura', 0, 20, 1, 'n')}${barra('mira.espessura', 'Espessura', 1, 6, 1, 'n')}${barra('mira.opacidade', 'Opacidade', .2, 1, .05)}${marcar('mira.ponto', 'Ponto no centro')}${marcar('mira.contorno', 'Contorno')}</div>
           <div class="previa"><canvas class="p-mira" width="260" height="260"></canvas><span>Prévia ao vivo</span></div></div>`,
@@ -176,7 +178,7 @@ export function initMenu(hooks = {}) {
       const n = (t, v) => `<div><span>${t}</span><b>${v}</b></div>`;
       return `${lado('RESULTADO')}<div class="painel resultado">${filete}<h1>${r.venceu ? 'VITÓRIA!' : 'FIM DE PARTIDA'}</h1><p class="sub">${r.venceu ? 'O último de pé na fronteira.' : `Você ficou em ${r.posicao ?? '-'}º lugar.`}</p>
         <div class="numeros">${n('POSIÇÃO', r.posicao != null ? r.posicao + 'º' : '-')}${n('ABATES', r.abates ?? 0)}${n('DANO', Math.round(r.dano || 0))}${n('TEMPO', r.tempo != null ? `${Math.floor(r.tempo / 60)}:${String(Math.floor(r.tempo % 60)).padStart(2, '0')}` : '-')}</div>
-        <div class="premio"><span>+${r.xp || 0} XP</span><span>${moeda}+${r.moedas || 0}</span></div>${r.nivelDepois > r.nivelAntes ? `<p class="nota">${(r.nivelDepois - r.nivelAntes) * PREMIO_NIVEL} moedas são do nível novo</p>` : ''}<div class="nivel-b"><b>Nv. ${r.nivelDepois ?? l.lv}${r.nivelDepois > r.nivelAntes ? ' · subiu de nível!' : ''}</b>${l.lv < MAXLV ? `<span>${pc(l)}% para o nível ${l.lv + 1}</span>` : ''}<div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div>
+        <div class="premio"><span>+${r.xp || 0} XP</span><span>${moeda}+${r.moedas || 0}</span></div>${r.moedas && r.abates ? `<p class="nota">${Math.min(r.abates, 25) * MOEDAS_ABATE} moedas são dos abates</p>` : ''}${r.nivelDepois > r.nivelAntes ? `<p class="nota">${(r.nivelDepois - r.nivelAntes) * PREMIO_NIVEL} moedas são do nível novo</p>` : ''}<div class="nivel-b"><b>Nv. ${r.nivelDepois ?? l.lv}${r.nivelDepois > r.nivelAntes ? ' · subiu de nível!' : ''}</b>${l.lv < MAXLV ? `<span>${pc(l)}% para o nível ${l.lv + 1}</span>` : ''}<div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div>
         <div class="linha"><button class="bt" data-a="abandonar">Menu principal</button><button class="bt ouro" data-a="denovo">Jogar de novo</button></div></div>`;
     },
   };
@@ -197,9 +199,10 @@ export function initMenu(hooks = {}) {
     alvo ||= atual === 'login' ? $('input') : atual === 'menu' || atual === 'pausa' ? $('.m-item') : $('.bt.ouro:not([disabled])') || $('.voltar');
     alvo?.focus({ preventScroll: true });
   }
+  let quadroMira = 0;
   function previaMira(c) {
     const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, '#7ea6cf'); g.addColorStop(.55, '#d9a873'); g.addColorStop(.56, '#c98f55'); g.addColorStop(1, '#8c5a34');
-    x.fillStyle = g; x.fillRect(0, 0, 260, 260); desenharMira(x, 130, 130, settings.mira, 0);
+    x.fillStyle = g; x.fillRect(0, 0, 260, 260); desenharMira(x, 130, 130, settings.mira, settings.mira.movimento === 'abre' ? .5 - Math.cos(performance.now() / 500) * .5 : 0); cancelAnimationFrame(quadroMira); if (settings.mira.movimento === 'abre') quadroMira = requestAnimationFrame(() => { const p = $('.p-mira'); if (p) previaMira(p); });
   }
 
   function show(tela) {

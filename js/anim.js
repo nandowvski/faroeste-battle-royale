@@ -2,6 +2,7 @@
 // enfaixar, arremessar...) valem em 1ª e 3ª pessoa; só mudam os pontos-alvo das mãos.
 import { THREE } from './geo.js'; import { CHARMAT } from './render.js';
 import { clamp, damp, lerp, smooth } from './util.js';
+import { SEG } from './data.js';
 import { HB, QB, charGeo, horseGeo, skinned, weaponGeo, itemGeo } from './models.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ');
 const qe = (q, x, y, z) => q.setFromEuler(E.set(x, y, z)), UA = .29, FA = .26, M4 = new THREE.Matrix4();
@@ -76,10 +77,10 @@ export class Rig {
     const polo = sd => gira(p.dor === 1 ? V(sd, -.5, .3) : V(sd, .25, -.35)); this.arm(1, W(1), null, polo(1)); const chao = p.dor === 1 ? gira(V(-.27, .05, -.52 + e * .14)).add(V(this.hipP.x, 0, this.hipP.z)) : gira(V(-.42, .05, .18 - e * .14)).add(V(this.cp.x, 0, this.cp.z)); this.arm(-1, W(-1).lerp(chao, mv), null, polo(-1));
   }
   arms(dt, p, act, u, A, ph, sp) {
-    const fp = this.fp, s = this.b, segura = act?.k === 'segura', k = segura ? 'throw' : act?.k, W = p.weapon, long = p.type === 'long', o = this.o = this.o || { p: V(), q: Q(), R: V(), L: V() }; if (segura) u = .1 + Math.sin(this.t * 2) * .01; const pv = fp ? V() : V(0, 1.5 - s.crouch * .33 + (k === 'revive' ? -.33 : 0), -s.crouch * .1), pq = fp ? Q() : qe(Q(), p.pitch || 0, 0, 0), base = v => fp ? v : v.applyQuaternion(pq).add(pv); const abs = (x, y, z) => fp ? V(x, y, z) : V(x, y - s.crouch * .33, z);
+    const fp = this.fp, s = this.b, sg = SEG[act?.k], segura = !!sg, k = segura ? 'throw' : act?.k, W = p.weapon, long = p.type === 'long', o = this.o = this.o || { p: V(), q: Q(), R: V(), L: V() }; if (segura) u = .1 + Math.sin(this.t * 2) * .01; const pv = fp ? V() : V(0, 1.5 - s.crouch * .33 + (k === 'revive' ? -.33 : 0), -s.crouch * .1), pq = fp ? Q() : qe(Q(), p.pitch || 0, 0, 0), base = v => fp ? v : v.applyQuaternion(pq).add(pv); const abs = (x, y, z) => fp ? V(x, y, z) : V(x, y - s.crouch * .33, z);
     const B = this.mesh.skeleton.bones, poleR = V(fp ? .55 : lerp(.18, .55, s.aim), -1, .25), poleL = V(-.55, -1, .25), swing = Math.sin(ph) * A;
     if (fp) { const z = this.ombro = long && W && !['drink', 'bandage', 'come', 'throw', 'revive', 'mapa'].includes(k) ? 1 : 0; (this.b4 ||= B[4].position.clone()); B[4].position.copy(this.b4).add(V(.09 * z, -.1 * z, .3 * z)); } // em primeira pessoa o ombro direito recua: o braço vem de trás e não atravessa a coronha
-    const item = k === 'drink' ? 'cantil' : k === 'bandage' ? 'bandagem' : k === 'come' ? 'bife' : k === 'throw' && u < .55 ? 'dinamite' : null;
+    const item = k === 'drink' ? 'cantil' : k === 'bandage' ? 'bandagem' : k === 'come' ? 'bife' : k === 'throw' && u < .55 ? sg || 'dinamite' : null;
     if (s.dead > .3 || s.down > .4) { this.hold(''); const g = this.cp; if (s.dead > .3) { this.arm(1, V(g.x + .5, .06, g.z + .1), null, V(0, 1, .4)); this.arm(-1, V(g.x - .42, .06, g.z - .22), null, V(0, 1, .4)); } else if (fp) { const m = sp > .15 ? 1 : 0, e = Math.sin(this.t * 3.4), r = Math.sin(this.t * 2.3) * .006; this.arm(1, V(.03, -.3 + r, -.36), null, V(1, -.3, 0)); this.arm(-1, m ? V(-.24, -.3 + Math.max(0, e) * .05, -.52 + e * .14) : V(-.07, -.325 + r, -.33), null, V(-1, -.3, 0)); } else this.maosCaido(p); return; }
     if (item) {
       this.hold(item, itemGeo(item)); const P = V(), q = Q(); let R = null, L = null; const io = smooth(0, .16, u) * smooth(1, .88, u);

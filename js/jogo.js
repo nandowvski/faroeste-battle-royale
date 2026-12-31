@@ -3,7 +3,7 @@
 import { THREE } from './geo.js';
 import { ARENA, HALF, TOWNS } from './world.js';
 import { rota, coberto, livreProximo } from './rota.js';
-import { WEAPONS, AMMO, HATS, JACKETS, GEAR, BOTNAMES, CHARS, PREMIOS, PREMIO, PREMIO_MAX, DIFS, RAR, REVOLVERS, RIFLES, doGear, comEfeito } from './data.js';
+import { WEAPONS, AMMO, HATS, JACKETS, GEAR, BOTNAMES, CHARS, DIFS, RAR, doGear, comEfeito, pele, peleItem, armaRar, armaItem } from './data.js';
 import { Rig, HorseRig } from './anim.js';
 import { itemGeo, weaponGeo, hatGeo, muzzle, COATS } from './models.js';
 import { CHARMAT } from './render.js';
@@ -15,16 +15,17 @@ import { clamp, damp, dampAng, lerp, rng, TAU } from './util.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), SOM = { rev: 'tiro_rev', rifle: 'tiro_rifle', winchester: 'tiro_winchester', escopeta: 'tiro_escopeta' };
 export const RIDE_Y = .62, TIME = { solo: 1, dupla: 2, trio: 3, esquadrao: 4 };
 const RAIO_DIN = 15; // metros alcançados pela explosão da dinamite
-export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drink: 2.4, bandage: 4, throw: 1.05, revive: 8, mapa: 1e9, bate: .85, come: 2.2, empina: 2.2, segura: 1e9 }, ACTS = Object.keys(ACT);
+export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drink: 2.4, bandage: 4, throw: 1.05, revive: 8, mapa: 1e9, bate: .85, come: 2.2, empina: 2.2, segura: 1e9, segcantil: 1e9, segband: 1e9, segbife: 1e9 }, ACTS = Object.keys(ACT);
 export const ARMAS = Object.keys(WEAPONS);
 export const frente = (yaw, p = 0) => [-Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)];
 const G_ = (t, r) => GEAR[t + (r ? '-' + r : '')];
 const DADOS = { jaqueta: it => comEfeito(JACKETS[it.id], 'jaq', it.s), chapeu: it => comEfeito(HATS[it.id], 'hat', it.s), bandoleira: it => comEfeito(G_('bandoleira', it.r), 'bandoleira', it.s), coldre: it => comEfeito(G_('coldre', it.r), 'coldre', it.s), ...Object.fromEntries(['esporas', 'kit', 'cantilm'].map(t => [t, it => comEfeito(G_(t, it.r), t, it.s)])) };
-export const raridade = it => it.t === 'arma' ? (WEAPONS[it.id].rare ? 1 : 0) : DADOS[it.t]?.(it)?.rar ?? -1;
+export const raridade = it => it.t === 'arma' ? armaRar(it) : DADOS[it.t]?.(it)?.rar ?? -1;
 export const nomeItem = it => it.t === 'arma' ? WEAPONS[it.id].name : it.t === 'mun' ? `${AMMO[it.id].name} (${it.n})` : DADOS[it.t] ? `${DADOS[it.t](it).name}${raridade(it) > 0 ? ` (${RAR[raridade(it)]})` : ''}` : ({ bandagem: 'Bandagem', cantil: 'Cantil', bife: 'Bife', dinamite: 'Dinamite' })[it.t] + (it.n > 1 ? ` (${it.n})` : '');
 // o que o item dá a mais, em poucas palavras
 const pc = v => `+${Math.round(v * 100)}%`;
-export const bonusItem = it => { if (it.t === 'arma') { const w = WEAPONS[it.id]; return w.rare ? comEfeito(w, 'arma', it.s).txt : `Dano ${w.dmg}${w.chumbos ? ' × ' + w.chumbos : ''}`; } return DADOS[it.t] ? DADOS[it.t](it).txt : { bandagem: '+50 de vida', bife: '+50 de vida', cantil: '+20% de fôlego extra', dinamite: 'Dano em área' }[it.t] || ''; };
+export const bonusItem = it => { if (it.t === 'arma') { const w = WEAPONS[it.id]; return it.s == null && !w.rare ? '' : armaItem(it).txt; } return DADOS[it.t] ? DADOS[it.t](it).txt : { bandagem: '+50 de vida', bife: '+50 de vida', cantil: '+20% de fôlego extra', dinamite: 'Dano em área' }[it.t] || ''; };
+export const linhasItem = it => { const w = it.t === 'arma' && WEAPONS[it.id], L = w ? [`Dano ${w.dmg}${w.chumbos ? ' × ' + w.chumbos : ''}  ·  cabeça ${w.matador ? 150 : Math.min(w.tetoCabeca || 999, Math.round(w.dmg * (w.chumbos || 1) * w.head))}`] : []; L.push(...bonusItem(it).split(' · ').filter(Boolean)); return L; };
 export const bonusCavalo = h => [h.mult > 1 ? `${pc(h.mult - 1)} de velocidade` : '', h.max > 200 ? `${pc(h.max / 200 - 1)} de vida (${h.max})` : '', h.est ? `${pc(h.est)} de fôlego` : ''].filter(Boolean);
 const geoItem = it => it.t === 'arma' ? weaponGeo(it.id, it.skin) : it.t === 'mun' ? itemGeo('municao_' + it.id) : it.t === 'jaqueta' ? itemGeo('jaqueta_' + it.id.split('-')[0]) : it.t === 'chapeu' ? hatGeo(it.id) : itemGeo({ kit: 'bandagem', cantilm: 'cantil' }[it.t] || it.t);
 
@@ -43,7 +44,7 @@ export class Jogo {
     const nomes = [...BOTNAMES].sort(() => r() - .5), chs = Object.keys(CHARS); let id = 0;
     for (let i = 0; i < total; i++) {
       const h = H[i], time = Math.min(nT - 1, Math.floor(i / tam)), c = pts[time], a = i % tam * 2.4 + 1, x = c.x + Math.cos(a) * 2.6, z = c.z + Math.sin(a) * 2.6, ch = h?.char || r.pick(chs);
-      this.novo({ id: id++, peer: h?.peer || null, bot: !h, nome: h?.nome || nomes[i % nomes.length], time, x, z, yaw: r() * TAU, char: ch, hat: h ? h.hat || '' : CHARS[ch].hat, skin: h?.skin || 'cano_longo', rifle: h?.rifle || 'padrao', gear: h?.gear || '', jaqueta: h?.jaqueta || '', esp: h?.esp || 0, kit: h?.kit || 0, cantilm: h?.cantilm || 0, pod: { ...h?.pod }, ws: null, hab: r() });
+      this.novo({ id: id++, peer: h?.peer || null, bot: !h, nome: h?.nome || nomes[i % nomes.length], time, x, z, yaw: r() * TAU, char: ch, hat: h ? h.hat || '' : CHARS[ch].hat, skin: h?.skin || 'cano_longo', rifle: h?.rifle || 'padrao', win: h?.win || 'padrao', esc: h?.esc || 'padrao', gear: h?.gear || '', jaqueta: h?.jaqueta || '', esp: h?.esp || 0, kit: h?.kit || 0, cantilm: h?.cantilm || 0, pod: { ...h?.pod }, ws: null, hab: r() });
     }
     // cavalo de cada um + selvagens; cada cavalo tem um efeito próprio: velocidade, fôlego (até 20%) ou vida (até 220)
     const co = Object.keys(COATS); let hid = 0; const cav = (x, z, dono) => { const k = r.int(0, 2), f = r.int(1, dono === null ? 4 : 2) * .05; this.cavalos.push({ id: hid++, x, z, y: W.height(x, z), yaw: r() * TAU, vel: 0, coat: r.pick(co), max: k === 2 ? 200 + Math.min(20, Math.round(f * 200)) : 200, hp: 0, mult: k === 0 ? 1 + f : 1, est: k === 1 ? f : 0, dono, r: null, g: null, st: 'livre', t: r() * 9, sel: dono === null }); this.cavalos.at(-1).hp = this.cavalos.at(-1).max; };
@@ -53,7 +54,7 @@ export class Jogo {
     const posto = new Map(), arma = (it, s) => { posto.set(s, it); this.por(it, s.x, s.y, s.z, r() * TAU); if (it.t === 'arma' && !s.rare) this.por({ t: 'mun', id: WEAPONS[it.id].ammo, n: AMMO[WEAPONS[it.id].ammo].n }, s.x + .35, s.y, s.z + .12, r() * TAU); }, longa = it => it?.t === 'arma' && ['rifle', 'winchester'].includes(WEAPONS[it.id].type);
     const casa = new Map(); for (const b of W.builds) for (const s of b.loot || []) casa.set(s, b); const itens = new Map(); for (const s of W.loot) if (r() <= (s.rare ? .9 : .88)) itens.set(s, this.sortear(r, s.rare));
     // toda casa tem pelo menos um rifle ou uma Winchester, e a munição de lá serve em alguma arma de lá
-    for (const b of W.builds) { const L = b.loot || []; if (!L.length || b.z > 3000) continue; if (!L.some(s => longa(itens.get(s)))) { const C = L.filter(s => !s.rare), s = r.pick(C.filter(s => !itens.has(s)).length ? C.filter(s => !itens.has(s)) : C.length ? C : L); itens.set(s, { t: 'arma', id: r() < .55 ? 'rifle' : 'winchester' }); } }
+    for (const b of W.builds) { const L = b.loot || []; if (!L.length || b.z > 3000) continue; if (!L.some(s => longa(itens.get(s)))) { const C = L.filter(s => !s.rare), s = r.pick(C.filter(s => !itens.has(s)).length ? C.filter(s => !itens.has(s)) : C.length ? C : L); itens.set(s, { t: 'arma', id: r() < .55 ? 'rifle' : 'winchester', s: r.int(1, 1e9) }); } }
     for (const s of W.loot) { const it = itens.get(s); if (!it) continue; if (it.t === 'mun' && it.id !== 'rev') { const am = (casa.get(s)?.loot || []).map(q => itens.get(q)).filter(q => q?.t === 'arma').map(q => WEAPONS[q.id].ammo); if (!am.includes(it.id)) { const id = am.find(q => q !== 'rev') || 'rev'; it.id = id; it.n = AMMO[id].n; } } arma(it, s); }
     // equipamentos e mantimentos extras: logo depois da porta e na frente das casas, à vista de quem passa
     for (const b of W.builds) { if (b.z > 3000) continue; const dx = b.out[0] - b.inn[0], dz = b.out[2] - b.inn[2], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l; const bota = (p, ao, lado, it) => { const x = p[0] + ux * ao - uz * lado, z = p[2] + uz * ao + ux * lado, y = W.ground({ x, y: p[1] + .3, z }); if (Math.abs(y - p[1]) > .8 || !W.livreEm(x, y, z)) return; this.por(it, x, y, z, r() * TAU); };
@@ -61,9 +62,9 @@ export class Jogo {
   }
   vestir(r) { const q = r(), s = r(), n = s < .56 ? 0 : s < .84 ? 1 : s < .965 ? 2 : 3, k = r.int(1, 1e9), de = T => r.pick(Object.keys(T).filter(i => T[i].rar === n && !T[i].beta)); return q < .32 ? { t: 'chapeu', id: de(HATS), s: k } : q < .62 ? { t: 'jaqueta', id: de(JACKETS), s: k } : q < .7 ? { t: 'esporas', r: n, s: k } : n < 3 && q < .76 ? { t: 'kit', r: n, s: k } : n < 3 && q < .82 ? { t: 'cantilm', r: n, s: k } : q < .89 ? { t: 'bandoleira', r: n, s: k } : { t: 'coldre', r: n, s: k }; }
   mantimento(r) { const q = r(); return q < .45 ? { t: 'bandagem', n: r.int(1, 2) } : q < .7 ? { t: 'dinamite', n: 1 } : { t: 'mun', id: 'rev', n: AMMO.rev.n }; }
-  sortear(r, rare) { if (rare) return { t: 'arma', id: r.pick(['revolver_raro', 'rifle_raro', 'winchester_rara', 'escopeta_rara']), s: r.int(1, 1e9) }; const q = r(); return q < .11 ? { t: 'arma', id: 'rifle' } : q < .20 ? { t: 'arma', id: 'winchester' } : q < .29 ? { t: 'arma', id: 'escopeta' } : q < .40 ? { t: 'mun', id: 'rev', n: AMMO.rev.n } : q < .49 ? { t: 'mun', id: 'rifle', n: AMMO.rifle.n } : q < .57 ? { t: 'mun', id: 'win', n: AMMO.win.n } : q < .72 ? { t: 'bandagem', n: r.int(1, 2) } : q < .80 ? { t: 'dinamite', n: r() < .25 ? 2 : 1 } : q < .85 ? { t: 'cantil' } : this.vestir(r); }
+  sortear(r, rare) { if (rare) return { t: 'arma', id: r.pick(['revolver_raro', 'rifle_raro', 'winchester_rara', 'escopeta_rara']), s: r.int(1, 1e9) }; const q = r(); return q < .11 ? { t: 'arma', id: 'rifle', s: r.int(1, 1e9) } : q < .20 ? { t: 'arma', id: 'winchester', s: r.int(1, 1e9) } : q < .29 ? { t: 'arma', id: 'escopeta', s: r.int(1, 1e9) } : q < .40 ? { t: 'mun', id: 'rev', n: AMMO.rev.n } : q < .49 ? { t: 'mun', id: 'rifle', n: AMMO.rifle.n } : q < .57 ? { t: 'mun', id: 'win', n: AMMO.win.n } : q < .72 ? { t: 'bandagem', n: r.int(1, 2) } : q < .80 ? { t: 'dinamite', n: r() < .25 ? 2 : 1 } : q < .85 ? { t: 'cantil' } : this.vestir(r); }
   por(it, x, y, z, ry = 0) { const id = this.lid++; this.loot.set(id, { id, it, x, y, z, ry }); return id; }
-  novo(o) { const a = { y: this.W.height(o.x, o.z), vx: 0, vy: 0, vz: 0, pitch: 0, hp: 100, stam: 1, st: 'vivo', chao: true, cr: 0, corre: 0, aim: 0, ads: 0, arma: 'revolver', jaqueta: '', esp: 0, act: null, kick: 0, spin: 1, cav: null, gar: 0, abates: 0, aves: 0, lev: 0, levT: -1e9, premios: { vel: 0, dmg: 0, rate: 0 }, dano: 0, usou: 0, vist: 0, passo: 0, ...o }; this.atores.push(a); return a; }
+  novo(o) { const a = { y: this.W.height(o.x, o.z), vx: 0, vy: 0, vz: 0, pitch: 0, hp: 100, stam: 1, st: 'vivo', chao: true, cr: 0, corre: 0, aim: 0, ads: 0, arma: 'revolver', jaqueta: '', esp: 0, act: null, kick: 0, spin: 1, cav: null, gar: 0, abates: 0, aves: 0, lev: 0, levT: -1e9, dano: 0, usou: 0, vist: 0, passo: 0, ...o }; this.atores.push(a); return a; }
   // ---------- mensagens ----------
   pedir(k, d) { if (this.host) this.julgar(k, d); else this.rede.paraHost({ k, d }); }
   avisar(k, d, exceto) { this['ev_' + k]?.(d); if (this.rede && this.host) this.rede.paraTodos({ k, d }, exceto); this.ouv[k]?.(d); }
@@ -73,12 +74,12 @@ export class Jogo {
   vivo(a) { return a.st === 'vivo' || a.st === 'caido'; }
   get vivos() { let n = 0; for (const a of this.atores) if (this.vivo(a) || a.st === 'duelo') n++; return n; }
   aliados(a) { return this.atores.filter(b => b !== a && b.time === a.time); }
-  // efeitos do que está vestido e da arma na mão: até 25% por tipo, mais os prêmios de abate; no duelo não vale nada
-  pecas(a) { const w = WEAPONS[a.arma]; const q = a.pod; return [comEfeito(HATS[a.hat], 'hat', q.hat), comEfeito(JACKETS[a.jaqueta], 'jaq', q.jaq), comEfeito(doGear(a.gear, 'b'), 'bandoleira', q.bandoleira), comEfeito(doGear(a.gear, 'c'), 'coldre', q.coldre), a.esp ? comEfeito(G_('esporas', a.esp - 1), 'esporas', q.esporas) : null, w.rare ? comEfeito(w, 'arma', a.ws) : w.type === 'rev' ? comEfeito(REVOLVERS[a.skin], 'arma', q.rev) : w.type === 'rifle' ? comEfeito(RIFLES[a.rifle], 'arma', q.rifle) : null, ...['kit', 'cantilm'].map(t => a[t] ? comEfeito(G_(t, a[t] - 1), t, q[t]) : null)]; }
-  buff(a, k) { if (a.st === 'duelo') return 0; let v = 0; for (const p of this.pecas(a)) v += p?.buff?.[k] || 0; return Math.min(.25, v) + (a.premios[k] || 0) * PREMIO; }
-  // abate: conta e entrega o prêmio surpresa
-  abateu(a) { a.abates++; const L = Object.keys(PREMIOS).filter(k => a.premios[k] < PREMIO_MAX); if (!this.fim) this.avisar('premio', { a: a.id, k: L.length ? L[Math.random() * L.length | 0] : null, ab: a.abates }); }
-  ev_premio(d) { const a = this.atores[d.a]; a.abates = d.ab; if (d.k) a.premios[d.k]++; }
+  // efeitos do que está vestido e da arma na mão: até 25% por tipo; no duelo não vale nada
+  pecas(a) { const w = WEAPONS[a.arma]; const q = a.pod; return [comEfeito(HATS[a.hat], 'hat', q.hat), comEfeito(JACKETS[a.jaqueta], 'jaq', q.jaq), comEfeito(doGear(a.gear, 'b'), 'bandoleira', q.bandoleira), comEfeito(doGear(a.gear, 'c'), 'coldre', q.coldre), a.esp ? comEfeito(G_('esporas', a.esp - 1), 'esporas', q.esporas) : null, !w.rare && peleItem(a, w.type) || armaItem({ id: a.arma, s: a.ws }), ...['kit', 'cantilm'].map(t => a[t] ? comEfeito(G_(t, a[t] - 1), t, q[t]) : null)]; }
+  buff(a, k) { if (a.st === 'duelo') return 0; let v = 0; for (const p of this.pecas(a)) v += p?.buff?.[k] || 0; return Math.min(.25, v); }
+  // abate: conta e avisa a pessoa; as moedas entram no fim da partida
+  abateu(a) { a.abates++; if (!this.fim) this.avisar('abate', { a: a.id, ab: a.abates }); }
+  ev_abate(d) { this.atores[d.a].abates = d.ab; }
   // cada pessoa levanta no máximo 2 vezes, com 2 minutos entre uma e outra
   espera(a) { return Math.max(0, a.levT + 120 - this.t); }
   local(a) { return a === this.eu || (a.bot && this.host); }
@@ -137,7 +138,7 @@ export class Jogo {
     if (dl && a.bot) a.volta = this.t + 18 + Math.random() * 16; for (const b of this.aliados(a)) if (b.st === 'caido' && !this.aliados(b).some(c => c.st === 'vivo')) this.matar(b, b.por != null ? this.atores[b.por] : null, w); this.conferir();
   }
   sobras(a) { const o = []; if (a.arma !== 'revolver' && a.bot) o.push({ t: 'arma', id: a.arma, s: a.ws ?? undefined }, { t: 'mun', id: WEAPONS[a.arma].ammo, n: AMMO[WEAPONS[a.arma].ammo].n }); if (a.bot) { o.push(Math.random() < .5 ? { t: 'bandagem', n: 1 } : { t: 'mun', id: 'rev', n: 30 }); } return o; }
-  podeDuelo(a) { if (a.usou || this.explorar || this.cfg.bots === 'amigos' && this.vivos <= 2 || !this.z || this.z.i >= 5 || this.vivos <= 6 && this.cfg.bots === 'completar') return false; a.usou = 1; return a.bot ? Math.random() < .3 : true; }
+  podeDuelo(a) { if (a.usou || this.explorar || this.cfg.bots === 'amigos' && this.vivos <= 2 || !this.z || this.z.i >= 5 || new Set(this.atores.filter(b => b !== a && b.time !== a.time && this.vivo(b)).map(b => b.time)).size < 2 || this.vivos <= 6 && this.cfg.bots === 'completar') return false; a.usou = 1; return a.bot ? Math.random() < .3 : true; }
   ped_duelo(d) { const a = this.atores[d.i]; if (a.st !== 'duelo') return; if (d.ok && !this.fim) { const A = this.aliados(a), m = A.find(b => b.st === 'vivo' && !b.bot) || A.find(b => b.st === 'vivo') || A.find(b => b.st === 'caido'), p = this.lugar(m || null); this.avisar('volta', { a: a.id, x: p.x, z: p.z, p: m?.id }); } else { this.avisar('eliminado', { a: a.id }); this.conferir(); } }
   lugar(perto) { const z = this.z, t = Math.min(1500, z.nr * .8 || 20); for (let k = 0; k < 200; k++) { const an = Math.random() * TAU, d = perto ? 4 + Math.random() * (6 + k * .1) : Math.sqrt(Math.random()) * t, x = (perto ? perto.x : z.nx) + Math.cos(an) * d, q = (perto ? perto.z : z.nz) + Math.sin(an) * d; if (Math.abs(x) > 1900 || Math.abs(q) > 1900 || this.W.blocked(x, q) || this.W.waterAt(x, q) > -1e8) continue; if (perto || this.W.clear(x, q, 0) || k > 120) if (perto || !this.atores.some(b => this.vivo(b) && Math.hypot(b.x - x, b.z - q) < (k < 80 ? 90 : 20))) return { x, z: q }; } return perto || { x: z.nx, z: z.nz }; }
   conferir() {
@@ -192,13 +193,16 @@ export class Jogo {
   ev_cavmorre(d) { const h = this.cavalos[d.h]; h.st = 'morto'; h.mt = 0; for (const i of [h.g, h.r]) if (i !== null) { const a = this.atores[i]; this.soltarDoCavalo(a); } h.vel = 0; }
   ev_semcavalos() { for (const h of this.cavalos) { if (h.st === 'sumiu') continue; for (const i of [h.g, h.r]) if (i !== null) this.soltarDoCavalo(this.atores[i]); if (h.rig) { this.fx.puff(h.x, h.y + 1, h.z, 16, [.83, .64, .42], 2, .4, .5, 1.4); this.S.remove(h.rig.group); h.rig = null; } h.st = 'sumiu'; } this.semCav = true; this.ouv.aviso?.('OS CAVALOS SUMIRAM', 'A reta final é a pé', 4); }
   andarCavalo(h, tx, tz, vel, dt) {
-    const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz); let q = Math.atan2(-dx, -dz); if (h.desv > 0) { h.desv -= dt; q += h.lado * 1.25; } h.yaw = dampAng(h.yaw, q, 3.4, dt); h.vel = damp(h.vel, vel, 2.2, dt); const f = frente(h.yaw), ox = h.x, oz = h.z; h.x += f[0] * h.vel * dt; h.z += f[2] * h.vel * dt; this.W.collide(h, .75, 2.1, .5); { const d0 = coberto(this.W, ox, oz, .3), d1 = coberto(this.W, h.x, h.z, .3); if (d1 && !d0) { h.x = ox; h.z = oz; } h.preso = d0 ? (h.preso || 0) + dt : 0; if (h.preso > 2) { const p = livreProximo(this.W, h.x, h.z); if (p) { h.x = p.x; h.z = p.z; h.rota = null; } h.preso = 0; } } h.y = damp(h.y, this.W.height(h.x, h.z), 14, dt); if (h.vel > 2 && Math.hypot(h.x - ox, h.z - oz) < h.vel * dt * .35) { h.pr = (h.pr || 0) + dt; if (h.pr > .35) { h.pr = 0; h.desv = .9; h.lado = Math.random() < .5 ? -1 : 1; } } return d;
+    const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz); let q = Math.atan2(-dx, -dz); if (h.desv > 0) { h.desv -= dt; q += h.lado * 1.25; } h.yaw = dampAng(h.yaw, q, 3.4, dt); h.vel = damp(h.vel, vel, 2.2, dt); const f = frente(h.yaw), ox = h.x, oz = h.z; h.x += f[0] * h.vel * dt; h.z += f[2] * h.vel * dt; { // cavalo chamado pula as cercas em vez de dar a volta
+      const pu = h.pula = h.st === 'vem'; if (pu && !h.ar) { let c0 = null; this.W.near(h.x + f[0] * 2.1, h.z + f[2] * 2.1, .5, c => { if (c.cerca && h.x + f[0] * 2.1 > c.x0 - .5 && h.x + f[0] * 2.1 < c.x1 + .5 && h.z + f[2] * 2.1 > c.z0 - .5 && h.z + f[2] * 2.1 < c.z1 + .5) c0 = c; }); if (c0) { h.ar = true; h.vy = 6.6; h.vel = Math.max(h.vel, 6.5); } }
+      if (h.ar) h.vel = Math.max(h.vel, 6.5); }
+    this.W.collide(h, .75, 2.1, .5); { const d0 = coberto(this.W, ox, oz, .3, h.pula), d1 = coberto(this.W, h.x, h.z, .3, h.pula); if (d1 && !d0) { h.x = ox; h.z = oz; } h.preso = d0 ? (h.preso || 0) + dt : 0; if (h.preso > 2) { const p = livreProximo(this.W, h.x, h.z); if (p) { h.x = p.x; h.z = p.z; h.rota = null; } h.preso = 0; } } { const gy = this.W.height(h.x, h.z); if (h.ar) { h.vy -= 15 * dt; h.y += h.vy * dt; if (h.y <= gy) { h.y = gy; h.ar = false; h.vy = 0; } } else h.y = damp(h.y, gy, 14, dt); } if (h.vel > 2 && Math.hypot(h.x - ox, h.z - oz) < h.vel * dt * .35) { h.pr = (h.pr || 0) + dt; if (h.pr > .35) { h.pr = 0; h.desv = .9; h.lado = Math.random() < .5 ? -1 : 1; } } return d;
   }
   cavaloLivre(h, dt) {
     h.t += dt; const pl = () => { h.vel = damp(h.vel, 0, 3, dt); if (h.vel > .1) { const f = frente(h.yaw); h.x += f[0] * h.vel * dt; h.z += f[2] * h.vel * dt; this.W.collide(h, .75, 2.1); } h.y = damp(h.y, this.W.height(h.x, h.z), 10, dt); };
     if (h.st === 'fuga') { if (this.andarCavalo(h, h.fx, h.fz, 13.5, dt) < 6 || h.t > 16) h.st = 'livre'; }
     else if (h.st === 'vem') { const a = this.atores[h.alvo]; if (!a || !this.vivo(a) || a.cav !== null) { h.st = 'livre'; return; } const d = Math.hypot(a.x - h.x, a.z - h.z); if (d < 3.4) { h.st = 'livre'; h.t = 0; } else {
-      h.rt = (h.rt || 0) + dt; if (!h.rota || h.rt > 1.2 && Math.hypot(h.ra.x - a.x, h.ra.z - a.z) > 7) { h.rota = rota(this.W, h.x, h.z, a.x, a.z); h.ri = 1; h.rt = 0; h.ra = { x: a.x, z: a.z }; }
+      h.rt = (h.rt || 0) + dt; if (!h.rota || h.rt > 1.2 && Math.hypot(h.ra.x - a.x, h.ra.z - a.z) > 7) { h.rota = rota(this.W, h.x, h.z, a.x, a.z, true); h.ri = 1; h.rt = 0; h.ra = { x: a.x, z: a.z }; }
       while (h.ri < h.rota.length - 1 && Math.hypot(h.rota[h.ri][0] - h.x, h.rota[h.ri][1] - h.z) < 3) h.ri++; const p = h.rota[h.ri], u = h.rota.at(-1), f = Math.hypot(u[0] - h.x, u[1] - h.z); if (!p || h.ri === h.rota.length - 1 && f < 2.2) { if (h.rt > 1 && Math.hypot(h.ra.x - a.x, h.ra.z - a.z) < 7) { h.st = 'livre'; h.t = 0; } else h.vel = damp(h.vel, 0, 4, dt); return; }
       const c = h.rota[h.ri + 1], cv = c ? Math.abs(angN(Math.atan2(c[0] - p[0], c[1] - p[1]) - Math.atan2(p[0] - h.x, p[1] - h.z))) : 0, dp = Math.hypot(p[0] - h.x, p[1] - h.z); this.andarCavalo(h, p[0], p[1], Math.min(14, Math.max(3.4, f * .8), cv > .5 ? 4.5 + dp * .7 : 99), dt);
       if (h.t > 26) { const q = livreProximo(this.W, a.x - frente(a.yaw)[0] * 6, a.z - frente(a.yaw)[2] * 6); if (q) { h.x = q.x; h.z = q.z; h.y = this.W.height(q.x, q.z); h.rota = null; } h.t = 0; } } }
@@ -208,7 +212,7 @@ export class Jogo {
   // ---------- movimento a pé ----------
   mover(a, dt) {
     const L = Math.hypot(a.vx, a.vz) * dt, n = Math.max(1, Math.ceil(L / .2)), h = a.st === 'caido' ? .7 : a.cr > .5 ? 1.25 : 1.75, W = this.W; for (let i = 0; i < n; i++) { const ox = a.x, oz = a.z, t0 = W.height(ox, oz); a.x = clamp(a.x + a.vx * dt / n, -HALF + 25, HALF - 25); a.z = a.z > 3000 ? a.z + a.vz * dt / n : clamp(a.z + a.vz * dt / n, -HALF + 25, HALF - 25); const t1 = W.height(a.x, a.z), s = Math.hypot(a.x - ox, a.z - oz); if (a.chao && t1 - t0 > s * 1.5 && a.y < t1 + .1) { a.x = ox; a.z = oz; } W.collide(a, .32, h, .5); }
-    const g = W.ground(a, .22, .5); if (a.chao && a.vy <= 0 && a.y - g < .45) { a.y = g > a.y ? damp(a.y, g, 22, dt) : Math.max(g, a.y - 9 * dt); a.vy = 0; if (g > a.y + .3) a.y = g - .3; } else { a.vy -= 17 * dt; a.y += a.vy * dt; if (a.vy > 0) { const c = W.ceiling(a, h); if (a.y + h > c) { a.y = c - h; a.vy = 0; } } if (a.y <= g) { a.queda = -a.vy; a.y = g; a.vy = 0; a.chao = true; } else a.chao = false; }
+    const g = W.ground(a, .22, .5); if (a.chao && a.vy <= 0 && a.y - g < .45) { a.y = g > a.y ? damp(a.y, g, 22, dt) : Math.max(g, a.y - 9 * dt); a.vy = 0; if (g > a.y + .3) a.y = g - .3; } else { a.vy -= 17 * dt; a.y += a.vy * dt; if (a.vy > 0) { const c = W.ceiling(a, h); if (a.y + h > c) { a.y = c - h; a.vy = 0; } } if (a.vy > 0) { if (a.y < g) a.y = g; a.chao = false; } else if (a.y <= g) { a.queda = -a.vy; a.y = g; a.vy = 0; a.chao = true; } else a.chao = false; }
     a.piso = g > W.height(a.x, a.z) + .08 || a.z > 3000 ? 'passo_madeira' : 'passo_areia';
   }
   // ---------- quadro ----------
@@ -238,7 +242,7 @@ export class Jogo {
     R.update(Math.min(a.acum, .1), { speed: h ? 0 : sp, mz: vf, mx: vr, crouch: a.cr > .5, pitch: a.pitch, aim: a.aim || a.tiroT > 0, ads: a.ads, run: a.corre && sp > 4, air: !a.chao && !h, ride: !!h, hy: h ? angN(h.yaw - a.yaw) : 0, down: a.st === 'caido', dor: a.dor, dead: !!m, weapon: a.arma, type: w.type === 'rev' ? 'rev' : 'long', wt: w.type, skin: this.skin(a), act: a.act, kick: a.kick, spin: a.spin }); a.acum = 0;
     if (!m && !h && a.chao && sp > .8 && a.st === 'vivo') { a.passo += sp * dt; if (a.passo > (a.corre ? 2.1 : 1.45)) { a.passo = 0; if (d < 60) { this.audio.tocar(a.piso || 'passo_areia', a === this.camA ? { vol: (a.cr > .5 ? .25 : .6) * (1 - this.buff(a, 'sil')) } : { x: a.x, y: a.y, z: a.z, vol: (a.cr > .5 ? .3 : a.corre ? 1.25 : 1) * (1 - this.buff(a, 'sil')) }); if (a.piso !== 'passo_madeira' && a.corre) this.fx.dust(a.x, a.y, a.z, .8); } } }
   }
-  skin(a) { const t = WEAPONS[a.arma].type; return t === 'rev' ? a.skin : t === 'rifle' ? a.rifle : ''; }
+  skin(a) { return pele(a, WEAPONS[a.arma].type); }
   quadroCavalo(h, dt, fr) {
     if (h.st === 'sumiu') return; const rd = h.r !== null ? this.atores[h.r] : null; if (!this.host && h.alvo2 && !(rd === this.eu)) { const q = h.alvo2; if (Math.hypot(q.x - h.x, q.z - h.z) > 25) { h.x = q.x; h.z = q.z; } h.x = damp(h.x, q.x, 12, dt); h.y = damp(h.y, q.y, 12, dt); h.z = damp(h.z, q.z, 12, dt); h.yaw = dampAng(h.yaw, q.yaw, 10, dt); h.vel = damp(h.vel, q.v, 8, dt); } else if (this.host && rd && !this.local(rd) && h.alvo2) { const q = h.alvo2; h.x = damp(h.x, q.x, 12, dt); h.y = damp(h.y, q.y, 12, dt); h.z = damp(h.z, q.z, 12, dt); h.yaw = dampAng(h.yaw, q.yaw, 10, dt); h.vel = q.v; }
     for (const i of [h.r, h.g]) if (i !== null && this.atores[i] !== undefined) { const a = this.atores[i]; a.x = h.x; a.y = h.y; a.z = h.z; const f = frente(h.yaw); a.vx = f[0] * h.vel; a.vz = f[2] * h.vel; }

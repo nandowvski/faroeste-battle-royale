@@ -1,7 +1,7 @@
 // Opções do jogador, guardadas no navegador. `settings` é um objeto vivo: leia direto dele.
 export const DEF = {
   versao: 2,
-  mira: { estilo: 'cruz', cor: '#ffffff', tamanho: 8, abertura: 5, espessura: 2, ponto: true, contorno: true, opacidade: 1 },
+  mira: { estilo: 'cruz', movimento: 'abre', cor: '#ffffff', tamanho: 8, abertura: 5, espessura: 2, ponto: true, contorno: true, opacidade: 1 },
   audio: { geral: .8, musica: .35, efeitos: .7, tiros: .9, ambiente: .4 },
   teclas: { frente: 'KeyW', tras: 'KeyS', esq: 'KeyA', dir: 'KeyD', correr: 'ShiftLeft', pular: 'Space', agachar: 'ControlLeft', usar: 'KeyE', recarregar: 'KeyR', cavalo: 'KeyV', espora: 'KeyC', empinar: 'KeyN', arma1: 'Digit1', arma2: 'Digit2', arma3: 'Digit3', dinamite: 'Digit4', cantil: 'Digit5', bandagem: 'Digit6', bife: 'Digit7', mapa: 'KeyM', inventario: 'Tab' },
   hud: { escala: 1, minimapa: true, bussola: true, buffs: true, dano: true, fps: true, dicas: true },

@@ -40,7 +40,7 @@ export function initHud(settings) {
   const abates = el('h-cont', topo, ic('caveira') + '<b></b>').lastChild;
   const fps = el('h-fps', base), feed = el('h-feed', base);
   const canto = el('h-canto', base);
-  const cav = el('h-cavalo', canto, ic('cavalo') + '<div class="h-barra"><i></i></div><span></span>');
+  const cav = el('h-cavalo', canto, ic('cavalo') + '<div class="barras"><div class="h-barra"><i></i></div><div class="h-barra fol"><i></i><i class="agua"></i></div></div><span></span>');
   const vida = el('h-linha', canto, '<div class="h-hex">✚</div><div class="h-barra vida"><i class="sombra"></i><i></i></div><span></span>');
   const folego = el('h-linha folego', canto, `<div class="h-hex peq">${ic('bota')}</div><div class="h-barra"><i></i><i class="agua"></i></div>`);
   const slotsEl = el('h-slots', canto);
@@ -49,6 +49,7 @@ export function initHud(settings) {
   const buffs = el('h-bonus', canto);
   const acao = el('h-acao', base, `<div class="h-anel"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17" pathLength="100"/></svg>${ic('gota')}</div><b></b><div class="h-barra"><i></i></div><span></span>`);
   const anelArco = acao.querySelectorAll('circle')[1];
+  const visto = el('h-visto', base, '');
   const dica = el('h-dica', base, '<kbd></kbd><span></span>');
   const fora = el('h-fora', base, '<b>⚠ FORA DA ZONA SEGURA</b><span></span>');
   const duelo = el('h-duelo', base), telando = el('h-pill h-telando', base), aviso = el('h-aviso', base, '<b></b><span></span>');
@@ -131,18 +132,26 @@ export function initHud(settings) {
     if (barra) { // Ctrl + direito: o mouse escolhe quanto largar
       const r = divide.children[1].getBoundingClientRect(); barra.f = Math.max(0, Math.min(1, barra.f + dx / r.width)); const n = Math.max(1, Math.round(1 + barra.f * (barra.max - 1))); divide.style.setProperty('--f', barra.max > 1 ? (n - 1) / (barra.max - 1) : 1); txt(divide.children[0], `Largar ${n} de ${barra.max}`); if (bt[1]) fechaBarra(); else if (bt[0]) { const de = barra.de; fechaBarra(); return { larga: de, n }; } return null; }
     const clique = bt[0] || bt[1]; let q = null; for (const e of ficha.querySelectorAll('[data-pega]')) { const r = e.getBoundingClientRect(), on = cx > r.left && cx < r.right && cy > r.top && cy < r.bottom; if (on) q = e.dataset.pega; e.classList.toggle('alvo', on); e.classList.toggle('pego', pega?.i === e.dataset.pega); }
-    const fr = ficha.firstElementChild.getBoundingClientRect(), fora = cx < fr.left || cx > fr.right || cy < fr.top || cy > fr.bottom; ficha.classList.toggle('largando', !!pega && fora);
+    mostraEfeitos(pega || !q ? null : q); const fr = ficha.firstElementChild.getBoundingClientRect(), fora = cx < fr.left || cx > fr.right || cy < fr.top || cy > fr.bottom; ficha.classList.toggle('largando', !!pega && fora);
     if (clique && q !== null && !pega) { pega = { i: q, d: bt[1] ? 1 : 0 }; const u = cursor.lastChild; u.textContent = ''; const o = ficha.querySelector(`[data-pega="${q}"]`), c = o.querySelector('canvas'), v = o.querySelector('svg'); if (c) { const n = canvas('', u, c.width, c.height); n.getContext('2d').drawImage(c, 0, 0); } else if (v) u.append(v.cloneNode(true)); }
     if (pega && !seg[pega.d]) { const de = pega.i, d = pega.d, s = 'slot:'; pega = null; cursor.lastChild.textContent = ''; ficha.classList.remove('largando'); if (fora) { const e = ficha.querySelector(`[data-pega="${de}"]`), max = +(e?.dataset.n || 1); if (d && ctrl && max > 1) { barra = { de, max, f: .5 }; divide.classList.add('on'); return null; } return { larga: de, n: d ? Math.max(1, Math.floor(max / 2)) : max }; } if (q && q !== de && de.startsWith(s) && q.startsWith(s)) return { troca: [+de.slice(5), +q.slice(5)] }; } return null;
   }
+  // passar o mouse num item do inventário mostra os efeitos dele
+  function mostraEfeitos(q) {
+    const e = ficha.querySelector('.efs'); if (!e) return; const [t, n] = (q || '').split(':'), f = fichaD, it = t === 'arma' ? f.armas[n] : t === 'gear' ? f.gear[n] : t === 'slot' && f.slots[n]?.arma != null ? f.armas[f.slots[n].arma] : null;
+    if (e._q !== q) { e._q = q; e.classList.toggle('on', !!it); if (it) { e.style.setProperty('--c', it.cor); e.innerHTML = `<b>${it.nome}</b><em>${it.rar}</em>${it.ef.length ? it.ef.map(([i, n, x]) => `<p>${ic(i)}<span>${n}<small>${x}</small></span></p>`).join('') : '<p>Sem efeitos</p>'}`; } }
+    if (it) { const w = e.offsetWidth, h = e.offsetHeight; e.style.transform = `translate(${cx + 26 + w > innerWidth ? cx - w - 12 : cx + 26}px,${Math.max(8, Math.min(innerHeight - h - 8, cy - h / 2))}px)`; }
+  }
+  let fichaD = null;
   function abrirFicha(f) {
+    fichaD = f;
     const ft = q => `<i class="ft" data-f="${q}"></i>`, F = [f.foto, ...f.armas.map(a => a.foto), ...f.gear.map(g => g.foto)], ob = v => String(v).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
     ficha.innerHTML = `<div class="fi"><header><h2>INVENTÁRIO</h2><span><kbd>${f.tecla}</kbd> fechar</span></header><section class="p">${ft(0)}<b>${ob(f.nome)}</b><em>${f.hp} de vida  ·  ${f.abates} abate${f.abates === 1 ? '' : 's'}</em></section>
-      <section class="a"><h3>ARMAS</h3>${f.armas.map((a, i) => a.vazio ? `<div class="arma vazia"><span>${a.vazio}: vazio</span></div>` : `<div class="arma" data-pega="arma:${i}">${ft(1 + i)}<div><b>${a.nome}</b><small>Munição ${a.mun}</small>${a.bonus ? `<small class="ef">${a.bonus}</small>` : ''}</div><dl><dt>Dano</dt><dd>${a.dano}</dd><dt>Cabeça</dt><dd>${a.cabeca}</dd><dt>Tiros/s</dt><dd>${a.cad}</dd></dl></div>`).join('')}
+      <section class="a"><h3>ARMAS</h3>${f.armas.map((a, i) => a.vazio ? `<div class="arma vazia"><span>${a.vazio}: vazio</span></div>` : `<div class="arma" data-pega="arma:${i}">${ft(1 + i)}<div><b style="color:${a.cor}">${a.nome}<em>${a.rar}</em></b><small>Munição ${a.mun}</small>${a.bonus ? `<small class="ef">${a.bonus}</small>` : ''}</div><dl><dt>Dano</dt><dd>${a.dano}</dd><dt>Cabeça</dt><dd>${a.cabeca}</dd><dt>Tiros/s</dt><dd>${a.cad}</dd></dl></div>`).join('')}
       <h3>MUNIÇÃO</h3><div class="mu">${f.mun.map(m => `<div class="${m.n ? '' : 'vazia'}" ${m.n ? `data-pega="mun:${m.id}" data-n="${m.n}"` : ''}>${ft(F.push(m.foto) - 1)}<span><b>${m.n}<small> / ${m.max}</small></b><small>${m.nome}</small></span></div>`).join('')}</div>
-      <h3>EQUIPAMENTO</h3><div class="eq">${f.gear.map((g, i) => `<div class="${g.txt ? '' : 'vazia'}" ${g.txt ? `data-pega="gear:${i}"` : ''}>${g.foto ? ft(4 + i) : ic(g.ic)}<b style="color:${g.cor || 'inherit'}">${g.txt ? g.nome : g.tipo}</b><small>${g.txt ? g.txt.split(' · ').join('<br>') : 'vazio'}</small></div>`).join('')}</div></section>
-      <section class="t"><h3>EFEITOS ATIVOS</h3>${f.tot.map(([i, n, v, x]) => `<p class="${v ? 'on' : ''}">${ic(i)}<span>${n}<small>${x}</small></span><b>+${v}%</b></p>`).join('')}<h3>PRÊMIOS POR ABATE</h3><div class="prs">${f.premios.map(p => `<p class="${p.n ? 'on' : ''}" title="${p.txt}">${p.n ? ic(p.ic) : ic('presente')}<b>${p.n ? p.txt.match(/^\+\d+%/)[0] : '?'}</b><small>${p.n}/${p.max}</small></p>`).join('')}</div></section>
-      <section class="s"><h3>BARRA DE ITENS<small>Arraste para trocar de lugar ou para fora e largue no chão  ·  botão direito: metade  ·  Ctrl + direito: escolher quanto</small></h3><div>${f.slots.map((s, i) => `<div data-pega="slot:${i}" data-n="${s.n || 1}" class="${s.q ? '' : 'vazia'}"><kbd>${s.tecla}</kbd><u>${s.foto ? ft(F.push(s.foto) - 1) : s.id ? item(s.id) : ''}</u><b>${s.nome}</b><small>${s.txt}</small></div>`).join('')}</div></section></div>`; ficha.append(cursor);
+      <h3>EQUIPAMENTO</h3><div class="eq">${f.gear.map((g, i) => `<div class="${g.txt ? '' : 'vazia'}" ${g.txt ? `data-pega="gear:${i}"` : ''}>${g.foto ? ft(4 + i) : ic(g.ic)}<b style="color:${g.cor || 'inherit'}">${g.txt ? g.nome : g.tipo}</b>${g.rar ? `<em style="color:${g.cor}">${g.rar}</em>` : ''}<small>${g.txt ? (g.ef || []).map(([i, n]) => `<span>${ic(i)}${n.split(' ')[0]}</span>`).join('') : 'vazio'}</small></div>`).join('')}</div></section>
+      <section class="t"><h3>EFEITOS ATIVOS</h3>${f.tot.map(([i, n, v, x]) => `<p class="${v ? 'on' : ''}">${ic(i)}<span>${n}<small>${x}</small></span><b>+${v}%</b></p>`).join('')}</section>
+      <section class="s"><h3>BARRA DE ITENS<small>Arraste para trocar de lugar ou para fora e largue no chão  ·  botão direito: metade  ·  Ctrl + direito: escolher quanto</small></h3><div>${f.slots.map((s, i) => `<div data-pega="slot:${i}" data-n="${s.n || 1}" class="${s.q ? '' : 'vazia'}"><kbd>${s.tecla}</kbd><u>${s.foto ? ft(F.push(s.foto) - 1) : s.id ? item(s.id) : ''}</u><b>${s.nome}</b><small>${s.txt}</small></div>`).join('')}</div></section></div>`; el('efs', ficha); ficha.append(cursor);
     for (const e of ficha.querySelectorAll('.ft')) { const c = F[+e.dataset.f]; if (c) { const q = canvas('', e, c.width, c.height); q.getContext('2d').drawImage(c, 0, 0); } }
   }
 
@@ -163,7 +172,7 @@ export function initHud(settings) {
     est(folego.children[1].firstChild, 'width', Math.round(Math.max(0, Math.min(1, s.stam > 1 ? s.stam / 100 : s.stam)) * 100) + '%');
     est(folego.children[1].lastChild, 'width', Math.round((s.agua || 0) * 100) + '%');
     ver(cav, s.montado);
-    if (s.montado) { est(cav.children[1].firstChild, 'width', Math.round(Math.max(0, Math.min(100, s.montado.hp))) + '%'); txt(cav.lastChild, s.montado.txt || ''); }
+    if (s.montado) { { const [v, f] = cav.children[1].children, m = s.montado; est(v.firstChild, 'width', Math.round(Math.max(0, Math.min(100, m.hp))) + '%'); ver(f, m.fol !== null); if (m.fol !== null) { est(f.firstChild, 'width', Math.round(m.fol * 100) + '%'); est(f.lastChild, 'width', Math.round(m.extra * 100) + '%'); f.classList.toggle('baixo', m.fol < .25); } } txt(cav.lastChild, s.montado.txt || ''); }
 
     let ativo = null;
     for (let i = 0; i < 7; i++) {
@@ -190,6 +199,7 @@ export function initHud(settings) {
       est(anelArco, 'stroke-dasharray', `${Math.round(a.p * 100)} 100`);
       est(acao.children[2].firstChild, 'width', Math.round(a.p * 100) + '%'); txt(acao.children[3], a.seg != null ? a.seg.toFixed(1) + 's' : '');
     }
+    { const v = s.item, f = v ? v.nome + v.rar + v.linhas.join() : ''; if (mudou('visto', f)) { visto.style.setProperty('--c', v?.cor || '#fff'); visto.innerHTML = v ? `<b>${v.nome}</b>${v.rar ? `<i>${v.rar}</i>` : ''}${v.linhas.map(l => `<span>${l}</span>`).join('')}` : ''; } ver(visto, !!v); }
     const d = s.dica; ver(dica, d && H.dicas);
     if (d && H.dicas) { ver(dica.firstChild, d.tecla); txt(dica.firstChild, d.tecla || ''); txt(dica.lastChild, d.txt); }
     ver(duelo, s.duelo); if (s.duelo) { txt(duelo, s.duelo.texto); if (mudou('duelo', s.duelo.texto)) { duelo.classList.toggle('n', !!s.duelo.n); if (s.duelo.n) animar(duelo, [{ transform: 'translateX(-50%) scale(1.7)', opacity: 0 }, { transform: 'translateX(-50%) scale(1)', opacity: 1 }], 260); } }
@@ -218,8 +228,8 @@ export function initHud(settings) {
       while (feed.children.length > 5) feed.firstChild.remove(); setTimeout(() => e.remove(), 5500);
     },
     aviso(titulo, sub = '', segundos = 3) { aviso.children[0].textContent = titulo; aviso.children[1].textContent = sub; aviso.classList.add('on'); avisoT = segundos; },
-    // prêmio surpresa: a caixa balança e só depois mostra o que tinha dentro
-    premio(texto, icone) { premio.children[0].innerHTML = ic('presente'); premio.children[1].textContent = 'PRÊMIO SURPRESA'; premio.children[2].textContent = '? ? ?'; premio.className = 'h-premio on abrindo'; premioT = 4.6; clearTimeout(this.pt); this.pt = setTimeout(() => { premio.classList.remove('abrindo'); premio.children[0].innerHTML = ic(icone || 'estrela'); premio.children[2].textContent = texto; }, 1300); },
+    // moedas ganhas no abate
+    premio(texto) { premio.children[0].innerHTML = '<span class="moeda">★</span>'; premio.children[1].textContent = 'ABATE'; premio.children[2].textContent = texto; premio.className = 'h-premio on'; premioT = 2.2; },
     // anguloRel em radianos: 0 = de frente, positivo = pela direita
     dano(ang) { if (!settings.hud.dano) return; const e = danos[iDano++ % 4]; animar(e, [{ opacity: 1, transform: `rotate(${ang}rad)` }, { opacity: 0, transform: `rotate(${ang}rad)` }], 1100); },
     acerto(cabeca, valor, x, y, matou) {

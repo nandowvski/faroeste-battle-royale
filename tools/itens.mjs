@@ -51,8 +51,8 @@ const spl = (P, k = 4) => { const o = [], g = i => P[clamp(i, 0, P.length - 1)];
 const BRASS = 0xc09a44, DARK = 0x17161a;
 // ---------- revólveres ----------
 function revolver(id, q) {
-  const r = REVOLVERS[id], g = new B(q), z0 = -.115, zf = z0 - r.barrel, gold = id === 'dourado', navy = id === 'navy', scho = id === 'schofield', longo = id === 'cano_longo';
-  const M = gold ? engr(r.metal, 0x7a5520) : metal(L(r.metal, 0xffffff, .08)), F = gold ? engr(r.frame, 0x80591f) : metal(r.frame), FR = longo ? metal(0x77757a) : F, ST = metal(0x5c5b62), W = wood(L(r.grip, 0x8c6040, .3));
+  const r = REVOLVERS[id], g = new B(q), z0 = -.115, zf = z0 - r.barrel, fo = r.forma || id, gold = id === 'dourado', navy = fo === 'navy', scho = fo === 'schofield', longo = id === 'cano_longo';
+  const M = gold ? engr(r.metal, 0x7a5520) : r.grav && r.metal > 0x808080 ? engr(r.metal, r.grav) : metal(L(r.metal, 0xffffff, .08)), F = gold ? engr(r.frame, 0x80591f) : r.grav ? engr(r.frame, r.grav) : metal(r.frame), FR = longo ? metal(0x77757a) : F, ST = metal(0x5c5b62), W = wood(L(r.grip, 0x8c6040, .3));
   // cano
   const oct = navy || longo || gold, br = .0115, by = .057, n = oct ? 8 : 14; const pr = [[z0 + .008, br * 1.06], [z0 - .004, br * 1.06], [z0 - .006, br, 1], [z0 - .008, br], [mix(z0, zf, .5), br * .98], [zf + .002, br * .96], [zf, br * .82, 1]];
   g.lathe(pr, n, M, { at: [0, by], open: 1, sm: oct ? .05 : .7 }); g.lathe([[zf, br * .82], [zf + .0002, .0058], [zf + .02, .0056]], oct ? 8 : 14, DARK, { at: [0, by], open: 1 }); g.lathe([[zf + .021, .006], [zf + .0215, .0001]].reverse(), 8, DARK, { at: [0, by] });
@@ -86,8 +86,8 @@ function revolver(id, q) {
   return [g.out('arma')];
 }
 // ---------- Winchester ----------
-function winchester(rare, q) {
-  const g = new B(q), M = rare ? engr(0xc4c8d0, 0x767c88) : metal(0xbd9444, .7), ST = metal(rare ? 0x6a6c74 : 0x47474e), W = wood(rare ? 0x5c3828 : 0x86502f), Mp = rare ? metal(0xccd0d8) : M;
+function winchester(rare, q, p) {
+  const g = new B(q), M = p ? (p.g ? engr(p.m, p.g) : metal(p.m, .7)) : rare ? engr(0xd8ac48, 0x7a5520) : metal(0xc4c8d0, .7), ST = metal(p ? p.s : rare ? 0x6a6c74 : 0x47474e), W = wood(p ? p.w : rare ? 0x4e2418 : 0x86502f), Mp = p ? metal(L(p.m, 0xffffff, .15)) : rare ? metal(0xe0b85a) : M;
   g.lathe([[-.15, .0118], [-.154, .0116], [-.42, .0112], [-.718, .0106], [-.72, .0088, 1]], 8, ST, { at: [0, .06], open: 1, sm: .05 }); g.lathe([[-.72, .0088], [-.7199, .005], [-.70, .005]], 8, DARK, { at: [0, .06], open: 1 }); g.lathe([[-.7005, .0001], [-.70, .0055]], 8, DARK, { at: [0, .06] });
   g.lathe([[-.15, .0092], [-.655, .0092], [-.66, .0078, 1], [-.664, .0078], [-.666, .005, 1]], 10, ST, { at: [0, .0345] });
   // fuste
@@ -109,8 +109,8 @@ function winchester(rare, q) {
   return [g.out('arma', .05)];
 }
 // ---------- Rifle de ferrolho ----------
-function rifle(rare, q) {
-  const g = new B(q), ouro = rare === 2, D = ouro ? engr(0xc79a3e, 0x7a5520) : metal(0x3c3c43), S = ouro ? engr(0xd8ac48, 0x80591f) : rare ? engr(0xb48f3a, 0x5e4212) : metal(0x44444b), SP = ouro ? metal(0xe6bf5c) : rare ? metal(0xc29c44) : D, W = wood(ouro ? 0x6a2f1e : rare ? 0x4a3024 : 0x7c4a30);
+function rifle(rare, q, p) {
+  const g = new B(q), ouro = rare === 2, D = p ? metal(p.s) : ouro ? engr(0xc79a3e, 0x7a5520) : metal(0x3c3c43), S = p ? (p.g ? engr(p.m, p.g) : metal(p.m)) : ouro ? engr(0xd8ac48, 0x80591f) : rare ? engr(0xb48f3a, 0x5e4212) : metal(0x44444b), SP = p ? metal(L(p.m, 0xffffff, .12)) : ouro ? metal(0xe6bf5c) : rare ? metal(0xc29c44) : D, W = wood(p ? p.w : ouro ? 0x6a2f1e : rare ? 0x4a3024 : 0x7c4a30);
   g.lathe([[-.10, .0155], [-.17, .0152], [-.2, .0128, 1], [-.33, .0122], [-.34, .0114, 1], [-.70, .0104], [-.702, .0122, 1], [-.716, .0122], [-.72, .0098, 1]], 12, D, { at: [0, .058], open: 1, sm: .5 }); g.lathe([[-.72, .0098], [-.7199, .005], [-.70, .005]], 8, DARK, { at: [0, .058], open: 1 }); g.lathe([[-.7005, .0001], [-.70, .0055]], 8, DARK, { at: [0, .058] });
   // coronha inteira
   const S2 = [[-.565, .0425, .0118, .0145], [-.56, .0425, .0138, .0168], [-.48, .0415, .0162, .0198], [-.36, .0385, .0186, .0232], [-.24, .0355, .0206, .0256], [-.14, .0335, .022, .0282], [-.05, .032, .0222, .0296], [.0, .0315, .0215, .0285], [.03, .027, .0196, .0265], [.06, .015, .0182, .027], [.085, .0015, .0182, .0315], [.105, -.0035, .0182, .0325], [.13, -.004, .0186, .0335], [.19, -.0145, .0204, .0455], [.26, -.0265, .0214, .055], [.318, -.0365, .0218, .0605]].map(([z, y, rx, ry], i) => ({ z, y, rx, ry, a: i > 12 ? -.08 : 0 })); g.loft(S2, 14, W, { e: .8, sm: .4, sub: .05 });
@@ -128,8 +128,8 @@ function rifle(rare, q) {
   return [g.out('arma', .05)];
 }
 // ---------- Escopeta de dois canos ----------
-function escopeta(rare, q) {
-  const g = new B(q), CN = metal(rare ? 0x7c7e88 : 0x4a4a52, .6), S = rare ? engr(0xc8a24a, 0x6a4a18) : engr(0x8e8c90, 0x5a585e), ST = metal(0x5a5a62), W = wood(rare ? 0x5a2c1c : 0x8a4f2e), BR = metal(0xc09a44);
+function escopeta(rare, q, p) {
+  const g = new B(q), CN = metal(p ? p.s : rare ? 0x7c7e88 : 0x4a4a52, .6), S = p ? engr(p.m, p.g || L(p.m, 0x101014, .35)) : rare ? engr(0xc8a24a, 0x6a4a18) : engr(0x8e8c90, 0x5a585e), ST = metal(0x5a5a62), W = wood(p ? p.w : rare ? 0x5a2c1c : 0x8a4f2e), BR = metal(0xc09a44);
   for (const s of [-1, 1]) { g.lathe([[-.055, .0165], [-.13, .0158], [-.2, .0142], [-.608, .0132], [-.61, .0116, 1]], 14, CN, { at: [s * .0142, .058], open: 1, sm: .6 }); g.lathe([[-.61, .0116], [-.6099, .0094], [-.58, .0094]], 14, DARK, { at: [s * .0142, .058], open: 1 }); g.lathe([[-.5805, .0001], [-.58, .0098]], 10, DARK, { at: [s * .0142, .058] }); }
   g.box(0, .0705, -.335, .0042, .0032, .27, .001, CN); g.box(0, .0475, -.36, .004, .003, .24, .001, CN); g.lathe([[0, .0026], [.0035, .0032], [.0068, .0022, 1], [.0082, .0004]], 8, metal(0xf0d080), { f: p => [p[1], .0735 + p[0], -.598 + p[2]] });
   // fuste

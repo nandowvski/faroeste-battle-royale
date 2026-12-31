@@ -17,10 +17,13 @@ export function charGeo(id, hat, jacket = '', fp = false, gear = '', lod = 0) {
   });
 }
 export const horseGeo = (id, lod = 0) => memo('h' + id + lod, () => merge([{ m: 'cav_' + id + (lod ? '_1' : '') }]));
-export const weaponName = (id, skin) => { const w = WEAPONS[id]; return w.type === 'escopeta' ? (w.rare ? 'escopeta_rara' : 'escopeta') : w.type === 'rev' ? 'rev_' + (w.skin || skin || 'cano_longo') : w.type === 'rifle' ? (w.rare ? 'rifle_raro' : skin === 'dourado' ? 'rifle_dourado' : 'rifle') : w.rare ? 'winchester_rara' : 'winchester'; };
+const comPele = (m, s) => s && models.has(m + '_' + s) ? m + '_' + s : m;
+export const weaponName = (id, skin) => { const w = WEAPONS[id]; return w.type === 'escopeta' ? (w.rare ? 'escopeta_rara' : comPele('escopeta', skin)) : w.type === 'rev' ? 'rev_' + (w.skin || skin || 'cano_longo') : w.type === 'rifle' ? (w.rare ? 'rifle_raro' : comPele('rifle', skin)) : w.rare ? 'winchester_rara' : comPele('winchester', skin); };
 export const itemGeo = (id, lod = 0) => memo('i' + id + lod, () => merge([{ m: id + (lod && models.has(id + '_1') ? '_1' : '') }], false));
 export const weaponGeo = (id, skin, lod = 0) => itemGeo(weaponName(id, skin), lod);
 export const hatGeo = i => { const id = i.replace(/-\d$/, ''); return memo('ht' + id, () => merge([{ m: 'hat_' + id }], false)); };
+// jaqueta aberta, como no cabide (fotos da loja e do inventário)
+export const jaqGeo = i => { const id = i.split('-')[0]; return memo('jq' + id, () => merge([{ m: 'jq_' + id }], false)); };
 export const muzzle = { rev: [0, .057, -.36], rifle: [0, .058, -.74], winchester: [0, .06, -.74], escopeta: [0, .06, -.63] };
 export function skeleton(def) {
   const bones = def.map(([p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; }); def.forEach(([p], i) => { if (p >= 0) bones[p].add(bones[i]); });

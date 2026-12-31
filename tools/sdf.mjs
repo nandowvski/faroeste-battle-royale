@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 // Escultura por campos de distância (SDF): modela com formas suaves, extrai a malha, simplifica
 // e grava cor pintada + oclusão nos vértices. Roda só na oficina, o jogo carrega o resultado pronto.
 import { createRequire } from 'module';
@@ -62,7 +63,7 @@ export function bake(groups, box, lod = 1) {
 }
 // ---- arquivo: cabeçalho JSON + blocos binários ----
 export function pack(models) {
-  const head = [], bufs = []; let o = 0; const add = b => { const p = (4 - b.byteLength % 4) % 4, r = o; bufs.push(Buffer.from(b.buffer, b.byteOffset, b.byteLength), Buffer.alloc(p)); o += b.byteLength + p; return r; };
+  const head = [], bufs = []; let o = 0; const ja = new Map(), add = b => { const h = createHash('md5').update(b).digest('hex') + b.byteLength; if (ja.has(h)) return ja.get(h); ja.set(h, o); const p = (4 - b.byteLength % 4) % 4, r = o; bufs.push(Buffer.from(b.buffer, b.byteOffset, b.byteLength), Buffer.alloc(p)); o += b.byteLength + p; return r; };
   for (const [name, gs] of Object.entries(models)) for (const g of gs) { const n = g.p.length / 3; if (!n) continue; const si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); let sk = false; g.w.forEach((w, i) => { w = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4); const s = w.reduce((a, q) => a + q[1], 0) || 1; let r = 255; w.forEach((q, j) => { const v = j === w.length - 1 ? r : Math.round(q[1] / s * 255); r -= v; si[i * 4 + j] = q[0]; sw[i * 4 + j] = Math.max(0, v); if (q[0]) sk = true; }); });
     head.push({ m: name, g: g.n, t: g.tag, n, p: add(new Int16Array(g.p.map(v => Math.round(v * 8000)))), nr: add(new Int8Array(g.nr.flatMap((v, i) => i % 3 === 2 ? [Math.round(v * 127), 0] : [Math.round(v * 127)]))), c: add(new Uint8Array(g.c.flatMap((v, i) => i % 3 === 2 ? [Math.round(v * 255), 255] : [Math.round(v * 255)]))), si: sk ? add(si) : -1, sw: sk ? add(sw) : -1 }); }
   let j = Buffer.from(JSON.stringify(head)); j = Buffer.concat([j, Buffer.alloc((4 - j.length % 4) % 4, 32)]); const l = Buffer.alloc(4); l.writeUInt32LE(j.length); return Buffer.concat([l, j, ...bufs]);

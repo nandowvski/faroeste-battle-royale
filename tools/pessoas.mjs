@@ -107,13 +107,13 @@ export function hat(c, bandC, star, s = {}) {
   else g.push({ n: 'fiv', f: sub(.001, box(.0985, .026, -.02, .004, .013, .015, .002), box(.0985, .026, -.02, .01, .006, .008)), col: 0xd0a040, tris: 60, h: .003, bh: .006, w: only(3), keep: 1 });
   return g;
 }
-const HATS = { cowboy: [0x8a5230, 0x4a2a1a], vaqueiro: [0xb88e56, 0x6a4326, 0, { top: .135, w: .195 }], pistoleiro: [0x54382a, 0x33211a, 0, { top: .11, w: .19, c: .06 }], xerife: [0x3a302c, 0x1e1816, 1, { top: .118, c: .06 }], fazendeiro: [0xd8c8a4, 0x6a4a30, 0, { top: .14, w: .215, l: .225, c: .085 }] };
+const HATS = { cowboy: [0x8a5230, 0x4a2a1a], rancheiro: [0x74624a, 0x2e2620, 0, { top: .12, w: .205, c: .09 }], apostador: [0x6a2428, 0x1c1414, 0, { top: .1, w: .18, l: .2, c: .025 }], barao: [0x26232a, 0xd8ac48, 1, { top: .15, w: .2, c: .05 }], mariachi: [0xe8dcc0, 0xb02c28, 0, { top: .175, w: .27, l: .28, c: .05 }], vaqueiro: [0xb88e56, 0x6a4326, 0, { top: .135, w: .195 }], pistoleiro: [0x54382a, 0x33211a, 0, { top: .11, w: .19, c: .06 }], xerife: [0x3a302c, 0x1e1816, 1, { top: .118, c: .06 }], fazendeiro: [0xd8c8a4, 0x6a4a30, 0, { top: .14, w: .215, l: .225, c: .085 }] };
 if (process.argv[1].endsWith('pessoas.mjs')) {
   // uso: node tools/pessoas.mjs [cowboy|xerife|foradalei|cowgirl|jaqueta|roupas]  (sem nada: todos, em paralelo)
   const k = process.argv[2], M = {}, B = [-.4, -.02, -.32, .4, 1.92, .34], out = n => { const f = new URL('../assets/p_' + n + '.bin', import.meta.url); fs.writeFileSync(f, pack(M)); console.log(n, Object.entries(M).map(([m, G]) => m + ':' + G.reduce((a, g) => a + g.p.length / 9, 0)).join(' '), fs.statSync(f).size); };
   if (!k) { const { spawn } = await import('child_process'); await Promise.all([...Object.keys(LOOK), 'roupas'].map(n => new Promise(r => spawn(process.execPath, [process.argv[1], n], { stdio: 'inherit' }).on('exit', r)))); }
   else if (k === 'roupas') {
     for (const [k, c] of Object.entries(JAC)) { const G = person({ ...LOOK.xerife, coat: c, len: k === 'guarda_po' ? .5 : .78, scarf: 0, star: 0 }).filter(g => g.tag === 'casaco' || g.n === 'manga'); M['jq_' + k] = bake(G, B); M['jq_' + k + '_1'] = bake(G, B, .28); }
-    for (const [k, a] of Object.entries(HATS)) { const G = hat(...a), b = [-.26, -.08, -.26, .26, .2, .26]; M['hat_' + k] = bake(G, b); M['hat_' + k + '_1'] = bake(G, b, .25); } out(k);
+    for (const [k, a] of Object.entries(HATS)) { const G = hat(...a), t = k === 'mariachi' ? .31 : .26, b = [-t, -.08, -t, t, t > .3 ? .25 : .2, t]; M['hat_' + k] = bake(G, b); M['hat_' + k + '_1'] = bake(G, b, .25); } out(k);
   } else { const G = person(LOOK[k]); M[k] = bake(G, B); M[k + '_1'] = bake(G, B, .28); out(k); }
 }

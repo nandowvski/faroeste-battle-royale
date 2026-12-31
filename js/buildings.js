@@ -67,7 +67,7 @@ export class Site {
     const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2.4)), ax = Math.abs(x1 - x0) > Math.abs(z1 - z0);
     for (let i = 0; i <= n; i++) this.g.box(x0 + (x1 - x0) * i / n, .55, z0 + (z1 - z0) * i / n, .16, 1.2, .16, 0x775338);
     for (const y of [.45, .88]) this.g.box((x0 + x1) / 2, y, (z0 + z1) / 2, ax ? Math.abs(x1 - x0) : .08, .12, ax ? .08 : Math.abs(z1 - z0), 0x8a5a38);
-    this.col((x0 + x1) / 2, .5, (z0 + z1) / 2, ax ? Math.abs(x1 - x0) : .16, 1, ax ? .16 : Math.abs(z1 - z0));
+    this.col((x0 + x1) / 2, .5, (z0 + z1) / 2, ax ? Math.abs(x1 - x0) : .16, 1, ax ? .16 : Math.abs(z1 - z0)); this.cols.at(-1).cerca = 1;
   }
   table(x, z, y, w = 1.7, d = 1, tip) {
     const g = this.gi; for (let i = 0; i < 4; i++) g.box(x, y + .8, z - d / 2 + d * (i + .5) / 4, w, .07, d / 4 - .015, 0xa8703f);
