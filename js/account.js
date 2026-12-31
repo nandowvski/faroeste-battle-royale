@@ -126,9 +126,9 @@ export const account = {
     this.profile.personagem = id; guardar();
   },
   // Prêmio de fim de partida. Com conta, o servidor calcula e limita; sem conta, a mesma conta roda aqui.
-  async premiar({ colocacao, abates, modo, jogadores, segundos }) {
+  async premiar({ colocacao, abates, modo, jogadores, segundos, comBot }) {
     if (this.user) {
-      const r = await rpc('premiar', { p_colocacao: colocacao | 0, p_abates: abates | 0, p_modo: modo, p_jogadores: jogadores | 0, p_segundos: segundos | 0 });
+      const r = await rpc('premiar', { p_colocacao: colocacao | 0, p_abates: abates | 0, p_modo: modo, p_jogadores: jogadores | 0, p_segundos: segundos | 0, p_bot: !!comBot });
       aplicar(r.perfil); return r;
     }
     const p = this.profile, antes = levelOf(p.xp).lv, agora = Date.now();
@@ -136,7 +136,7 @@ export const account = {
     if (jogadores >= 30 && segundos >= 30 && agora - ultimoPremio >= 90000) {
       const a = Math.min(Math.max(abates | 0, 0), 25), c = colocacao;
       xp = Math.min(30 + a * 25 + Math.min(segundos / 10 | 0, 90) + (c === 1 ? 200 : c <= 3 ? 120 : c <= 10 ? 60 : 0), 500);
-      ultimoPremio = agora; p.xp += xp; moedas = moedasDaVaga(c, Math.ceil(jogadores / ({ solo: 1, dupla: 2, trio: 3, esquadrao: 4 }[modo] || 1))) + a * MOEDAS_ABATE + (levelOf(p.xp).lv - antes) * PREMIO_NIVEL; p.moedas += moedas; guardar();
+      ultimoPremio = agora; p.xp += xp; moedas = (comBot ? 0 : moedasDaVaga(c, Math.ceil(jogadores / ({ solo: 1, dupla: 2, trio: 3, esquadrao: 4 }[modo] || 1))) + a * MOEDAS_ABATE) + (levelOf(p.xp).lv - antes) * PREMIO_NIVEL; p.moedas += moedas; guardar();
     }
     return { xp, moedas, nivelAntes: antes, nivelDepois: levelOf(p.xp).lv };
   },

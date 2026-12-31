@@ -138,7 +138,7 @@ export class Jogo {
     if (dl && a.bot) a.volta = this.t + 18 + Math.random() * 16; for (const b of this.aliados(a)) if (b.st === 'caido' && !this.aliados(b).some(c => c.st === 'vivo')) this.matar(b, b.por != null ? this.atores[b.por] : null, w); this.conferir();
   }
   sobras(a) { const o = []; if (a.arma !== 'revolver' && a.bot) o.push({ t: 'arma', id: a.arma, s: a.ws ?? undefined }, { t: 'mun', id: WEAPONS[a.arma].ammo, n: AMMO[WEAPONS[a.arma].ammo].n }); if (a.bot) { o.push(Math.random() < .5 ? { t: 'bandagem', n: 1 } : { t: 'mun', id: 'rev', n: 30 }); } return o; }
-  podeDuelo(a) { if (a.usou || this.explorar || this.cfg.bots === 'amigos' && this.vivos <= 2 || !this.z || this.z.i >= 5 || new Set(this.atores.filter(b => b !== a && b.time !== a.time && this.vivo(b)).map(b => b.time)).size < 2 || this.vivos <= 6 && this.cfg.bots === 'completar') return false; a.usou = 1; return a.bot ? Math.random() < .3 : true; }
+  podeDuelo(a) { if (a.usou || this.explorar || !this.z || (this.cfg.bots === 'amigos' ? this.vivos <= 2 : this.vivos < 10) || new Set(this.atores.filter(b => b !== a && b.time !== a.time && this.vivo(b)).map(b => b.time)).size < 2) return false; a.usou = 1; return a.bot ? Math.random() < .3 : true; }
   ped_duelo(d) { const a = this.atores[d.i]; if (a.st !== 'duelo') return; if (d.ok && !this.fim) { const A = this.aliados(a), m = A.find(b => b.st === 'vivo' && !b.bot) || A.find(b => b.st === 'vivo') || A.find(b => b.st === 'caido'), p = this.lugar(m || null); this.avisar('volta', { a: a.id, x: p.x, z: p.z, p: m?.id }); } else { this.avisar('eliminado', { a: a.id }); this.conferir(); } }
   lugar(perto) { const z = this.z, t = Math.min(1500, z.nr * .8 || 20); for (let k = 0; k < 200; k++) { const an = Math.random() * TAU, d = perto ? 4 + Math.random() * (6 + k * .1) : Math.sqrt(Math.random()) * t, x = (perto ? perto.x : z.nx) + Math.cos(an) * d, q = (perto ? perto.z : z.nz) + Math.sin(an) * d; if (Math.abs(x) > 1900 || Math.abs(q) > 1900 || this.W.blocked(x, q) || this.W.waterAt(x, q) > -1e8) continue; if (perto || this.W.clear(x, q, 0) || k > 120) if (perto || !this.atores.some(b => this.vivo(b) && Math.hypot(b.x - x, b.z - q) < (k < 80 ? 90 : 20))) return { x, z: q }; } return perto || { x: z.nx, z: z.nz }; }
   conferir() {
@@ -167,6 +167,9 @@ export class Jogo {
   ped_cura(d) { const a = this.atores[d.i]; if (a.st === 'vivo') this.avisar('cura', { a: a.id, h: Math.min(100, Math.round(a.hp + (d.b ? 50 : 30) * (1 + this.buff(a, 'heal')))) }); }
   ped_reviveu(d) { const b = this.atores[d.a], a = this.atores[d.i]; if (b.st === 'caido' && a.st === 'vivo' && !this.espera(b) && Math.hypot(a.x - b.x, a.z - b.z) < 4) this.avisar('levanta', { a: b.id }); }
   ped_look(d) { this.avisar('look', { a: d.i, o: d.o }); }
+  // quem morreu de vez assume um bot vivo; o anfitrião confirma, para dois não pegarem o mesmo
+  ped_assume(d) { const a = this.atores[d.i], b = this.atores[d.b]; if (!this.cfg.ctrl || this.fim || a.st !== 'morto' || a.bot || !b?.bot || b.st !== 'vivo') return; this.avisar('assume', { a: a.id, b: b.id, w: b.arma, s: b.ws, n: b.b?.band || 0 }); }
+  ev_assume(d) { const a = this.atores[d.a], b = this.atores[d.b]; if (this.bots) this.bots.L = this.bots.L.filter(q => q !== b); b.dono = a.dono || a.nome; b.bot = false; b.peer = a.peer; b.nome = `${b.nome} (${b.dono})`; b.usou = 1; b.act = null; b.alvo = null; b.arma = d.w; b.ws = d.s; a.bot = true; a.peer = null; if (a === this.eu) this.eu = b; }
   ped_olha(d) { this.atores[d.i].olha = d.a; }
   ped_ping(d) { this.avisar('ping', d); }
   ev_ping(d) { this.atores[d.i].ping = d.p; }

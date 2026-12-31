@@ -36,7 +36,7 @@ export function initMenu(hooks = {}) {
   const tempoLoja = () => { const m = Math.ceil(faltaOferta() / 6e4); return `${m / 60 | 0} h ${m % 60} min`; };
   let atual = null, anterior = 'menu', abaLoja = 'chapeus', abaCfg = 'conta', selItem = null, capturando = null, abriuEm = 0, sala = null, ultRes = null, toastT = 0, pedindo = false;
   let listaAmigos = null, modoLogin = 'entrar', dentro = false;
-  const op = { modo: 'solo', jogadores: 40, bots: 'completar', dif: 'medio', cam: 'tp', online: false };
+  const op = { modo: 'solo', jogadores: 40, bots: 'completar', dif: 'medio', ctrl: true, cam: 'tp', online: false };
   const $ = s => raiz.querySelector(s), $$ = s => [...raiz.querySelectorAll(s)];
 
   // aba aberta há tempo continua no jogo antigo: avisa quando sai versão nova e troca os arquivos guardados
@@ -109,7 +109,7 @@ export function initMenu(hooks = {}) {
         <div class="dupla"><button class="cartao mini" data-a="criar">${ic('mais')}<div><b>CRIAR SALA</b><p>Sala privada com código.</p></div></button><button class="cartao mini" data-a="amigos">${ic('maisAmigo')}<div><b>CONVIDAR AMIGOS</b><p>Chame quem está online.</p></div></button></div></div>
         <div class="col-d ${trava ? 'trava' : ''} ${sala ? 'compacta' : ''}">${topo}<h3>MODO DE EQUIPE</h3>${seg('modo', [['solo', 'Solo'], ['dupla', 'Dupla'], ['trio', 'Trio'], ['esquadrao', 'Esquadrão']], op.modo)}
         <h3>CÂMERA DA PARTIDA (IGUAL PARA TODOS)</h3>${seg('cam', [['fp', '1ª pessoa'], ['tp', '3ª pessoa']], op.cam)}<h3>JOGADORES</h3>${seg('jog', [[50, '50'], [40, '40'], [30, '30']], op.jogadores)}<h3>QUEM JOGA</h3>
-        <div class="opcoes">${[['completar', 'Completar com bots', 'Vagas livres viram bots.'], ['amigos', 'Só com amigos', 'Sem bots, só quem está na sala.'], ['explorar', 'Explorar o mapa sozinho', 'Passeio livre, sem combate nem prêmio.']].map(([k, t, d]) => `<button class="opcao ${op.bots === k ? 'sel' : ''}" data-a="bots" data-v="${k}"><i></i><b>${t}</b><span>${d}</span></button>`).join('')}</div>${op.bots === 'completar' ? `<h3>DIFICULDADE DOS BOTS</h3>${seg('dif', [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']], op.dif)}` : ''}</div>`;
+        <div class="opcoes">${[['completar', 'Completar com bots', 'Vagas livres viram bots.'], ['amigos', 'Só com amigos', 'Sem bots, só quem está na sala.'], ['explorar', 'Explorar o mapa sozinho', 'Passeio livre, sem combate nem prêmio.']].map(([k, t, d]) => `<button class="opcao ${op.bots === k ? 'sel' : ''}" data-a="bots" data-v="${k}"><i></i><b>${t}</b><span>${d}</span></button>`).join('')}</div>${op.bots === 'completar' ? `<h3>DIFICULDADE DOS BOTS</h3>${seg('dif', [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']], op.dif)}<h3>CONTROLAR UM BOT DEPOIS DE MORRER</h3>${seg('ctrl', [['1', 'Pode'], ['0', 'Não pode']], op.ctrl ? '1' : '0')}` : ''}</div>`;
       const rod = sala ? `<button class="bt" data-a="sairSala">Sair da sala</button>${dono ? '<button class="bt ouro" data-a="iniciar">Começar partida</button>' : '<button class="bt ouro" disabled>Aguardando o anfitrião</button>'}`
         : `<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="${on ? 'criar' : 'agora'}">${on ? 'Criar sala' : 'Jogar agora'}</button>`;
       return painel('t-jogar', 'JOGAR', 'Escolha como quer entrar na batalha.', '', corpo, rod);
@@ -178,7 +178,7 @@ export function initMenu(hooks = {}) {
       const n = (t, v) => `<div><span>${t}</span><b>${v}</b></div>`;
       return `${lado('RESULTADO')}<div class="painel resultado">${filete}<h1>${r.venceu ? 'VITÓRIA!' : 'FIM DE PARTIDA'}</h1><p class="sub">${r.venceu ? 'O último de pé na fronteira.' : `Você ficou em ${r.posicao ?? '-'}º lugar.`}</p>
         <div class="numeros">${n('POSIÇÃO', r.posicao != null ? r.posicao + 'º' : '-')}${n('ABATES', r.abates ?? 0)}${n('DANO', Math.round(r.dano || 0))}${n('TEMPO', r.tempo != null ? `${Math.floor(r.tempo / 60)}:${String(Math.floor(r.tempo % 60)).padStart(2, '0')}` : '-')}</div>
-        <div class="premio"><span>+${r.xp || 0} XP</span><span>${moeda}+${r.moedas || 0}</span></div>${r.moedas && r.abates ? `<p class="nota">${Math.min(r.abates, 25) * MOEDAS_ABATE} moedas são dos abates</p>` : ''}${r.nivelDepois > r.nivelAntes ? `<p class="nota">${(r.nivelDepois - r.nivelAntes) * PREMIO_NIVEL} moedas são do nível novo</p>` : ''}<div class="nivel-b"><b>Nv. ${r.nivelDepois ?? l.lv}${r.nivelDepois > r.nivelAntes ? ' · subiu de nível!' : ''}</b>${l.lv < MAXLV ? `<span>${pc(l)}% para o nível ${l.lv + 1}</span>` : ''}<div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div>
+        <div class="premio"><span>+${r.xp || 0} XP</span><span>${moeda}+${r.moedas || 0}</span></div>${r.comBot ? '<p class="nota">Você usou um bot nesta partida: vale só o XP</p>' : r.moedas && r.abates ? `<p class="nota">${Math.min(r.abates, 25) * MOEDAS_ABATE} moedas são dos abates</p>` : ''}${r.nivelDepois > r.nivelAntes ? `<p class="nota">${(r.nivelDepois - r.nivelAntes) * PREMIO_NIVEL} moedas são do nível novo</p>` : ''}<div class="nivel-b"><b>Nv. ${r.nivelDepois ?? l.lv}${r.nivelDepois > r.nivelAntes ? ' · subiu de nível!' : ''}</b>${l.lv < MAXLV ? `<span>${pc(l)}% para o nível ${l.lv + 1}</span>` : ''}<div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div>
         <div class="linha"><button class="bt" data-a="abandonar">Menu principal</button><button class="bt ouro" data-a="denovo">Jogar de novo</button></div></div>`;
     },
   };
@@ -262,7 +262,7 @@ export function initMenu(hooks = {}) {
     ml: v => { modoLogin = v; render(); }, olho: (v, b) => { const i = b.parentElement.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; i.focus(); },
     convidado: () => { account.entrarConvidado(); show('menu'); },
     online: v => { op.online = !!v; if (!v && sala) { hooks.sairSala?.(); sala = null; } render(true); },
-    modo: v => { op.modo = v; render(true); }, jog: v => { op.jogadores = +v; render(true); }, bots: v => { op.bots = v; render(true); }, dif: v => { op.dif = v; render(true); }, cam: v => { op.cam = v; render(true); },
+    modo: v => { op.modo = v; render(true); }, jog: v => { op.jogadores = +v; render(true); }, bots: v => { op.bots = v; render(true); }, dif: v => { op.dif = v; render(true); }, ctrl: v => { op.ctrl = v === '1'; render(true); }, cam: v => { op.cam = v; render(true); },
     agora: () => { const o = { ...op }; hide(); hooks.jogar?.(o); },
     criar: () => tentar(async () => { await criarSala(); if (atual !== 'jogar') ir('jogar'); else render(); }),
     iniciar: () => hooks.iniciarSala?.({ ...op }), sairSala: () => { hooks.sairSala?.(); sala = null; account.status('No menu'); render(); },
