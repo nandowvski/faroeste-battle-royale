@@ -19,6 +19,10 @@ import { Jogo } from './jogo.js';
 import { Jogador } from './jogador.js';
 import { Rede } from './rede.js';
 import { clamp, damp, lerp, smooth } from './util.js';
+import { Luzes } from './gi.js';
+import { Moveis, carregaMoveis } from './moveis.js';
+import { Espelho } from './espelho.js';
+import { teclado } from './piano.js';
 
 const TESTE = new URLSearchParams(location.search).get('teste'), $ = id => document.getElementById(id), cv = $('jogo'), G = settings.graficos;
 let R; try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: settings.graficos.qualidade === 'baixo', powerPreference: 'high-performance', stencil: false }); } catch { $('ui').innerHTML = '<p style="padding:3rem;color:#f3dcb0;font:600 1.2rem sans-serif">Este navegador não abriu o WebGL 2. Ative a aceleração de hardware nas configurações do navegador e recarregue a página.</p>'; throw new Error('sem WebGL'); }
@@ -26,11 +30,11 @@ setup(R); R.autoClear = false; R.info.autoReset = false;
 const S = new THREE.Scene(), F = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .08, 3800), camF = new THREE.PerspectiveCamera(58, 1, .02, 8); S.fog = new THREE.Fog(0xc4b4be, 300, 3200);
 const L = lights(S, 2048, 60), LF = { hemi: new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.7), sun: new THREE.DirectionalLight(0xffd9a4, 2.6) }; F.add(LF.hemi, LF.sun, LF.sun.target);
 const W = new World(S), fx = new FX(S), hud = initHud(settings), fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
-let papel, pronto = false, jogo = null, jg = null, rede = null, pausado = false, menuG = null, chuva = 0, auto = 1;
+const gi = new Luzes(W), moveis = new Moveis(S); let expo = 1, solMao = 1, espelho = null, papel, pronto = false, jogo = null, jg = null, rede = null, pausado = false, menuG = null, chuva = 0, auto = 1;
 
 // ---------- luz do dia, pôr do sol do menu e chuva tóxica ----------
 const C = h => new THREE.Color(h), LUZ = {
-  dia: { top: C(0x2f78c4), mid: C(0x79b4e0), low: C(0xe8cfb4), fog: C(0xb9b3c4), sol: C(0xffd094), si: 4.2, hi: 1.6, hc: C(0xbdd2f4), dir: new THREE.Vector3(-70, 66, 75).normalize(), n: 200, f: 4300, nuv: C(0x8d9ab4) },
+  dia: { top: C(0x2f78c4), mid: C(0x79b4e0), low: C(0xe8cfb4), fog: C(0xb9b3c4), sol: C(0xffddb0), si: 3.7, hi: 1.95, hc: C(0xc6d6ee), dir: new THREE.Vector3(-70, 66, 75).normalize(), n: 200, f: 4300, nuv: C(0x8d9ab4) },
   tarde: { top: C(0x5b86b8), mid: C(0xf2b878), low: C(0xffc98a), fog: C(0xe8b384), sol: C(0xffb066), si: 4.1, hi: 1.45, hc: C(0xe8cfc0), dir: new THREE.Vector3(-62, 34, 58).normalize(), n: 120, f: 2300, nuv: C(0xb07a5c) },
   chuva: { top: C(0x101f16), mid: C(0x1f3d28), low: C(0x3f6a3c), fog: C(0x3a6338), sol: C(0xb8e88a), si: .9, hi: 1.25, hc: C(0x8fcf7a), dir: new THREE.Vector3(-70, 105, 75).normalize(), n: 12, f: 420, nuv: C(0x0c1c10) },
 }, sd = new THREE.Vector3();
@@ -132,6 +136,18 @@ function quadro(agora) {
   // se a placa não dá conta, baixa a resolução aos poucos em vez de travar
   if (jogo && !pausado && !TESTE && (!lim || lim > 60)) { lento = fps < 55 ? lento + dt : Math.max(0, lento - dt * 2); if (lento > 4 && auto > .65) { auto -= .12; lento = 0; qualidade(); } }
 }
+// o olho se acostuma: dentro de casa a imagem clareia devagar, e as mãos recebem a luz do cômodo
+let cl = 0; function claridade(dt) {
+  if (!gi.luz) gi.ajusta({ sol: LUZ.dia.sol.toArray().map(v => v * LUZ.dia.si), ceu: LUZ.dia.hc.toArray().map(v => v * LUZ.dia.hi), terra: L.hemi.groundColor.toArray().map(v => v * LUZ.dia.hi), dir: LUZ.dia.dir.toArray() }); gi.update(cam.position); moveis.update(cam.position);
+  const p = cam.position, g = gi.em(p), l = g ? g.r * .3 + g.g * .59 + g.b * .11 : 1.35; expo = damp(expo, g ? clamp(Math.pow(1.35 / Math.max(l, .05), .42), 1, 2.3) : 1, g ? 1.6 : 2.6, dt); R.toneMappingExposure = .92 * expo; if (G.qualidade !== 'baixo') (espelho ||= new Espelho(R, S, W, gi, G.qualidade === 'alto' ? 256 : 128)).update(p, g, dt, moveis.pronto(p));
+  if ((cl += dt) > .1) { cl = 0; solMao = W.ray(p.x, p.y, p.z, sd.x, sd.y, sd.z, 60, false) > 59 ? 1 : 0; } const s = LF.k = damp(LF.k ?? 1, solMao, 8, dt); LF.sun.intensity *= s; if (g) { LF.hemi.color.setRGB(g.r, g.g, g.b).multiplyScalar(1.15 / Math.max(LF.hemi.intensity, .01)); LF.hemi.groundColor.setRGB(g.r * .5, g.g * .42, g.b * .36).multiplyScalar(1 / Math.max(LF.hemi.intensity, .01)); } else LF.hemi.groundColor.setHex(0xc89a70);
+}
+// música de cada lugar, e o piano do saloon tocando sozinho
+let muT = 0; const muL = []; function musicas(dt) {
+  if (!jogo || jogo.t < 0) { if (muL.length) { muL.length = 0; } audio.lugares(muL); return; } const p = cam.position, t = jogo.t;
+  if ((muT += dt) > .1) { muT = 0; muL.length = 0; const D = {}; for (const b of W.builds) { if (!b.musica) continue; const d = gi.dist(b, p); if (d < 44 && !(D[b.musica]?.d0 < d)) D[b.musica] = { nome: b.musica, x: b.mp[0], y: b.mp[1], z: b.mp[2], d: Math.hypot(p.x - b.mp[0], p.y - b.mp[1], p.z - b.mp[2]), d0: d, dentro: d < .3 && p.y < b.y + (b.h || 4), b }; } muL.push(...Object.values(D)); audio.lugares(muL, t); }
+  for (const q of muL) if (q.b.piano && q.d < 16) teclado(q.nome, audio.em(q.nome) ?? t % 400, dt);
+}
 function passo(dt) {
   tempo += dt; TEMPO.value = tempo; R.info.reset(); if (jogo) {
     const d = pausado ? 0 : dt; if (d) { M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(M4); jg.update(d); if (!jogo) return; jogo.update(d, cam.position, fr); } if (jogo.t < 0) abertura(); else if (!ab.hidden) fechaAbertura(); jg.camera(Math.max(d, 1e-4)); hud.update(jg.estado(fps), d); if (jg.abreMapa) papel.atualizar(jg.s, d);
@@ -139,11 +155,12 @@ function passo(dt) {
     const p = cam.position, z = jogo.z, longe = p.z > 3000, bd = z && !longe ? Math.hypot(p.x - z.x, p.z - z.z) - z.r : -1e9, in_ = bd > 0 && jogo.t > 0; chuva = damp(chuva, in_ ? 1 : 0, 1.6, d || 1e-4); if (chuva < .002) chuva = 0; luz(LUZ.dia, LUZ.chuva, chuva); fx.zone(longe || jogo.t < 0 ? null : z, p, in_, d, W, audio); if (fx.clarao) { L.hemi.intensity += fx.clarao * 2.6; } W.skyU.raio.value = fx.clarao;
     if ((bordaT += d) > .25) { bordaT = 0; const q = { x: p.x, y: p.y - 1, z: p.z }; dentroCasa = longe || W.ceiling(q, 1.2) < p.y + 6; } audio.ouvinte(p.x, p.y, p.z, cam.rotation.y); const v = jogo.eu.cav !== null ? jogo.cavalos[jogo.eu.cav].vel : 0; audio.ambiente({ vento: longe ? .1 : .4 + chuva * .3, galope: clamp((v - 4) / 10, 0, 1), interior: dentroCasa, noite: 0, chuva: in_ ? 1 : clamp(1 + bd / 240, 0, 1), dentro: in_, cx: z?.x || 0, cz: z?.z || 0 }); if (in_ && jogo.vivo(jogo.eu) && Math.random() < d * 5) audio.tocar('pingo', { vol: .35 }); if (longe && chuva) chuva = 0; fx.update(d, p, W, audio);
   } else { quadroMenu(dt, tempo); fx.update(dt, cam.position, W, audio); chuva = 0; }
-  audio.tick(dt); W.update(cam.position); sombra(); if (maq && jogo?.t < 0) { if (++maq.n % 20 !== 1 && maq.n > 3) { R.shadowMap.needsUpdate = false; R.clear(); R.render(maq.S, maq.cam); return; } R.shadowMap.needsUpdate = true; R.clear(); R.render(S, cam); R.clear(); R.render(maq.S, maq.cam); return; } pos.comeca(); R.clear(); R.render(S, cam); if (jogo && F.visible) { Q.copy(cam.quaternion).invert(); LF.sun.position.copy(sd).applyQuaternion(Q); LF.hemi.position.set(0, 1, 0).applyQuaternion(Q); R.shadowMap.needsUpdate = false; camF.fov = 58 + (settings.camera.fov1 - 75) * .25; camF.updateProjectionMatrix(); const gl = R.getContext(); gl.depthRange(0, .02); R.render(F, camF); gl.depthRange(0, 1); } pos.fim(cam, sd, L.sun.color, chuva);
+  musicas(dt); audio.tick(dt); W.update(cam.position); sombra(); claridade(dt); if (maq && jogo?.t < 0) { if (++maq.n % 20 !== 1 && maq.n > 3) { R.shadowMap.needsUpdate = false; R.clear(); R.render(maq.S, maq.cam); return; } R.shadowMap.needsUpdate = true; R.clear(); R.render(S, cam); R.clear(); R.render(maq.S, maq.cam); return; } pos.comeca(); R.clear(); R.render(S, cam); if (jogo && F.visible) { Q.copy(cam.quaternion).invert(); LF.sun.position.copy(sd).applyQuaternion(Q); LF.hemi.position.set(0, 1, 0).applyQuaternion(Q); R.shadowMap.needsUpdate = false; camF.fov = 58 + (settings.camera.fov1 - 75) * .25; camF.updateProjectionMatrix(); const gl = R.getContext(); gl.depthRange(0, .02); R.render(F, camF); gl.depthRange(0, 1); } pos.fim(cam, sd, L.sun.color, chuva);
 }
 (async () => {
-  menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; const mais = () => menu.loading('Selando os cavalos', .02 + ++n / (MODEL_FILES.length + 12) * .28); await Promise.all([loadAssets(MODEL_FILES, './assets/', mais), texturas('./assets/tex/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, mais)]);
+  menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; const mais = () => menu.loading('Selando os cavalos', .02 + ++n / (MODEL_FILES.length + 32) * .28); await Promise.all([loadAssets(MODEL_FILES, './assets/', mais), texturas('./assets/tex/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, mais)]);
   for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); await document.fonts?.load('30px Bevan').catch(() => 0); papel = new Papel(W, fotoMapa()); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); await R.compileAsync?.(S, cam).catch(() => 0); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
-  if (TESTE) { globalThis.J = { comecar, encerrar, menu, account, audio, R, get med() { return med; }, zera() { med = { n: 0, cpu: 0, max: 0 }; }, passo, prontoo: 1 }; }
+  moveis.G = W.moveisL || []; carregaMoveis(R, './assets/', q === 'alto' ? 512 : 256, q === 'alto' ? 8 : 2).catch(e => console.warn('móveis', e));
+  if (TESTE) { globalThis.J = { moveis, get espelho() { return espelho; }, comecar, encerrar, menu, account, audio, R, get med() { return med; }, zera() { med = { n: 0, cpu: 0, max: 0 }; }, gi, S, F, L, passo, prontoo: 1 }; }
 })().catch(e => { console.error(e); menu.loading('Não deu para carregar o jogo. Recarregue a página.', .5); });
 requestAnimationFrame(quadro);

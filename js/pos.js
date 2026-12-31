@@ -18,7 +18,7 @@ export class Pos {
       vec3 aces(vec3 v){ const mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777), B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); v=A*v; v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081); return clamp(B*v,0.,1.); }
       void main(){ vec3 c=texture2D(a,u).rgb; if(fa>0.){ float o=(texture2D(ao,u+px*vec2(-1.,-1.)).x+texture2D(ao,u+px*vec2(1.,-1.)).x+texture2D(ao,u+px*vec2(-1.,1.)).x+texture2D(ao,u+px).x)*.25; c*=mix(vec3(1.),mix(vec3(.30,.20,.17),vec3(1.),o),fa); }
         c+=texture2D(b,u).rgb*fb; if(fg>0.) c+=texture2D(g,u).rgb*cs*fg; c=aces(c*expo/.6); c=pow(c,vec3(1./2.2));
-        float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.10-verde*.15); c=mix(c,c*c*(3.-2.*c),.22); c+=vec3(-.010,.000,.018)*(1.-l)*(1.-l)+vec3(.016,.006,-.014)*l; vec2 q=u-.5; c*=1.-dot(q,q)*.42; c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.; gl_FragColor=vec4(c,1.); }`, { a: null, ao: null, b: null, g: null, px: V2(), fb: .5, fg: 0, fa: 0, expo: 1, verde: 0, cs: new THREE.Color() });
+        float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,.98-verde*.05); c=mix(c,c*c*(3.-2.*c),.10); c+=vec3(.012,.006,.016)*(1.-l)*(1.-l)+vec3(.014,.005,-.010)*l; vec2 q=u-.5; c*=1.-dot(q,q)*.42; c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.; gl_FragColor=vec4(c,1.); }`, { a: null, ao: null, b: null, g: null, px: V2(), fb: .5, fg: 0, fa: 0, expo: 1, verde: 0, cs: new THREE.Color() });
   }
   // nivel: 0 desenha direto, 1 brilho, 2 completo
   ajusta(nivel) {

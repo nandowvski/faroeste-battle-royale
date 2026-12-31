@@ -1,5 +1,6 @@
 // Luz e materiais: sombra suave, contraluz quente, tom de fim de tarde.
 import { THREE, MAT, TEX } from './geo.js';
+import { GI, giU } from './gi.js';
 export const rimU = { value: new THREE.Color(0xffc890) }, sunU = { value: new THREE.Vector3(0, 1, 0) };
 export function rim(m, k = .35) { m.onBeforeCompile = s => { s.uniforms.rimC = rimU; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimC;').replace('#include <opaque_fragment>', `{ vec3 vN=normalize(vNormal); float f=1.-clamp(dot(vN,normalize(vViewPosition)),0.,1.); f=f*f*f; outgoingLight+=rimC*f*${k.toFixed(2)}*(.35+.65*clamp(vN.y*.5+.5,0.,1.))*diffuseColor.rgb*2.2; }\n#include <opaque_fragment>`); }; return m; }
 // superfície por vértice, no alfa da cor: 1 metal, 3 madeira, 4 couro, 5 pano, 6 pele, 8 cabelo e crina, 9 pelo de cavalo, 10 feltro, 11 pena, 0 e 7 liso. A textura fica presa à peça (espaço do modelo) e o metal reflete céu, chão e sol da cena.
@@ -14,7 +15,7 @@ const neutra = { value: null }, SUPF = `
     oB=(fio?vec3(0.,p.x,-p.y):vec3(0.,-p.y,p.x))*w.x+vec3(-q.y,0.,q.x)*w.y+(sk==3||fio?vec3(-r.y,r.x,0.):vec3(r.x,-r.y,0.))*w.z; float v=(oL-.5)*(sk==3?1.1:sk==1?.55:sk==4?1.05:sk==8?1.5:sk==9?.34:sk==10?.42:.9); diffuseColor.rgb*=exp2(v*2.1); }`;
 function superficie(m) {
   const base = m.onBeforeCompile; m.onBeforeCompile = (s, R) => {
-    base(s, R); if (!neutra.value) { const t = neutra.value = new THREE.DataArrayTexture(new Uint8Array(48).fill(128), 1, 1, 12); t.needsUpdate = true; } s.uniforms.tex = R?.semTex ? neutra : TEX;
+    base(s, R); if (!neutra.value) { const t = neutra.value = new THREE.DataArrayTexture(new Uint8Array(64).fill(128), 1, 1, 16); t.needsUpdate = true; } s.uniforms.tex = R?.semTex ? neutra : TEX;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP, vON; varying mat3 vOM;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vOP=position; vON=normal; { mat3 o=mat3(1.);
       #ifdef USE_SKINNING

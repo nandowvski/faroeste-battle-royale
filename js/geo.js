@@ -1,6 +1,7 @@
 // Construtor de geometria low poly com cor por vértice. Tudo no jogo usa um único material,
 // então cada cidade, trecho de deserto ou personagem sai em uma chamada de desenho.
 import * as THREE from '../vendor/three.module.min.js';
+import { GI, giU } from './gi.js';
 const cache = new Map(), tmp = new THREE.Color();
 export function lin(hex) { let c = cache.get(hex); if (!c) { tmp.setHex(hex); c = [tmp.r, tmp.g, tmp.b]; cache.set(hex, c); } return c; }
 const V = new THREE.Vector3();
@@ -116,67 +117,90 @@ export function detail(size = 512, aniso = 8) {
 export const QL = { lamps: 6 };
 // ---------- texturas pintadas (tools/texturas.py): inclinação em RG, claridade em B, uma camada por superfície ----------
 export const TEX = { value: null }, SOL = { value: new THREE.Vector3(0, 1, 0) }, SOLC = { value: new THREE.Color(1, .8, .5) }, TEMPO = { value: 0 };
-export const K = { liso: 0, telha: 1 / 16, pedra: 2 / 16, terra: 3 / 16, palha: 4 / 16, couro: 5 / 16, pano: 6 / 16, metal: 7 / 16, rocha: 8 / 16, cacto: 9 / 16, folha: 10 / 16, areia: 11 / 16, cimento: 12 / 16, tijolo: 13 / 16, madeira: 1 };
+export const K = { liso: 0, telha: 1 / 16, pedra: 2 / 16, terra: 3 / 16, palha: 4 / 16, couro: 5 / 16, pano: 6 / 16, metal: 7 / 16, rocha: 8 / 16, cacto: 9 / 16, folha: 10 / 16, areia: 11 / 16, cimento: 12 / 16, tijolo: 13 / 16, verniz: 14 / 16, papel: 15 / 16, madeira: 1 };
+export const COR = { value: null };
+// duas pilhas de texturas: n<i> (inclinação em RG, claridade em B) e c<i> (cor em relação à média da foto)
 export async function texturas(dir, size, aniso, cada) {
-  const n = 12, D = new Uint8Array(size * size * 4 * n), c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d', { willReadFrequently: true });
-  const B = await Promise.all(Array.from({ length: n }, async (_, i) => { const r = await fetch(`${dir}${i}.jpg`); if (!r.ok) throw new Error('textura ' + i); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); cada?.(); return b; }));
-  B.forEach((b, i) => { x.drawImage(b, 0, 0, size, size); D.set(x.getImageData(0, 0, size, size).data, i * size * size * 4); b.close(); });
-  const t = new THREE.DataArrayTexture(D, size, size, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; }; TEX.value = t; return t;
+  const n = 16, c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d', { willReadFrequently: true });
+  const pilha = async (letra, alvo) => {
+    const D = new Uint8Array(size * size * 4 * n), B = await Promise.all(Array.from({ length: n }, async (_, i) => { const r = await fetch(`${dir}${letra}${i}.webp`); if (!r.ok) throw new Error('textura ' + letra + i); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); cada?.(); return b; }));
+    B.forEach((b, i) => { x.drawImage(b, 0, 0, size, size); D.set(x.getImageData(0, 0, size, size).data, i * size * size * 4); b.close(); });
+    const t = new THREE.DataArrayTexture(D, size, size, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; }; alvo.value = t;
+  };
+  await pilha('n', TEX); await pilha('c', COR); return TEX.value;
 }
 // névoa que se acende perto do sol
 const NEVOA = `#ifdef USE_FOG
   float fgF=smoothstep(fogNear,fogFar,vFogDepth); fgF*=fgF*.35+.65; float fgS=pow(max(dot(normalize(-vViewPosition),(viewMatrix*vec4(solD,0.)).xyz),0.),6.); gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,solC,fgS*.55),fgF);
 #endif`;
 export function nevoa(s) { s.uniforms.solD = SOL; s.uniforms.solC = SOLC; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 solD, solC;').replace('#include <fog_fragment>', NEVOA); }
-const FERRO = `uniform highp sampler2DArray tex; vec3 NB=vec3(0.); vec4 WQ=vec4(0.); float BR=0.;
-  vec3 tom(vec3 c,float l,float k){ float v=(l-.5)*k; vec3 s=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.+max(0.,-v)*.7); return s*exp2(v*2.1); }
-  vec3 tri3(vec3 p,vec3 n,float e,float cam){ vec3 w=pow(abs(n),vec3(5.)); w/=w.x+w.y+w.z; vec3 s=vec3(0.); float l=0.;
-    if(w.x>.04){ vec3 t=texture(tex,vec3(p.z,-p.y,0.)*e+vec3(0.,0.,cam)).rgb; vec2 q=t.rg*2.-1.; s+=w.x*vec3(0.,-q.y,q.x); l+=w.x*t.b; }
-    if(w.y>.04){ vec3 t=texture(tex,vec3(p.x,p.z,0.)*e+vec3(0.,0.,cam)).rgb; vec2 q=t.rg*2.-1.; s+=w.y*vec3(q.x,0.,q.y); l+=w.y*t.b; }
-    if(w.z>.04){ vec3 t=texture(tex,vec3(p.x,-p.y,0.)*e+vec3(0.,0.,cam)).rgb; vec2 q=t.rg*2.-1.; s+=w.z*vec3(q.x,-q.y,0.); l+=w.z*t.b; }
-    NB+=s; return vec3(l/(w.x*step(.04,w.x)+w.y*step(.04,w.y)+w.z*step(.04,w.z))); }`;
+// ---------- superfícies de verdade: foto de cada material, relevo, aspereza e reflexo do céu ----------
+const FERRO = `uniform highp sampler2DArray tex, cor; vec3 NB=vec3(0.), CR=vec3(1.); vec4 WQ=vec4(0.); float BR=0., RG=.9, MT=0.;
+  vec3 pega(vec2 uv,float cam){ vec3 k=texture(cor,vec3(uv,cam)).rgb; CR=k*k*2.; return texture(tex,vec3(uv,cam)).rgb; }
+  vec3 tom(vec3 c,float k){ return c*pow(max(CR,vec3(.02)),vec3(k)); }
+  float tri3(vec3 p,vec3 n,float e,float cam){ vec3 w=pow(abs(n),vec3(5.)); w/=w.x+w.y+w.z; w*=step(vec3(.04),w); w/=w.x+w.y+w.z; vec3 s=vec3(0.), k=vec3(0.); float l=0.;
+    if(w.x>0.){ vec3 t=pega(vec2(p.z,-p.y)*e,cam); vec2 q=t.rg*2.-1.; s+=w.x*vec3(0.,-q.y,q.x); l+=w.x*t.b; k+=w.x*CR; }
+    if(w.y>0.){ vec3 t=pega(p.xz*e,cam); vec2 q=t.rg*2.-1.; s+=w.y*vec3(q.x,0.,q.y); l+=w.y*t.b; k+=w.y*CR; }
+    if(w.z>0.){ vec3 t=pega(vec2(p.x,-p.y)*e,cam); vec2 q=t.rg*2.-1.; s+=w.z*vec3(q.x,-q.y,0.); l+=w.z*t.b; k+=w.z*CR; }
+    NB+=s; CR=k; return l; }`;
 const CHAO = `
   vec4 sp=texture2D(splat, vWP.xz/3200.+.5); vec3 wn0=normalize(vWN); vec2 P=vWP.xz;
   float nz=texture2D(det, P*.013).g, n2=texture2D(det, P*.11).g, steep=smoothstep(.93,.80,wn0.y);
-  vec3 Ta=texture(tex,vec3(P*.21,0.)).rgb, Tb=texture(tex,vec3(mat2(.8,.6,-.6,.8)*P*.067,0.)).rgb;
-  vec3 Tt=texture(tex,vec3(P*.30,1.)).rgb; float cap=vColor.a;
+  vec3 Ta=pega(P*.31,0.), Ka=CR, Tb=pega(mat2(.8,.6,-.6,.8)*P*.083,0.), Kb=CR;
+  vec3 Tt=pega(P*.27,1.), Kt=CR; float cap=vColor.a;
   float road=smoothstep(.30,.62,sp.r+(n2-.5)*.34+(Tt.b-.5)*.22), gr=smoothstep(.34,.60,cap+(nz-.5)*.35)*(1.-road)*(1.-steep);
-  vec3 c=diffuseColor.rgb; c*=mix(vec3(.93,.86,.78),vec3(1.07,1.05,1.0),smoothstep(.3,.68,nz));
-  float l=mix(Ta.b,Tb.b,.42); vec2 q=(Ta.rg*2.-1.)*.75+((mat2(.8,-.6,.6,.8)*(Tb.rg*2.-1.)))*.55;
-  vec3 areia=tom(c,l,.80);
-  vec3 ct=mix(c*vec3(.90,.80,.70),vec3(.62,.36,.17),road*.80); vec3 terra=tom(ct,Tt.b,1.05); float mt=max(road,smoothstep(.56,.76,nz+(Tt.b-.5)*.3)*.85); c=mix(areia,terra,mt); q=mix(q,(Tt.rg*2.-1.)*.95,mt);
-  if(gr>.01){ vec3 Tg=texture(tex,vec3(P*.36,2.)).rgb; float k=smoothstep(.0,.35,gr*1.35-(1.-Tg.b)*.35); c=mix(c,tom(diffuseColor.rgb*vec3(.98,.93,.66),Tg.b,1.2),k); q=mix(q,(Tg.rg*2.-1.)*1.1,k); }
+  vec3 c=diffuseColor.rgb; c*=mix(vec3(.94,.90,.86),vec3(1.05,1.04,1.02),smoothstep(.3,.68,nz));
+  vec2 q=(Ta.rg*2.-1.)*.8+((mat2(.8,-.6,.6,.8)*(Tb.rg*2.-1.)))*.6; RG=.94;
+  CR=mix(Ka,Kb,.45); vec3 areia=tom(c,.95);
+  vec3 ct=mix(c*vec3(.90,.82,.74),vec3(.60,.40,.245),road*.80); CR=Kt; vec3 terra=tom(ct,.92); float mt=max(road,smoothstep(.56,.76,nz+(Tt.b-.5)*.3)*.85); c=mix(areia,terra,mt); q=mix(q,(Tt.rg*2.-1.),mt);
+  if(gr>.01){ vec3 Tg=pega(P*.36,2.); float k=smoothstep(.0,.35,gr*1.35-(1.-Tg.b)*.35); c=mix(c,tom(diffuseColor.rgb*vec3(.96,.92,.70),1.),k); q=mix(q,(Tg.rg*2.-1.)*1.1,k); }
   NB=vec3(q.x,0.,q.y)*(1.-steep);
-  if(steep>.01){ float r=tri3(vWP,wn0,.085,3.).x; c=mix(c,tom(diffuseColor.rgb*vec3(1.0,.92,.86),r,1.15),steep); }
+  if(steep>.01){ tri3(vWP,wn0,.12,3.); c=mix(c,tom(diffuseColor.rgb*vec3(1.0,.92,.86),1.05),steep); }
   c*=1.-.52*sp.b*(.8+.4*n2); diffuseColor.rgb=c;`;
 const COISA = `
   int id=int(vE.z*16.+.5); vec3 wn0=normalize(vWN); vec3 c=diffuseColor.rgb; float sujo=texture2D(det, vWP.xz*.07+vWP.yy*.05).g;
-  if(id==16){ float tem=step(.001,abs(vE.w)); vec2 uv; if(tem>.5) uv=vQ*vec2(.46,.98)+vE.w*vec2(7.3,3.9); else uv=vec2(vWP.y,dot(vWP.xz,vec2(-wn0.z,wn0.x)))*vec2(.5,1.05);
-    vec3 T=texture(tex,vec3(uv,4.)).rgb; WQ=vec4(uv,T.rg*2.-1.); BR=1.; c=tom(c,T.b,1.15)*(.80+.40*sujo);
-    if(tem>.5){ vec2 as=abs(vE.xy), dd=vec2(as.x<.5?9.:abs(vQ.x)*(1./max(as.x,.5)-1.), as.y<.5?9.:abs(vQ.y)*(1./max(as.y,.5)-1.)); float e=min(dd.x,dd.y), w=fwidth(vQ.x)+fwidth(vQ.y), v=clamp(.05/(w+.001)-.6,0.,1.); c*=1.+smoothstep(.028,.012,e)*smoothstep(.0,.008,e)*v*.34*(.5+T.b); c*=1.-smoothstep(.010,.0,e)*v*.45; } }
-  else if(id==8){ float r=tri3(vWP,wn0,.105,3.).x, m=texture2D(det, vec2((vWP.x+vWP.z)*.011, vWP.y*.031)).a, f=tri3(vWP*1.7+3.,wn0,.31,3.).x; NB*=vec3(.8); c=tom(c,r*.72+f*.28,1.25)*(.74+.52*m)*(.86+.28*sujo); float po=smoothstep(.55,.9,wn0.y); c=mix(c,vec3(.68,.44,.24)*(.7+.6*r),po*.55); }
-  else if(id==1){ vec2 h=normalize(vWN.xz+vec2(.0001,.00007)); vec2 uv=vec2(dot(vWP.xz,vec2(-h.y,h.x)), dot(vWP.xz,h)/max(.35,wn0.y))*.52; vec3 T=texture(tex,vec3(uv,5.)).rgb; vec2 q=T.rg*2.-1.; vec3 dn=vec3(h.x*wn0.y,-length(wn0.xz),h.y*wn0.y); NB=vec3(-h.y,0.,h.x)*q.x+dn*q.y; c=tom(c,T.b,1.35)*(.78+.44*sujo); }
-  else if(id==2||id==3||id==4||id==11||id==12){ float up=step(.72,abs(wn0.y)); vec2 t=normalize(vec2(-wn0.z,wn0.x)+vec2(.0001,0.)); float cam=id==2?6.:id==3||id==12?1.:id==4?7.:0., e=id==2?.62:id==3?.4:id==4?.8:id==12?1.3:.3; vec2 uv=mix(vec2(dot(vWP.xz,t),-vWP.y),vWP.xz,up)*e; vec3 T=texture(tex,vec3(uv,cam)).rgb; vec2 q=T.rg*2.-1.; NB=mix(vec3(t.x*q.x,-q.y,t.y*q.x),vec3(q.x,0.,q.y),up); c=tom(c,T.b,id==4?1.5:1.15)*(.82+.36*sujo); }
-  else if(id==13){ vec2 t=normalize(vec2(-wn0.z,wn0.x)+vec2(.0001,0.)), uv=vec2(dot(vWP.xz,t),vWP.y)*vec2(3.7,10.5), fw=fwidth(uv); float fi=floor(uv.y); uv.x+=mod(fi,2.)*.5; vec2 f=fract(uv), a=min(f,1.-f)*vec2(1.,.36); float perto=1.-smoothstep(.18,.62,max(fw.x,fw.y)), j=smoothstep(.022+fw.x*.3,.05+fw.x*.6,min(a.x,a.y)), h=fract(sin(dot(vec2(floor(uv.x),fi),vec2(12.99,78.23)))*43758.5); vec3 T=texture(tex,vec3(uv*.12,1.)).rgb; vec2 q=T.rg*2.-1.;
-    vec3 tj=tom(c*(.72+.5*h)*mix(vec3(1.),vec3(.78,.62,.62),step(.86,h)),T.b,.9); vec3 mm=vec3(dot(c,vec3(.4)))*vec3(1.25,1.12,.95); c=mix(c*.93,mix(mm,tj,j),perto)*(.80+.40*sujo); vec2 b=(step(f,vec2(.07,.14))-step(1.-f,vec2(.07,.14)))*perto*.5; NB=vec3(t.x*(q.x*.5-b.x),-q.y*.5-b.y,t.y*(q.x*.5-b.x)); }
-  else if(id==9){ vec3 T=texture(tex,vec3(vQ,11.)).rgb; WQ=vec4(vQ,(T.rg*2.-1.)*.9); BR=1.; c=tom(c,T.b,1.3); }
-  else if(id==5||id==6||id==7){ float r=tri3(vWP,wn0,id==5?1.6:id==6?1.3:.9,id==5?8.:id==6?9.:10.).x; c=tom(c,r,id==7?.8:1.1); }
-  else if(id==10){ c*=.80+.40*sujo; }
-  else if(id==0){ c*=.88+.24*sujo; }
+  if(id==16||id==14){ c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.70); float tem=step(.001,abs(vE.w)); vec2 uv; if(tem>.5) uv=vQ*vec2(.40,.80)+vE.w*vec2(7.3,3.9); else uv=vec2(vWP.y,dot(vWP.xz,vec2(-wn0.z,wn0.x)))*vec2(.40,.80);
+    vec3 T=pega(uv,id==16?4.:14.); WQ=vec4(uv,(T.rg*2.-1.)*(id==16?1.15:.5)); BR=1.; c=tom(c,id==16?1.05:.95)*(.84+.32*sujo); RG=id==16?.86-(T.b-.5)*.35:.34-(T.b-.5)*.25;
+    if(tem>.5){ vec2 as=abs(vE.xy), dd=vec2(as.x<.5?9.:abs(vQ.x)*(1./max(as.x,.5)-1.), as.y<.5?9.:abs(vQ.y)*(1./max(as.y,.5)-1.)); float e=min(dd.x,dd.y), w=fwidth(vQ.x)+fwidth(vQ.y), v=clamp(.05/(w+.001)-.6,0.,1.); c*=1.+smoothstep(.028,.010,e)*smoothstep(.0,.006,e)*v*(id==16?.42:.22)*(.4+T.b); c*=1.-smoothstep(.009,.0,e)*v*.5; } }
+  else if(id==8){ float m=texture2D(det, vec2((vWP.x+vWP.z)*.011, vWP.y*.031)).a; tri3(vWP*1.7+3.,wn0,.21,3.); vec3 k2=CR, nb=NB; NB=vec3(0.); float r=tri3(vWP,wn0,.075,3.); CR=mix(CR,k2,.45); NB=NB*.9+nb*.6; c=tom(c,1.1)*(.74+.52*m)*(.86+.28*sujo); float po=smoothstep(.55,.9,wn0.y); c=mix(c,vec3(.66,.47,.29)*(.7+.6*r),po*.55); RG=.92; }
+  else if(id==1){ vec2 h=normalize(vWN.xz+vec2(.0001,.00007)); vec2 uv=vec2(dot(vWP.xz,vec2(-h.y,h.x)), dot(vWP.xz,h)/max(.35,wn0.y))*.42; vec3 T=pega(uv,5.); vec2 q=T.rg*2.-1.; vec3 dn=vec3(h.x*wn0.y,-length(wn0.xz),h.y*wn0.y); NB=vec3(-h.y,0.,h.x)*q.x+dn*q.y; c=tom(c,1.1)*(.78+.44*sujo); RG=.88; }
+  else if(id==2||id==3||id==4||id==11||id==12||id==13||id==15){ float up=step(.72,abs(wn0.y)); vec2 t=normalize(vec2(-wn0.z,wn0.x)+vec2(.0001,0.)); float cam=id==2?6.:id==3||id==12?1.:id==4?7.:id==13?13.:id==15?12.:0., e=id==2?.55:id==3?.4:id==4?.8:id==12?1.3:id==13?.62:id==15?1.1:.3; vec2 uv=mix(vec2(dot(vWP.xz,t),-vWP.y),vWP.xz,up)*e; vec3 T=pega(uv,cam); vec2 q=T.rg*2.-1.; NB=mix(vec3(t.x*q.x,-q.y,t.y*q.x),vec3(q.x,0.,q.y),up); c=tom(c,id==4?1.2:1.)*(.82+.36*sujo); RG=id==15?.7:.92; }
+  else if(id==9){ vec3 T=pega(vQ,11.); WQ=vec4(vQ,(T.rg*2.-1.)*.9); BR=1.; c=tom(c,1.); RG=.62; }
+  else if(id==5||id==6||id==7){ float r=tri3(vWP,wn0,id==5?1.6:id==6?1.3:.9,id==5?8.:id==6?9.:10.); c=tom(c,id==7?.7:1.); RG=id==5?.52-(r-.5)*.4:id==6?.95:.42+(r-.5)*.5; MT=id==7?.75:0.; }
+  else if(id==10){ c*=.80+.40*sujo; RG=.7; }
+  else if(id==0){ c*=.88+.24*sujo; RG=.6; }
   diffuseColor.rgb=c;`;
 const RELEVO = `
   if(BR>.5){ vec3 q0=dFdx(-vViewPosition), q1=dFdy(-vViewPosition); vec2 s0=dFdx(WQ.xy), s1=dFdy(WQ.xy); vec3 a=cross(q1,normal), b=cross(normal,q0), T=a*s0.x+b*s1.x, B=a*s0.y+b*s1.y; float d=max(dot(T,T),dot(B,B)); normal=normalize(normal+(T*WQ.z+B*WQ.w)*(d==0.?0.:inversesqrt(d))); }
   else normal=normalize(normal+(viewMatrix*vec4(NB,0.)).xyz);`;
+// céu, chão e horizonte refletidos em qualquer superfície, sem textura de ambiente
+// cubo com o reflexo do cômodo onde a câmera está (js/gi.js): caixa do cômodo e ponto da captura
+export const CUBO = { cubo: { value: null }, cuA: { value: new THREE.Vector4() }, cuB: { value: new THREE.Vector3(1, 1, 1) }, cuP: { value: new THREE.Vector3() } };
+export const REFLEXO = `
+  uniform samplerCube cubo; uniform vec4 cuA; uniform vec3 cuB, cuP;
+  bool noComodo(vec3 p){ return cuA.w>.5&&all(greaterThan(p,cuA.xyz))&&all(lessThan(p,cuB)); }
+  vec3 comodo(vec3 p,vec3 R,float r){ vec3 a=(cuA.xyz-p)/R, b=(cuB-p)/R, m=max(a,b); float t=min(m.x,min(m.y,m.z)); return min(textureLod(cubo,p+R*t-cuP,sqrt(r)*6.5).rgb,vec3(9.)); }
+  vec3 ambiente(vec3 R,float r,vec3 ceu,vec3 chao,vec3 sol,vec3 D){ float h=R.y, s=mix(.06,.75,r); vec3 e=mix(chao*.55,ceu*mix(1.,.72,smoothstep(0.,1.,h)),smoothstep(-s,s,h)); float g=max(dot(R,D),0.); return e+(ceu*.35+sol*.10)*exp(-h*h*9.)*(1.-r)+sol*pow(g,mix(60.,3.,r))*mix(.5,.04,r); }
+  vec3 brdfA(vec3 f0,float r,float nv){ vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(q.x*q.x,exp2(-9.28*nv))*q.x+q.y; vec2 ab=vec2(-1.04,1.04)*a+q.zw; return f0*ab.x+ab.y; }`;
+export const LUZES = `
+  #if NUM_HEMI_LIGHTS > 0
+  { vec3 wn=normalize(vWN), nW=normalize((vec4(normal,0.)*viewMatrix).xyz), L=vec3(0.); float fora=1.; irradiance=gi(irradiance,vWP,wn,nW,fora);
+    #ifdef LN
+    for(int i=0;i<LN;i++){ vec3 d=lamps[i].xyz-vWP; float q=max(0.,1.-dot(d,d)/(lamps[i].w*lamps[i].w+.001)); L+=q*q*(.45+.55*max(dot(nW,normalize(d)),0.)); } reflectedLight.indirectDiffuse+=L*vec3(1.,.60,.26)*.8*fora*diffuseColor.rgb;
+    #endif
+    vec3 V=normalize(cameraPosition-vWP), R=reflect(-V,nW); float nv=clamp(dot(nW,V),0.,1.), r=material.roughness; vec3 ceu=hemisphereLights[0].skyColor, ch=hemisphereLights[0].groundColor, f=brdfA(material.specularColor,r,nv);
+    vec3 am=ambiente(R,r,ceu,ch,solC*3.,solD), giE=irradiance/max(vec3(.02),mix(ch,ceu,.5+.5*nW.y)); reflectedLight.indirectSpecular+=noComodo(vWP)?comodo(vWP,R,r)*f:am*f*min(giE,vec3(1.6))*mix(1.,.55,r)*.5; reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(6.)); }
+  #endif`;
 function paint(m, terrain) {
   m.onBeforeCompile = s => {
-    s.uniforms.det = DET; s.uniforms.splat = SPLAT; s.uniforms.lamps = LAMPS; s.uniforms.tex = TEX; nevoa(s);
+    s.uniforms.det = DET; s.uniforms.splat = SPLAT; s.uniforms.lamps = LAMPS; s.uniforms.tex = TEX; s.uniforms.cor = COR; Object.assign(s.uniforms, CUBO); nevoa(s); giU(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${terrain ? '' : 'attribute vec4 aE; attribute vec2 aQ; varying vec4 vE; varying vec2 vQ;'} varying vec3 vWP; varying vec3 vWN;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n ${terrain ? '' : 'vE=aE; vQ=aQ*.01;'} vWP=(modelMatrix*${terrain ? '' : '\n#ifdef USE_INSTANCING\ninstanceMatrix*\n#endif\n'}vec4(position,1.)).xyz; vWN=normal;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D det; uniform sampler2D splat; uniform vec4 lamps[6]; ${terrain ? '' : 'varying vec4 vE; varying vec2 vQ;'} varying vec3 vWP; varying vec3 vWN; ${FERRO}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LN ${QL.lamps}\nuniform sampler2D det; uniform sampler2D splat; uniform vec4 lamps[6]; ${terrain ? '' : 'varying vec4 vE; varying vec2 vQ;'} varying vec3 vWP; varying vec3 vWN; ${FERRO} ${REFLEXO} ${GI}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (terrain ? CHAO : COISA)).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RELEVO)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { vec3 wn=normalize(vWN), L=vec3(0.); for(int i=0;i<LN;i++){ vec3 d=lamps[i].xyz-vWP; float q=max(0.,1.-dot(d,d)/(lamps[i].w*lamps[i].w+.001)); L+=q*q*(.45+.55*max(dot(wn,normalize(d)),0.)); } reflectedLight.indirectDiffuse+=L*vec3(1.,.62,.27)*.72*diffuseColor.rgb; }`.replace('LN', QL.lamps));
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(RG,.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=MT;')
+      .replace('#include <lights_fragment_end>', LUZES + '\n#include <lights_fragment_end>');
   }; m.customProgramCacheKey = () => (terrain ? 't' : 'p') + QL.lamps; return m;
 }
-export const MAT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), false);
-export const TMAT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), true);
+export const MAT = paint(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 }), false);
+export const TMAT = paint(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0 }), true);
 export { THREE };

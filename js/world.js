@@ -130,6 +130,7 @@ export class World {
     if (s.gv.p.length) this.group.add(sg = juntos(sg, this.vitrais(s)));
     (this.lampL ||= []).push(...s.lamps); s.cols.forEach(c => this.addCol(c)); s.loot.forEach(l => { l.site = this.sites.length; this.loot.push(l); });
     s.builds.forEach((b, i) => { b.loot = s.loot.slice(b.loot0, s.builds[i + 1]?.loot0); b.site = this.sites.length; this.builds.push(b); });
+    { const D = new Map(); for (const q of s.pecas) { const k = q.b >= 0 ? 'b' + q.b : Math.floor(q.x / 24) + ',' + Math.floor(q.z / 24); let g = D.get(k); if (!g) D.set(k, g = { L: [], alc: q.b >= 0 ? 30 : 75 }); g.L.push(q); } for (const g of D.values()) { const c = i => { const v = g.L.map(q => q['xyz'[i]]); return (Math.min(...v) + Math.max(...v)) / 2; }; g.x = c(0); g.y = c(1); g.z = c(2); g.r = Math.max(...g.L.map(q => Math.hypot(q.x - g.x, q.z - g.z))); (this.moveisL ||= []).push(g); } }
     this.sites.push({ x, z, r, near, far, inn, sg });
   }
   // vitrais acesos e feixes de sol, sem receber luz; só aparecem de perto
@@ -251,7 +252,7 @@ export class World {
         c+=solc*(pow(s,5.)*.13+pow(s,40.)*.30)*claro*(1.-h*.35); c+=solc*(smoothstep(.99955,.99972,s)*26.+pow(s,900.)*2.2)*claro*brilho;
         if(h>.015){ vec2 p=v.xz/(h+.16); vec2 q=p*.052+vec2(t*.00042,t*.00016); float n=N(q), m=texture2D(det,q*.31+.17).g, lim=mix(.285,.10,fecha)-(m-.27)*.30, a=smoothstep(lim,lim+.085,n)*smoothstep(.015,.14,h);
           if(a>.003){ vec2 L=normalize(sol.xz)*.013; float n2=N(q+L), luz=clamp(.55+(n-n2)*8.,0.,1.), gordo=smoothstep(lim,lim+.20,n); vec3 k=mix(nuv,vec3(1.18,1.10,1.0)*mix(vec3(1.),vec3(.12,.23,.12),fecha),luz*(1.-gordo*.30)); k+=vec3(.55,.95,.55)*raio*(.3+luz); k+=solc*pow(s,10.)*(1.-gordo)*1.3*claro; k=mix(k,c,smoothstep(.22,.02,h)*.75); c=mix(c,k,a*.94); } }
-        c+=vec3(.10,.18,.10)*raio; gl_FragColor=vec4(c,1.);
+        c+=vec3(.10,.18,.10)*raio; gl_FragColor=vec4(min(c,vec3(24.)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));
