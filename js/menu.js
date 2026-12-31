@@ -36,7 +36,7 @@ export function initMenu(hooks = {}) {
   const tempoLoja = () => { const m = Math.ceil(faltaOferta() / 6e4); return `${m / 60 | 0} h ${m % 60} min`; };
   let atual = null, anterior = 'menu', abaLoja = 'chapeus', abaCfg = 'conta', selItem = null, capturando = null, abriuEm = 0, sala = null, ultRes = null, toastT = 0, pedindo = false;
   let listaAmigos = null, modoLogin = 'entrar', dentro = false;
-  const op = { modo: 'solo', jogadores: 40, bots: 'completar', dif: 'medio', cam: 'tp', online: false };
+  const op = { tipo: 'solo', modo: 'solo', jogadores: 40, bots: 'completar', dif: 'medio', ctrl: true }; let criando = false;
   const $ = s => raiz.querySelector(s), $$ = s => [...raiz.querySelectorAll(s)];
 
   // aba aberta há tempo continua no jogo antigo: avisa quando sai versão nova e troca os arquivos guardados
@@ -97,22 +97,21 @@ export function initMenu(hooks = {}) {
         <div class="dicas solta">${dicas(['ENTER', 'Selecionar'], ['↑↓', 'Navegar'])}</div><div class="assina">FAROESTE • BATTLE ROYALE</div>`;
     },
     jogar() {
-      const on = op.online;
-      const cartao = (v, i, t, d, tag) => `<button class="cartao ${on === v ? 'sel' : ''}" data-a="online" data-v="${v ? 1 : ''}">${ic(i, 'grande')}<div><b>${t}</b><p>${d}</p></div><em>${tag}</em>${ic('seta')}</button>`;
+      const cartao = (v, i, t, d) => `<button class="cartao ${op.tipo === v ? 'sel' : ''}" data-a="tipo" data-v="${v}">${ic(i, 'grande')}<div><b>${t}</b><p>${d}</p></div>${ic('seta')}</button>`;
       const seg = (a, l, v) => `<div class="seg">${l.map(([k, t]) => `<button class="${k === v ? 'sel' : ''}" data-a="${a}" data-v="${k}">${t}</button>`).join('')}</div>`;
-      const dono = !sala || sala.anfitriao, trava = sala && !sala.anfitriao;
-      let topo = '';
-      if (sala) topo = `<h3>CÓDIGO DA SALA</h3><div class="codigo">${ic('chave')}<b>${esc(sala.codigo)}</b><button class="bt" data-a="copiar">${ic('copiar')}Copiar</button></div>
-        <h3>JOGADORES NA SALA (${sala.jogadores?.length || 0})</h3><ul class="na-sala">${(sala.jogadores || []).map(j => `<li>${ic('pessoa')}<span>${esc(j.nome)}</span><em>${[j.voce && 'você', j.anfitriao && 'anfitrião'].filter(Boolean).join(' · ')}</em></li>`).join('')}</ul>`;
-      else if (on) topo = `<h3>SALA</h3><form class="entrar-sala"><input name="codigo" placeholder="FARO-XXXXX" maxlength="10" spellcheck="false" autocomplete="off"><button class="bt ouro-b">Entrar com código</button></form><p class="nota">Ou crie uma sala e compartilhe o código com seus amigos.</p>`;
-      const corpo = `<div class="col-e">${cartao(false, 'alvo', 'JOGAR SOLO', 'Jogue agora mesmo, sem sala.', 'SOLO')}${cartao(true, 'amigos', 'JOGAR ONLINE', 'Jogue com amigos em uma sala.', 'ONLINE')}
-        <div class="dupla"><button class="cartao mini" data-a="criar">${ic('mais')}<div><b>CRIAR SALA</b><p>Sala privada com código.</p></div></button><button class="cartao mini" data-a="amigos">${ic('maisAmigo')}<div><b>CONVIDAR AMIGOS</b><p>Chame quem está online.</p></div></button></div></div>
-        <div class="col-d ${trava ? 'trava' : ''} ${sala ? 'compacta' : ''}">${topo}<h3>MODO DE EQUIPE</h3>${seg('modo', [['solo', 'Solo'], ['dupla', 'Dupla'], ['trio', 'Trio'], ['esquadrao', 'Esquadrão']], op.modo)}
-        <h3>CÂMERA DA PARTIDA (IGUAL PARA TODOS)</h3>${seg('cam', [['fp', '1ª pessoa'], ['tp', '3ª pessoa']], op.cam)}<h3>JOGADORES</h3>${seg('jog', [[50, '50'], [40, '40'], [30, '30']], op.jogadores)}<h3>QUEM JOGA</h3>
-        <div class="opcoes">${[['completar', 'Completar com bots', 'Vagas livres viram bots.'], ['amigos', 'Só com amigos', 'Sem bots, só quem está na sala.'], ['explorar', 'Explorar o mapa sozinho', 'Passeio livre, sem combate nem prêmio.']].map(([k, t, d]) => `<button class="opcao ${op.bots === k ? 'sel' : ''}" data-a="bots" data-v="${k}"><i></i><b>${t}</b><span>${d}</span></button>`).join('')}</div>${op.bots === 'completar' ? `<h3>DIFICULDADE DOS BOTS</h3>${seg('dif', [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']], op.dif)}` : ''}</div>`;
-      const rod = sala ? `<button class="bt" data-a="sairSala">Sair da sala</button>${dono ? '<button class="bt ouro" data-a="iniciar">Começar partida</button>' : '<button class="bt ouro" disabled>Aguardando o anfitrião</button>'}`
-        : `<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="${on ? 'criar' : 'agora'}">${on ? 'Criar sala' : 'Jogar agora'}</button>`;
-      return painel('t-jogar', 'JOGAR', 'Escolha como quer entrar na batalha.', '', corpo, rod);
+      const on = op.tipo !== 'solo', dono = !sala || sala.anfitriao, trava = sala && !sala.anfitriao, bots = [['completar', 'Completar com bots', 'Vagas livres viram bots.'], ...(op.tipo === 'contra' ? [['amigos', 'Só com amigos', 'Sem bots, só quem está na sala.']] : []), ...(op.tipo === 'contra' ? [] : [['explorar', 'Explorar o mapa', 'Passeio livre, sem combate nem prêmio.']])];
+      const topo = !on ? '' : sala ? `<h3>CÓDIGO DA SALA</h3><div class="codigo">${ic('chave')}<b>${esc(sala.codigo)}</b><button class="bt" data-a="copiar">${ic('copiar')}Copiar</button></div>
+        <h3>JOGADORES NA SALA (${sala.jogadores?.length || 0})</h3><ul class="na-sala">${(sala.jogadores || []).map(j => `<li>${ic('pessoa')}<span>${esc(j.nome)}</span><em>${[j.voce && 'você', j.anfitriao && 'anfitrião'].filter(Boolean).join(' · ')}</em></li>`).join('')}</ul>` : `<h3>SALA</h3><p class="nota">${criando ? 'Criando a sala…' : 'A sala não abriu. Tente de novo.'}</p>`;
+      const am = (listaAmigos || []).filter(a => a.aceita).map(a => ({ ...a, s: account.online(a.id) })).sort((a, b) => !!b.s - !!a.s);
+      const janela = on ? `<div class="col-a">${topo}<h3>CHAMAR AMIGOS</h3>${!account.user ? '<p class="nota">Entre com uma conta para convidar por aqui. Sem conta, mande o código da sala.</p>' : `<ul>${listaAmigos === null ? '<li class="info">Carregando…</li>' : am.map(a => `<li class="${a.s ? '' : 'off'}"><div><b>${esc(a.nick)}</b><span>${a.s ? esc(a.s) : 'Offline'}</span></div><button class="redondo" data-a="convidar" data-v="${a.id}" ${a.s && a.s !== 'Em partida' ? '' : 'disabled'} aria-label="Convidar ${esc(a.nick)}" title="Convidar">${ic('maisAmigo')}</button></li>`).join('') || '<li class="info">Você ainda não tem amigos aqui.</li>'}</ul>`}<button class="bt" data-a="amigos">Ver amigos</button></div>` : '';
+      const corpo = `<div class="col-e">${cartao('solo', 'alvo', 'JOGAR SOLO', 'Você contra todos.')}${cartao('com', 'amigos', 'ONLINE COM AMIGOS', 'Todos no mesmo esquadrão.')}${cartao('contra', 'caveira', 'ONLINE CONTRA AMIGOS', 'Cada um por si no mapa.')}
+        <form class="entrar-sala"><input name="codigo" placeholder="FARO-XXXXX" maxlength="10" spellcheck="false" autocomplete="off" aria-label="Código da sala"><button class="bt ouro-b">Entrar com código</button></form></div>
+        <div class="col-d ${trava ? 'trava' : ''} ${on ? 'compacta' : ''}">${op.tipo === 'com' ? `<h3>TAMANHO DO ESQUADRÃO</h3>${seg('modo', [['dupla', 'Dupla'], ['trio', 'Trio'], ['esquadrao', 'Esquadrão']], op.modo)}` : ''}
+        <h3>JOGADORES</h3>${seg('jog', [[50, '50'], [40, '40'], [30, '30']], op.jogadores)}<h3>QUEM JOGA</h3>
+        <div class="opcoes">${bots.map(([k, t, d]) => `<button class="opcao ${op.bots === k ? 'sel' : ''}" data-a="bots" data-v="${k}"><i></i><b>${t}</b><span>${d}</span></button>`).join('')}</div>${op.bots === 'completar' ? `<h3>DIFICULDADE DOS BOTS</h3>${seg('dif', [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']], op.dif)}<h3>CONTROLAR UM BOT DEPOIS DE MORRER</h3>${seg('ctrl', [['1', 'Pode'], ['0', 'Não pode']], op.ctrl ? '1' : '0')}` : ''}</div>${janela}`;
+      const rod = !on ? '<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="agora">Jogar agora</button>' : sala ? `<button class="bt" data-a="sairSala">Sair da sala</button>${dono ? '<button class="bt ouro" data-a="iniciar">Começar partida</button>' : '<button class="bt ouro" disabled>Aguardando o anfitrião</button>'}`
+        : `<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="criar" ${criando ? 'disabled' : ''}>Criar sala</button>`;
+      return painel('t-jogar' + (on ? ' larga' : ''), 'JOGAR', 'Escolha como quer entrar na batalha.', '', corpo, rod);
     },
     amigos() {
       const l = listaAmigos, amigos = l?.filter(a => a.aceita) || [], pedidos = l?.filter(a => !a.aceita && a.recebido) || [], enviados = l?.filter(a => !a.aceita && !a.recebido) || [];
@@ -163,7 +162,7 @@ export function initMenu(hooks = {}) {
           <div class="rato"><svg viewBox="0 0 60 92"><path class="fundo" d="M30 2C13 2 4 13 4 30v30c0 18 10 30 26 30s26-12 26-30V30C56 13 47 2 30 2Z"/><path d="M4 36h52M30 2v34"/><rect x="26" y="12" width="8" height="15" rx="4"/></svg><p><b>Esquerdo</b> Atirar</p><p><b>Direito</b> Mirar</p><p><b>Roda</b> Trocar arma</p></div></div>
           <div class="teclas">${Object.entries(TEC).map(([k, t]) => `<div class="${dono[settings.teclas[k]].length > 1 ? 'conflito' : ''}"><span>${t}</span><button class="${c === k ? 'ouvindo' : ''}" data-a="tecla" data-v="${k}">${c === k ? 'Aperte…' : nomeTecla(settings.teclas[k])}</button></div>`).join('')}</div>`; },
         hud: () => barra('hud.escala', 'Tamanho do HUD', .7, 1.4, .05) + marcar('hud.minimapa', 'Minimapa') + marcar('hud.bussola', 'Bússola') + marcar('hud.buffs', 'Bônus ativos') + marcar('hud.dano', 'Direção do dano') + marcar('hud.fps', 'Contador de FPS') + marcar('hud.dicas', 'Dicas de ação'),
-        camera: () => `<h3>1ª PESSOA</h3>${barra('camera.fov1', 'Campo de visão (FOV)', 60, 110, 1, 'graus')}${barra('camera.maos1', 'Distância das mãos e da arma', -10, 15, 1, 'cm')}<h3>3ª PESSOA</h3>${barra('camera.fov3', 'Campo de visão (FOV)', 60, 110, 1, 'graus')}${barra('camera.dist3', 'Distância da câmera', 2, 7, .1, 'm')}<p class="nota">Em 3ª pessoa o personagem fica sempre no centro da tela.</p>`,
+        camera: () => `<h3>PRIMEIRA PESSOA</h3>${barra('camera.fov1', 'Campo de visão (FOV)', 60, 110, 1, 'graus')}${barra('camera.maos1', 'Distância das mãos e da arma', -10, 15, 1, 'cm')}`,
         graficos: () => `${esc_('graficos.qualidade', 'Qualidade', [['alto', 'Alto'], ['medio', 'Médio'], ['baixo', 'Baixo']])}${barra('graficos.escala', 'Resolução', .5, 1, .05)}${barra('graficos.distancia', 'Distância de visão', .5, 1.5, .1)}${esc_('graficos.sombras', 'Sombras', [['alta', 'Altas'], ['media', 'Médias'], ['off', 'Desligadas']])}
           ${barra('graficos.limiteFps', 'Limite de FPS', 0, 400, 1, 'fps')}${barra('graficos.sens', 'Sensibilidade do mouse', .2, 3, .05, 'x')}${barra('graficos.sensMira', 'Sensibilidade ao mirar', .2, 2, .05, 'x')}${marcar('graficos.telaCheia', 'Tela cheia na partida')}${marcar('graficos.inverterY', 'Inverter eixo vertical')}`,
       };
@@ -178,7 +177,7 @@ export function initMenu(hooks = {}) {
       const n = (t, v) => `<div><span>${t}</span><b>${v}</b></div>`;
       return `${lado('RESULTADO')}<div class="painel resultado">${filete}<h1>${r.venceu ? 'VITÓRIA!' : 'FIM DE PARTIDA'}</h1><p class="sub">${r.venceu ? 'O último de pé na fronteira.' : `Você ficou em ${r.posicao ?? '-'}º lugar.`}</p>
         <div class="numeros">${n('POSIÇÃO', r.posicao != null ? r.posicao + 'º' : '-')}${n('ABATES', r.abates ?? 0)}${n('DANO', Math.round(r.dano || 0))}${n('TEMPO', r.tempo != null ? `${Math.floor(r.tempo / 60)}:${String(Math.floor(r.tempo % 60)).padStart(2, '0')}` : '-')}</div>
-        <div class="premio"><span>+${r.xp || 0} XP</span><span>${moeda}+${r.moedas || 0}</span></div>${r.moedas && r.abates ? `<p class="nota">${Math.min(r.abates, 25) * MOEDAS_ABATE} moedas são dos abates</p>` : ''}${r.nivelDepois > r.nivelAntes ? `<p class="nota">${(r.nivelDepois - r.nivelAntes) * PREMIO_NIVEL} moedas são do nível novo</p>` : ''}<div class="nivel-b"><b>Nv. ${r.nivelDepois ?? l.lv}${r.nivelDepois > r.nivelAntes ? ' · subiu de nível!' : ''}</b>${l.lv < MAXLV ? `<span>${pc(l)}% para o nível ${l.lv + 1}</span>` : ''}<div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div>
+        <div class="premio"><span>+${r.xp || 0} XP</span><span>${moeda}+${r.moedas || 0}</span></div>${r.comBot ? '<p class="nota">Você terminou com um bot: vale o XP, e as moedas são só dos abates com o seu personagem</p>' : r.moedas && r.abates ? `<p class="nota">${Math.min(r.abates, 25) * MOEDAS_ABATE} moedas são dos abates</p>` : ''}${r.nivelDepois > r.nivelAntes ? `<p class="nota">${(r.nivelDepois - r.nivelAntes) * PREMIO_NIVEL} moedas são do nível novo</p>` : ''}<div class="nivel-b"><b>Nv. ${r.nivelDepois ?? l.lv}${r.nivelDepois > r.nivelAntes ? ' · subiu de nível!' : ''}</b>${l.lv < MAXLV ? `<span>${pc(l)}% para o nível ${l.lv + 1}</span>` : ''}<div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div>
         <div class="linha"><button class="bt" data-a="abandonar">Menu principal</button><button class="bt ouro" data-a="denovo">Jogar de novo</button></div></div>`;
     },
   };
@@ -230,12 +229,14 @@ export function initMenu(hooks = {}) {
   async function carregarAmigos() {
     if (!account.user) return;
     try { listaAmigos = await account.amigos(); } catch (e) { listaAmigos = []; toast(e.message); }
-    if (atual === 'amigos') render(true);
+    if (atual === 'amigos' || atual === 'jogar') render(true);
   }
-  function mostraSala(e) { sala = e || null; if (sala) op.online = true; account.status(sala ? 'Na sala' : atual ? 'No menu' : 'Em partida'); if (atual === 'jogar') render(true); }
+  function mostraSala(e) { sala = e || null; if (sala && !sala.anfitriao) { const { tipo, modo, jogadores, bots, dif, ctrl } = sala.op || {}; if (tipo) Object.assign(op, { tipo, modo, jogadores, bots, dif, ctrl }); else if (op.tipo === 'solo') op.tipo = 'com'; } account.status(sala ? 'Na sala' : atual ? 'No menu' : 'Em partida'); if (atual === 'jogar') render(true); }
+  function tipar(v) { op.tipo = v; if (v !== 'com') op.modo = 'solo'; else if (op.modo === 'solo') op.modo = 'esquadrao'; if (v !== 'contra' && op.bots === 'amigos' || v === 'contra' && op.bots === 'explorar') op.bots = 'completar'; }
+  const muda = () => { if (sala?.anfitriao) hooks.opcoes?.({ ...op }); render(true); };
   async function criarSala() {
     if (sala) return sala.codigo;
-    op.online = true;
+    if (op.tipo === 'solo') tipar('com');
     const codigo = await hooks.criarSala?.({ ...op });
     if (!codigo) throw new Error('Não foi possível criar a sala.');
     if (!sala) mostraSala({ codigo, anfitriao: true, jogadores: [{ nome: account.profile.nick, voce: true, anfitriao: true }] });
@@ -247,7 +248,8 @@ export function initMenu(hooks = {}) {
   async function entrarCodigo(codigo) {
     let c = String(codigo).trim().toUpperCase(); if (/^[A-Z0-9]{5}$/.test(c)) c = 'FARO-' + c;
     if (!/^FARO-[A-Z0-9]{5}$/.test(c)) { som('erro'); return toast('O código tem o formato FARO-XXXXX.'); }
-    await tentar(async () => { op.online = true; await hooks.entrarSala?.(c); if (!sala) mostraSala({ codigo: c, anfitriao: false, jogadores: [] }); });
+    if (sala) { hooks.sairSala?.(); sala = null; } if (op.tipo === 'solo') tipar('com');
+    await tentar(async () => { await hooks.entrarSala?.(c); if (!sala) mostraSala({ codigo: c, anfitriao: false, jogadores: [] }); });
   }
   async function sairConta() {
     if (!await confirmar('Sair', account.convidado ? 'Voltar para a tela de login? Seu progresso sem conta continua neste navegador.' : 'Deseja sair da sua conta?', 'Sair')) return;
@@ -258,14 +260,20 @@ export function initMenu(hooks = {}) {
   const A = {
     voltar, jogar: () => ir('jogar'), configuracoes: () => ir('configuracoes'), amigos: () => ir('amigos'), loja: () => ir('loja'), sair: sairConta, paraLogin: sairConta, retomar,
     abandonar: async () => { if (atual === 'pausa' && !await confirmar('Sair da partida', 'Você vai abandonar esta partida.', 'Sair')) return; abandonar(); },
-    denovo: () => { hide(); hooks.jogar?.({ ...op }); },
+    denovo: () => { if (op.tipo !== 'solo') { ir('jogar'); return A.tipo(op.tipo); } hide(); hooks.jogar?.({ ...op }); },
     ml: v => { modoLogin = v; render(); }, olho: (v, b) => { const i = b.parentElement.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; i.focus(); },
     convidado: () => { account.entrarConvidado(); show('menu'); },
-    online: v => { op.online = !!v; if (!v && sala) { hooks.sairSala?.(); sala = null; } render(true); },
-    modo: v => { op.modo = v; render(true); }, jog: v => { op.jogadores = +v; render(true); }, bots: v => { op.bots = v; render(true); }, dif: v => { op.dif = v; render(true); }, cam: v => { op.cam = v; render(true); },
+    // escolher um modo online já abre a sala com o código
+    tipo: async v => {
+      if (sala && !sala.anfitriao) { if (!await confirmar('Sair da sala', 'Você vai sair da sala do anfitrião.', 'Sair')) return; hooks.sairSala?.(); sala = null; }
+      tipar(v); if (v === 'solo') { if (sala) { hooks.sairSala?.(); sala = null; account.status('No menu'); } return render(true); }
+      muda(); if (listaAmigos === null) carregarAmigos(); if (sala || criando) return;
+      criando = true; render(true); await tentar(criarSala); criando = false; if (op.tipo === 'solo' && sala) { hooks.sairSala?.(); sala = null; } if (atual === 'jogar') render(true);
+    },
+    modo: v => { op.modo = v; muda(); }, jog: v => { op.jogadores = +v; muda(); }, bots: v => { op.bots = v; muda(); }, dif: v => { op.dif = v; muda(); }, ctrl: v => { op.ctrl = v === '1'; muda(); },
     agora: () => { const o = { ...op }; hide(); hooks.jogar?.(o); },
-    criar: () => tentar(async () => { await criarSala(); if (atual !== 'jogar') ir('jogar'); else render(); }),
-    iniciar: () => hooks.iniciarSala?.({ ...op }), sairSala: () => { hooks.sairSala?.(); sala = null; account.status('No menu'); render(); },
+    criar: () => A.tipo(op.tipo),
+    iniciar: () => hooks.iniciarSala?.({ ...op }), sairSala: () => { hooks.sairSala?.(); sala = null; tipar('solo'); account.status('No menu'); render(); },
     copiar: () => tentar(async () => { await navigator.clipboard.writeText(sala.codigo); }, 'Código copiado.'),
     atualizar: () => { listaAmigos = null; render(true); carregarAmigos(); },
     convidar: id => convidar([id]),

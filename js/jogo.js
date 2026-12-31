@@ -38,7 +38,7 @@ export class Jogo {
   }
   // ---------- preparação (igual para todos, pela semente) ----------
   montar() {
-    const { cfg, r, W } = this, H = cfg.humanos, tam = this.explorar ? 99 : cfg.bots === 'amigos' ? Math.min(this.tamEq, Math.ceil(H.length / 2)) : this.tamEq, total = cfg.bots === 'completar' ? cfg.jogadores : H.length, nT = this.explorar ? 1 : Math.ceil(total / tam);
+    const { cfg, r, W } = this, H = cfg.humanos, tam = this.tamEq = this.explorar ? 99 : cfg.tipo === 'com' ? Math.max(this.tamEq, H.length) : cfg.bots === 'amigos' ? Math.min(this.tamEq, Math.ceil(H.length / 2)) : this.tamEq, total = cfg.bots === 'completar' ? cfg.jogadores : H.length, nT = this.explorar ? 1 : Math.ceil(total / tam);
     this.nTimes = nT; const pts = [], min = 2500 / Math.sqrt(nT) * .62; for (let k = 0, m = min; pts.length < nT; k++) { if (k % 60 === 59) m *= .85; const x = r.range(-1750, 1750), z = r.range(-1750, 1750); if (!W.clear(x, z, 6) || W.blocked(x, z) || pts.some(p => Math.hypot(p.x - x, p.z - z) < m)) continue; pts.push({ x, z }); } this.pts = pts;
     // humanos primeiro, juntos; a ordem dos lugares já é sorteada
     const nomes = [...BOTNAMES].sort(() => r() - .5), chs = Object.keys(CHARS); let id = 0;
@@ -58,13 +58,13 @@ export class Jogo {
     for (const s of W.loot) { const it = itens.get(s); if (!it) continue; if (it.t === 'mun' && it.id !== 'rev') { const am = (casa.get(s)?.loot || []).map(q => itens.get(q)).filter(q => q?.t === 'arma').map(q => WEAPONS[q.id].ammo); if (!am.includes(it.id)) { const id = am.find(q => q !== 'rev') || 'rev'; it.id = id; it.n = AMMO[id].n; } } arma(it, s); }
     // equipamentos e mantimentos extras: logo depois da porta e na frente das casas, à vista de quem passa
     for (const b of W.builds) { if (b.z > 3000) continue; const dx = b.out[0] - b.inn[0], dz = b.out[2] - b.inn[2], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l; const bota = (p, ao, lado, it) => { const x = p[0] + ux * ao - uz * lado, z = p[2] + uz * ao + ux * lado, y = W.ground({ x, y: p[1] + .3, z }); if (Math.abs(y - p[1]) > .8 || !W.livreEm(x, y, z)) return; this.por(it, x, y, z, r() * TAU); };
-      const s1 = r() < .5 ? 1 : -1, i1 = this.vestir(r), i2 = this.mantimento(r), a = r(), c = r(); if (a < .7) bota(b.inn, -.5, s1 * 1.3, i1); if (c < .5) bota(b.out, .3, -s1 * 1.5, r() < .5 ? this.vestir(r) : i2); }
+      const s1 = r() < .5 ? 1 : -1, i1 = this.vestir(r), i2 = this.mantimento(r), a = r(), c = r(); if (a < .7) bota(b.inn, -.5, s1 * 1.3, i1); if (c < .5) bota(b.out, .3, -s1 * 1.5, r() < .5 ? this.vestir(r) : i2); if (r() < .5) bota(b.inn, -.4, -s1 * 1.2, { t: 'dinamite', n: 1 }); }
   }
   vestir(r) { const q = r(), s = r(), n = s < .56 ? 0 : s < .84 ? 1 : 2, k = r.int(1, 1e9), de = T => r.pick(Object.keys(T).filter(i => T[i].rar === n && !T[i].beta)); return q < .32 ? { t: 'chapeu', id: de(HATS), s: k } : q < .62 ? { t: 'jaqueta', id: de(JACKETS), s: k } : q < .7 ? { t: 'esporas', r: n, s: k } : q < .76 ? { t: 'kit', r: n, s: k } : q < .82 ? { t: 'cantilm', r: n, s: k } : q < .89 ? { t: 'bandoleira', r: n, s: k } : { t: 'coldre', r: n, s: k }; }
-  mantimento(r) { const q = r(); return q < .45 ? { t: 'bandagem', n: r.int(1, 2) } : q < .7 ? { t: 'dinamite', n: 1 } : { t: 'mun', id: 'rev', n: AMMO.rev.n }; }
-  sortear(r, rare) { if (rare) return { t: 'arma', id: r.pick(['revolver_raro', 'winchester_rara', 'escopeta_rara']), s: r.int(1, 1e9) }; const q = r(); return q < .15 ? { t: 'arma', id: 'winchester', s: r.int(1, 1e9) } : q < .29 ? { t: 'arma', id: 'escopeta', s: r.int(1, 1e9) } : q < .42 ? { t: 'mun', id: 'rev', n: AMMO.rev.n } : q < .57 ? { t: 'mun', id: 'win', n: AMMO.win.n } : q < .72 ? { t: 'bandagem', n: r.int(1, 2) } : q < .80 ? { t: 'dinamite', n: r() < .25 ? 2 : 1 } : q < .85 ? { t: 'cantil' } : this.vestir(r); }
+  mantimento(r) { const q = r(); return q < .45 ? { t: 'bandagem', n: r.int(1, 2) } : q < .8 ? { t: 'dinamite', n: 1 } : { t: 'mun', id: 'rev', n: AMMO.rev.n }; }
+  sortear(r, rare) { if (rare) return { t: 'arma', id: r.pick(['revolver_raro', 'winchester_rara', 'escopeta_rara']), s: r.int(1, 1e9) }; const q = r(); return q < .15 ? { t: 'arma', id: 'winchester', s: r.int(1, 1e9) } : q < .29 ? { t: 'arma', id: 'escopeta', s: r.int(1, 1e9) } : q < .42 ? { t: 'mun', id: 'rev', n: AMMO.rev.n } : q < .57 ? { t: 'mun', id: 'win', n: AMMO.win.n } : q < .72 ? { t: 'bandagem', n: r.int(1, 2) } : q < .86 ? { t: 'dinamite', n: r() < .35 ? 2 : 1 } : q < .9 ? { t: 'cantil' } : this.vestir(r); }
   por(it, x, y, z, ry = 0) { const id = this.lid++; this.loot.set(id, { id, it, x, y, z, ry }); return id; }
-  novo(o) { const a = { y: this.W.height(o.x, o.z), vx: 0, vy: 0, vz: 0, pitch: 0, hp: 100, stam: 1, st: 'vivo', chao: true, cr: 0, corre: 0, aim: 0, ads: 0, arma: 'revolver', jaqueta: '', esp: 0, act: null, kick: 0, spin: 1, cav: null, gar: 0, abates: 0, aves: 0, lev: 0, levT: -1e9, dano: 0, usou: 0, vist: 0, passo: 0, ...o }; this.atores.push(a); return a; }
+  novo(o) { const a = { y: this.W.height(o.x, o.z), vx: 0, vy: 0, vz: 0, pitch: 0, hp: 100, stam: 1, st: 'vivo', chao: true, cr: 0, corre: 0, aim: 0, ads: 0, arma: 'revolver', jaqueta: '', esp: 0, act: null, kick: 0, spin: 1, cav: null, gar: 0, abates: 0, aves: 0, lev: 0, levT: -1e9, dano: 0, usou: 0, gente: !!o.peer, saiuT: -1, vist: 0, passo: 0, ...o }; this.atores.push(a); return a; }
   // ---------- mensagens ----------
   pedir(k, d) { if (this.host) this.julgar(k, d); else this.rede.paraHost({ k, d }); }
   avisar(k, d, exceto) { this['ev_' + k]?.(d); if (this.rede && this.host) this.rede.paraTodos({ k, d }, exceto); this.ouv[k]?.(d); }
@@ -135,22 +135,30 @@ export class Jogo {
   matar(a, by, w) {
     if (!this.vivo(a)) return; const k = a.st === 'caido' && a.por != null ? this.atores[a.por] : by; if (k && k !== a && !a.cont) this.abateu(k); a.cont = 0; const it = this.sobras(a), dl = this.podeDuelo(a); if (a.cav !== null) this.ped_desce({ i: a.id });
     this.avisar('morre', { a: a.id, b: (by ?? k)?.id ?? null, w, d: dl ? 1 : 0, ab: k ? [k.id, k.abates] : null }); for (const i of it) this.ped_solta({ it: i, x: a.x + (Math.random() - .5) * 1.4, z: a.z + (Math.random() - .5) * 1.4, y: a.y });
-    if (dl && a.bot) a.volta = this.t + 18 + Math.random() * 16; for (const b of this.aliados(a)) if (b.st === 'caido' && !this.aliados(b).some(c => c.st === 'vivo')) this.matar(b, b.por != null ? this.atores[b.por] : null, w); this.conferir();
+    if (dl && a.peer && this.cfg.tipo === 'contra') this.parear(a); if (dl && a.bot) a.volta = this.t + 18 + Math.random() * 16; for (const b of this.aliados(a)) if (b.st === 'caido' && !this.aliados(b).some(c => c.st === 'vivo')) this.matar(b, b.por != null ? this.atores[b.por] : null, w); this.conferir();
   }
   sobras(a) { const o = []; if (a.arma !== 'revolver' && a.bot) o.push({ t: 'arma', id: a.arma, s: a.ws ?? undefined }, { t: 'mun', id: WEAPONS[a.arma].ammo, n: AMMO[WEAPONS[a.arma].ammo].n }); if (a.bot) { o.push(Math.random() < .5 ? { t: 'bandagem', n: 1 } : { t: 'mun', id: 'rev', n: 30 }); } return o; }
-  podeDuelo(a) { if (a.usou || this.explorar || this.cfg.bots === 'amigos' && this.vivos <= 2 || !this.z || this.z.i >= 5 || new Set(this.atores.filter(b => b !== a && b.time !== a.time && this.vivo(b)).map(b => b.time)).size < 2 || this.vivos <= 6 && this.cfg.bots === 'completar') return false; a.usou = 1; return a.bot ? Math.random() < .3 : true; }
-  ped_duelo(d) { const a = this.atores[d.i]; if (a.st !== 'duelo') return; if (d.ok && !this.fim) { const A = this.aliados(a), m = A.find(b => b.st === 'vivo' && !b.bot) || A.find(b => b.st === 'vivo') || A.find(b => b.st === 'caido'), p = this.lugar(m || null); this.avisar('volta', { a: a.id, x: p.x, z: p.z, p: m?.id }); } else { this.avisar('eliminado', { a: a.id }); this.conferir(); } }
+  podeDuelo(a) { if (a.usou || this.explorar || !this.z || (this.cfg.bots === 'amigos' ? this.vivos <= 2 : this.vivos < 10) || new Set(this.atores.filter(b => b !== a && b.time !== a.time && this.vivo(b)).map(b => b.time)).size < 2) return false; a.usou = 1; return a.bot ? Math.random() < .3 : true; }
+  // contra amigos: quem morre pouco depois de um amigo que ainda não sacou duela com ele, e não com o pistoleiro
+  parear(a) { const c = this.atores.find(b => b !== a && b.peer && b.st === 'duelo' && b.par == null && this.t - b.saiuT < 9.5); if (!c) return; for (const [q, o] of [[a, c], [c, a]]) { q.par = o.id; q.dhp = 100; q.dt = 0; q.ganhou = undefined; } this.avisar('par', { a: c.id, b: a.id }); }
+  ped_dtiro(d) { const a = this.atores[d.i], b = this.atores[a.par]; if (!b || a.st !== 'duelo' || a.ganhou !== undefined) return; const v = d.h ? d.h > 1 ? 100 : 34 : 0; b.dhp -= v; if (b.dhp <= 0) { a.ganhou = 1; b.ganhou = 0; } this.avisar('dtiro', { i: a.id, a: b.id, f: d.f, q: d.q, v, c: d.h > 1 ? 1 : 0, p: b.dhp }); }
+  decidir(a) { const b = this.atores[a.par]; if (!b || a.ganhou !== undefined) return; a.ganhou = 1; b.ganhou = 0; this.avisar('dtiro', { i: a.id, a: b.id, f: null, v: 0, c: 0, p: 0 }); }
+  // posição de quem está no duelo entre amigos: passa pelo anfitrião e chega só ao adversário
+  duelistas(m, de) { if (!this.host) { if (de === this.rede.id) this.rede.paraHost(m, true); else this.ouv.dx?.(m.d); return; } const a = this.atores.find(q => q.peer === de), b = this.atores[a?.par]; if (!b) return; if (b === this.eu) this.ouv.dx?.(m.d); else if (b.peer) this.rede.para(b.peer, m, true); }
+  ped_duelo(d) { const a = this.atores[d.i]; if (a.st !== 'duelo') return; if (a.par != null) { d.ok = a.ganhou === 1; const b = this.atores[a.par]; if (a.ganhou === undefined) this.decidir(b); a.par = null; } if (d.ok && !this.fim) { const A = this.aliados(a), m = A.find(b => b.st === 'vivo' && !b.bot) || A.find(b => b.st === 'vivo') || A.find(b => b.st === 'caido'), p = this.lugar(m || null); this.avisar('volta', { a: a.id, x: p.x, z: p.z, p: m?.id }); } else { this.avisar('eliminado', { a: a.id }); this.conferir(); } }
   lugar(perto) { const z = this.z, t = Math.min(1500, z.nr * .8 || 20); for (let k = 0; k < 200; k++) { const an = Math.random() * TAU, d = perto ? 4 + Math.random() * (6 + k * .1) : Math.sqrt(Math.random()) * t, x = (perto ? perto.x : z.nx) + Math.cos(an) * d, q = (perto ? perto.z : z.nz) + Math.sin(an) * d; if (Math.abs(x) > 1900 || Math.abs(q) > 1900 || this.W.blocked(x, q) || this.W.waterAt(x, q) > -1e8) continue; if (perto || this.W.clear(x, q, 0) || k > 120) if (perto || !this.atores.some(b => this.vivo(b) && Math.hypot(b.x - x, b.z - q) < (k < 80 ? 90 : 20))) return { x, z: q }; } return perto || { x: z.nx, z: z.nz }; }
   conferir() {
     if (this.fim || this.t < 1) return; const em = new Set(); for (const a of this.atores) if (this.vivo(a) || a.st === 'duelo') em.add(a.time);
     for (let i = 0; i < this.nTimes; i++) if (!em.has(i) && !this.col?.[i]) { (this.col ||= {})[i] = em.size + 1; this.avisar('time', { i, p: em.size + 1 }); }
-    if (!this.explorar && em.size <= 1) { const v = em.size ? [...em][0] : this.ultimo; this.fim = { time: v }; this.avisar('fim', { time: v, t: this.t }); } else this.ultimo = [...em][0];
+    if (!this.explorar && em.size <= 1) { const v = em.size ? [...em][0] : this.ultimo; const hum = this.ultimaPessoa(v); this.fim = { time: v, hum }; this.avisar('fim', { time: v, hum, t: this.t }); } else this.ultimo = [...em][0];
   }
+  // quem vence usando um bot não fica com a vitória: ela vai para a última pessoa que ficou viva com o próprio personagem
+  ultimaPessoa(time) { const T = this.atores.filter(a => a.time === time); if (T.some(a => a.gente) || !T.some(a => a.dono && this.vivo(a))) return null; const u = this.atores.filter(a => a.gente).sort((a, b) => b.saiuT - a.saiuT)[0]; return u && !u.bot ? u.id : null; }
   // ---------- fatos ----------
   ev_dano(d) { const a = this.atores[d.a]; a.hp = d.h; if (a.rig) a.rig.flinch = 1; a.apanhou = this.t; }
   ev_cai(d) { const a = this.atores[d.a]; a.st = 'caido'; a.dor = d.z || 0; a.hp = 100; a.act = null; if (a.cav !== null) this.soltarDoCavalo(a); this.audio.tocar('cair', this.pos(a)); this.feed(d); }
-  ev_morre(d) { const a = this.atores[d.a]; a.st = d.d ? 'duelo' : 'morto'; a.hp = 0; a.act = null; a.mt = 0; a.corpo = { x: a.x, y: a.y, z: a.z, t: 0 }; if (d.ab && !this.host) this.atores[d.ab[0]].abates = d.ab[1]; this.audio.tocar('morte', this.pos(a)); this.feed(d); }
-  ev_eliminado(d) { this.atores[d.a].st = 'morto'; }
+  ev_morre(d) { const a = this.atores[d.a]; a.st = d.d ? 'duelo' : 'morto'; a.saiuT = this.t; a.hp = 0; a.act = null; a.mt = 0; a.corpo = { x: a.x, y: a.y, z: a.z, t: 0 }; if (d.ab && !this.host) this.atores[d.ab[0]].abates = d.ab[1]; this.audio.tocar('morte', this.pos(a)); this.feed(d); }
+  ev_eliminado(d) { const a = this.atores[d.a]; a.st = 'morto'; a.saiuT = this.t; }
   ev_volta(d) { const a = this.atores[d.a]; Object.assign(a, { st: 'vivo', hp: 100, x: d.x, z: d.z, y: this.W.height(d.x, d.z), vx: 0, vy: 0, vz: 0, arma: 'revolver', jaqueta: '', act: null, corpo: null, cav: null, alvo: null }); a.rig?.look(a.hat, '', a.gear); if (this.camA && a !== this.eu) this.ouv.feed?.('', `${a.nome} voltou do duelo`, '', a.time === this.eu.time); }
   ev_levanta(d) { const a = this.atores[d.a]; a.st = 'vivo'; a.hp = 30; a.act = null; a.lev++; a.levT = this.t; }
   ev_cura(d) { const a = this.atores[d.a]; a.hp = d.h; }
@@ -167,6 +175,9 @@ export class Jogo {
   ped_cura(d) { const a = this.atores[d.i]; if (a.st === 'vivo') this.avisar('cura', { a: a.id, h: Math.min(100, Math.round(a.hp + (d.b ? 50 : 30) * (1 + this.buff(a, 'heal')))) }); }
   ped_reviveu(d) { const b = this.atores[d.a], a = this.atores[d.i]; if (b.st === 'caido' && a.st === 'vivo' && !this.espera(b) && Math.hypot(a.x - b.x, a.z - b.z) < 4) this.avisar('levanta', { a: b.id }); }
   ped_look(d) { this.avisar('look', { a: d.i, o: d.o }); }
+  // quem morreu de vez assume um bot vivo; o anfitrião confirma, para dois não pegarem o mesmo
+  ped_assume(d) { const a = this.atores[d.i], b = this.atores[d.b]; if (!this.cfg.ctrl || this.fim || a.st !== 'morto' || a.bot || !b?.bot || b.st !== 'vivo') return; this.avisar('assume', { a: a.id, b: b.id, w: b.arma, s: b.ws, n: b.b?.band || 0 }); }
+  ev_assume(d) { const a = this.atores[d.a], b = this.atores[d.b]; if (this.bots) this.bots.L = this.bots.L.filter(q => q !== b); b.dono = a.dono || a.nome; b.bot = false; b.peer = a.peer; b.nome = `${b.nome} (${b.dono})`; b.usou = 1; b.act = null; b.alvo = null; b.arma = d.w; b.ws = d.s; a.bot = true; a.peer = null; if (a === this.eu) this.eu = b; }
   ped_olha(d) { this.atores[d.i].olha = d.a; }
   ped_ping(d) { this.avisar('ping', d); }
   ev_ping(d) { this.atores[d.i].ping = d.p; }
@@ -228,7 +239,7 @@ export class Jogo {
   }
   umSegundo() {
     const z = this.z; if (this.fim) return; for (const a of this.atores) { if (a.st === 'caido') { a.hp -= 100 / 40; // 40 s caído
-         if (a.hp <= 0) this.matar(a, a.por != null ? this.atores[a.por] : null, 'sangrou'); } if (z && this.vivo(a) && Math.hypot(a.x - z.x, a.z - z.z) > z.r) { a.st === 'caido' ? (a.hp -= z.dano * (1 - this.buff(a, 'tox')), a.hp <= 0 && this.matar(a, null, 'chuva')) : this.ferir(a, z.dano, null, 0, 'chuva'); } if (a.st === 'duelo' && a.bot && this.t > a.volta) this.ped_duelo({ i: a.id, ok: Math.random() < .5 }); if (a.st === 'duelo' && !a.bot && (a.dt = (a.dt || 0) + 1) > 100) this.ped_duelo({ i: a.id, ok: 0 }); }
+         if (a.hp <= 0) this.matar(a, a.por != null ? this.atores[a.por] : null, 'sangrou'); } if (z && this.vivo(a) && Math.hypot(a.x - z.x, a.z - z.z) > z.r) { a.st === 'caido' ? (a.hp -= z.dano * (1 - this.buff(a, 'tox')), a.hp <= 0 && this.matar(a, null, 'chuva')) : this.ferir(a, z.dano, null, 0, 'chuva'); } if (a.st === 'duelo' && a.bot && this.t > a.volta) this.ped_duelo({ i: a.id, ok: Math.random() < .5 }); if (a.st === 'duelo' && a.par != null && a.ganhou === undefined && a.dt > 85) { const b = this.atores[a.par]; this.decidir(a.dhp > b.dhp || a.dhp === b.dhp && Math.random() < .5 ? a : b); } if (a.st === 'duelo' && !a.bot && (a.dt = (a.dt || 0) + 1) > 100) this.ped_duelo({ i: a.id, ok: 0 }); }
     if (z && !this.semCav && this.vivos <= 5 && z.r <= 320) this.avisar('semcavalos', {}); this.bots.diretor(); this.conferir();
   }
   quadroAtor(a, dt, fr) {
@@ -267,7 +278,7 @@ export class Jogo {
     const q = v => Math.round(v * 100) / 100, c = para, o = this.atores[para.olha] || para, A = [], H = []; for (const a of this.atores) { if (a === c || !this.vivo(a)) continue; if (a.time !== c.time && Math.hypot(a.x - o.x, a.z - o.z) > 420) continue; A.push([a.id, q(a.hp), q(a.x), q(a.y), q(a.z), q(a.yaw), q(a.pitch), this.flags(a), ARMAS.indexOf(a.arma), a.act ? ACTS.indexOf(a.act.k) : -1, a.act ? q(a.act.d) : 0]); } for (const h of this.cavalos) if (!['morto', 'sumiu'].includes(h.st) && h.r !== c.id && (h.dono === c.id || Math.hypot(h.x - o.x, h.z - o.z) < 420)) H.push([h.id, q(h.x), q(h.y), q(h.z), q(h.yaw), q(h.vel)]); return { t: q(this.t), h: q(c.hp), v: this.vivos, A, H };
   }
   ouvir(s) { if (Math.abs(this.t - s.t) > .4) this.t = s.t; this.vivosRede = s.v; if (this.vivo(this.eu)) this.eu.hp = s.h; for (const [id, hp, ...r] of s.A) { const a = this.atores[id]; a.hp = hp; a.vist = this.t; this.aplicar(a, r); } for (const [id, x, y, z, yaw, v] of s.H) this.cavalos[id].alvo2 = { x, y, z, yaw, v }; }
-  saiu(peer) { const a = this.atores.find(q => q.peer === peer); if (!a || a.st === 'morto') return; a.usou = 1; if (this.vivo(a)) this.matar(a, null, 'saiu'); else { this.avisar('eliminado', { a: a.id }); this.conferir(); } }
+  saiu(peer) { const a = this.atores.find(q => q.peer === peer); if (!a || a.st === 'morto') return; a.usou = 1; if (a.par != null) this.decidir(this.atores[a.par]); if (this.vivo(a)) this.matar(a, null, 'saiu'); else { a.par = null; this.avisar('eliminado', { a: a.id }); this.conferir(); } }
   destruir() { this.aves.destruir(); for (const a of this.atores) if (a.rig) this.S.remove(a.rig.group); for (const h of this.cavalos) if (h.rig) this.S.remove(h.rig.group); for (const m of this.malhas) this.S.remove(m); for (const d of this.din) { this.S.remove(d.m); d.s?.parar(); } this.fx.clear(); }
 }
 export const angN = a => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };

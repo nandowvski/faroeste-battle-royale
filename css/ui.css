@@ -118,7 +118,7 @@ input[name]:not([type=checkbox]),.entrar-sala input{border:1px solid var(--borda
 .login .caixa-in input[name]{border:0;background:none;padding:0}
 
 /* jogar */
-.col-e{width:25rem;flex:none;display:flex;flex-direction:column;gap:.75rem}
+.col-e{width:18.5rem;flex:none;display:flex;flex-direction:column;gap:.75rem}
 .cartao{display:flex;align-items:center;gap:1.1rem;text-align:left;border:1px solid var(--borda2);border-radius:.45rem;padding:1.1rem 1rem;flex:1.4;background:rgba(255,225,180,.025)}
 .cartao .ic.grande{width:4.2rem;height:4.2rem;color:var(--ouro);stroke-width:1}
 .cartao>div{flex:1}
@@ -158,6 +158,30 @@ ul{list-style:none}
 .opcao span{font-size:.78rem;color:var(--fraco)}
 .opcao.sel{border-color:var(--ouro);background:rgba(217,165,92,.12)}
 .opcao.sel i{background:var(--ouro);box-shadow:inset 0 0 0 2px var(--fundo)}
+
+.col-e .cartao{padding:.8rem;gap:.8rem}
+.col-e .cartao b{font-size:1.12rem;line-height:1.15;display:block}
+.col-e .cartao .ic.grande{width:3.1rem;height:3.1rem}
+.col-e .entrar-sala{display:flex;gap:.45rem}
+.col-e .entrar-sala input{flex:1}
+.col-e .entrar-sala .bt{min-width:0;padding:.4rem .7rem;white-space:nowrap}
+.painel.grande.larga{width:min(61rem,calc(100vw - 19.2rem));left:max(17.6rem,calc(50% - 30.5rem + 4rem))}
+.larga .col-e{width:17rem}
+.larga .codigo{padding:.5rem .7rem;gap:.5rem}
+.larga .codigo b{white-space:nowrap;font-size:1.3rem}
+.larga .codigo .bt{min-width:0}
+.col-a{width:17rem;flex:none;display:flex;flex-direction:column;gap:.5rem;border-left:1px solid var(--borda2);padding-left:1rem;min-height:0}
+.col-a h3{margin-top:.6rem}
+.col-a ul{flex:1;overflow:auto;scrollbar-width:thin}
+.col-a .na-sala{flex:none;max-height:7.2rem}
+.larga .codigo .bt{padding:.35rem .6rem;gap:.35rem}
+.col-a h3{margin-bottom:0}
+.col-a li:not(.info){display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;margin-bottom:.3rem;border-radius:.35rem;background:rgba(255,225,180,.035)}
+.col-a li.off{opacity:.5}
+.col-a li div{flex:1;min-width:0}
+.col-a li b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.col-a li span{font-size:.78rem;color:var(--fraco)}
+.col-a .bt{min-width:0}
 
 /* abas laterais */
 .abas{width:11.5rem;flex:none;display:flex;flex-direction:column}
@@ -357,6 +381,7 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .h-acao .h-barra{height:.45rem}
 .h-acao>span{font-weight:600;font-size:.85rem}
 .h-dica{left:50%;top:74%;transform:translateX(-50%);display:flex;align-items:center;background:rgba(25,20,18,.66);border-radius:.3rem;padding:.3rem .8rem;font-weight:600;white-space:nowrap}
+.h-dica.mapa{top:auto;bottom:1.2%;font-size:.9em}
 .h-dica kbd{text-shadow:none;font-size:.85rem}
 .h-duelo{left:50%;top:20%;transform:translateX(-50%);font:700 1.6rem Serifa,serif;letter-spacing:.1em;color:#ffd58e;white-space:nowrap}
 .h-telando{left:50%;bottom:8rem;transform:translateX(-50%);white-space:nowrap}

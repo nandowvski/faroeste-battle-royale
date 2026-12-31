@@ -16,8 +16,8 @@ export class Rede {
   async abrir() { this.c = canal('sala:' + this.codigo, m => this.rec(m)); await this.c.ok; this.tq = setInterval(() => this.pulso(), 3000); this.saida = () => this.env({ k: 'tchau' }); addEventListener('pagehide', this.saida); }
   env(m) { this.c?.env({ ...m, de: this.id }); }
   pulso() { const t = Date.now(); if (this.host) { for (const [id, p] of this.pares) if (t - p.visto > 14000) this.perdeu(id); this.lista(); } else { this.env({ k: 'ola', p: this.eu() }); if (this.hostId && t - this.vistoH > 16000) this.acabou('A conexão com o anfitrião caiu.'); } }
-  lista() { const L = [{ id: this.id, ...this.eu(), anfitriao: true }, ...[...this.pares].map(([id, p]) => ({ id, ...p.p }))]; this.jog = L; this.env({ k: 'sala', L, jogo: !!this.jogo }); this.ouv.sala?.(this.info()); }
-  info() { return { codigo: this.codigo, anfitriao: this.host, jogadores: (this.jog || []).map(j => ({ nome: j.nome, voce: j.id === this.id, anfitriao: !!j.anfitriao })) }; }
+  lista() { const L = [{ id: this.id, ...this.eu(), anfitriao: true }, ...[...this.pares].map(([id, p]) => ({ id, ...p.p }))]; this.jog = L; this.env({ k: 'sala', L, op: this.op, jogo: !!this.jogo }); this.ouv.sala?.(this.info()); }
+  info() { return { codigo: this.codigo, anfitriao: this.host, op: this.op, jogadores: (this.jog || []).map(j => ({ nome: j.nome, voce: j.id === this.id, anfitriao: !!j.anfitriao })) }; }
   perdeu(id) { const p = this.pares.get(id); if (!p) return; p.pc?.close(); this.pares.delete(id); this.ouv.saiu?.(id); this.lista(); }
   acabou(t) { if (this.morta) return; this.sair(); this.ouv.caiu?.(t); }
   rec(m) {
@@ -26,7 +26,7 @@ export class Rede {
       if (m.k === 'ola') { let p = this.pares.get(m.de); if (!p) { if (this.jogo) return this.env({ k: 'nao', pa: m.de, t: 'A partida dessa sala já começou.' }); if (this.pares.size >= MAX - 1) return this.env({ k: 'nao', pa: m.de, t: 'A sala está cheia.' }); this.pares.set(m.de, p = {}); p.p = m.p; p.visto = t; this.lista(); this.ligar(m.de, p); } p.p = m.p; p.visto = t; return; }
       const p = this.pares.get(m.de); if (!p) return; p.visto = t; if (m.k === 'tchau') this.perdeu(m.de); else if (m.k === 'sdp') this.sinal(p, m, m.de); else if (m.k === 'j') this.ouv.msg?.(m.m, m.de);
     } else {
-      if (m.k === 'sala') { this.hostId = m.de; this.vistoH = t; this.jog = m.L; this.achou?.(); this.ouv.sala?.(this.info()); } else if (m.k === 'nao') this.recusou?.(m.t); else if (m.de === this.hostId) { this.vistoH = t; if (m.k === 'tchau') this.acabou('O anfitrião encerrou a sala.'); else if (m.k === 'sdp') this.sinal(this.h ||= {}, m, m.de); else if (m.k === 'j') this.chegou(m.m); }
+      if (m.k === 'sala') { this.hostId = m.de; this.vistoH = t; this.jog = m.L; this.op = m.op; this.achou?.(); this.ouv.sala?.(this.info()); } else if (m.k === 'nao') this.recusou?.(m.t); else if (m.de === this.hostId) { this.vistoH = t; if (m.k === 'tchau') this.acabou('O anfitrião encerrou a sala.'); else if (m.k === 'sdp') this.sinal(this.h ||= {}, m, m.de); else if (m.k === 'j') this.chegou(m.m); }
     }
   }
   chegou(m) { if (m.k === 'inicio') this.ouv.inicio?.(m.d); else this.ouv.msg?.(m, this.hostId); }

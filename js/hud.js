@@ -200,7 +200,7 @@ export function initHud(settings) {
       est(acao.children[2].firstChild, 'width', Math.round(a.p * 100) + '%'); txt(acao.children[3], a.seg != null ? a.seg.toFixed(1) + 's' : '');
     }
     { const v = s.item, f = v ? v.nome + v.rar + v.linhas.join() : ''; if (mudou('visto', f)) { visto.style.setProperty('--c', v?.cor || '#fff'); visto.innerHTML = v ? `<b>${v.nome}</b>${v.rar ? `<i>${v.rar}</i>` : ''}${v.linhas.map(l => `<span>${l}</span>`).join('')}` : ''; } ver(visto, !!v); }
-    const d = s.dica; ver(dica, d && H.dicas);
+    const d = s.dica; ver(dica, d && H.dicas); dica.classList.toggle('mapa', s.cam === 'MAPA ABERTO');
     if (d && H.dicas) { ver(dica.firstChild, d.tecla); txt(dica.firstChild, d.tecla || ''); txt(dica.lastChild, d.txt); }
     ver(duelo, s.duelo); if (s.duelo) { txt(duelo, s.duelo.texto); if (mudou('duelo', s.duelo.texto)) { duelo.classList.toggle('n', !!s.duelo.n); if (s.duelo.n) animar(duelo, [{ transform: 'translateX(-50%) scale(1.7)', opacity: 0 }, { transform: 'translateX(-50%) scale(1)', opacity: 1 }], 260); } }
     ver(telando, s.telando); if (s.telando) txt(telando, 'Assistindo ' + s.telando);
