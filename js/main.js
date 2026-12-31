@@ -1,5 +1,6 @@
 // Ponto de partida: carrega o mundo, cuida da tela, do menu, da partida e do laço de quadros.
-import { THREE, QL } from './geo.js';
+import { THREE, QL, texturas, SOL, SOLC, TEMPO } from './geo.js';
+import { Pos } from './pos.js';
 import { World, TOWNS, ARENA } from './world.js';
 import { lights, setup, CHARMAT, sunU } from './render.js';
 import { loadAssets } from './assets.js';
@@ -20,7 +21,7 @@ import { Rede } from './rede.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 
 const TESTE = new URLSearchParams(location.search).get('teste'), $ = id => document.getElementById(id), cv = $('jogo'), G = settings.graficos;
-let R; try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', stencil: false }); } catch { $('ui').innerHTML = '<p style="padding:3rem;color:#f3dcb0;font:600 1.2rem sans-serif">Este navegador não abriu o WebGL 2. Ative a aceleração de hardware nas configurações do navegador e recarregue a página.</p>'; throw new Error('sem WebGL'); }
+let R; try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: settings.graficos.qualidade === 'baixo', powerPreference: 'high-performance', stencil: false }); } catch { $('ui').innerHTML = '<p style="padding:3rem;color:#f3dcb0;font:600 1.2rem sans-serif">Este navegador não abriu o WebGL 2. Ative a aceleração de hardware nas configurações do navegador e recarregue a página.</p>'; throw new Error('sem WebGL'); }
 setup(R); R.autoClear = false; R.info.autoReset = false;
 const S = new THREE.Scene(), F = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .08, 3800), camF = new THREE.PerspectiveCamera(58, 1, .02, 8); S.fog = new THREE.Fog(0xc4b4be, 300, 3200);
 const L = lights(S, 2048, 60), LF = { hemi: new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.7), sun: new THREE.DirectionalLight(0xffd9a4, 2.6) }; F.add(LF.hemi, LF.sun, LF.sun.target);
@@ -29,17 +30,18 @@ let papel, pronto = false, jogo = null, jg = null, rede = null, pausado = false,
 
 // ---------- luz do dia, pôr do sol do menu e chuva tóxica ----------
 const C = h => new THREE.Color(h), LUZ = {
-  dia: { top: C(0x3f8fd2), mid: C(0x8cc3e6), low: C(0xd6c4bf), fog: C(0xc4b4be), sol: C(0xffd9a4), si: 3.3, hi: 1.75, hc: C(0xd4def0), dir: new THREE.Vector3(-70, 105, 75).normalize(), n: 300, f: 3200, nuv: C(0x777b88) },
+  dia: { top: C(0x2f78c4), mid: C(0x79b4e0), low: C(0xe8cfb4), fog: C(0xb9b3c4), sol: C(0xffd094), si: 4.2, hi: 1.6, hc: C(0xbdd2f4), dir: new THREE.Vector3(-70, 66, 75).normalize(), n: 200, f: 4300, nuv: C(0x8d9ab4) },
   tarde: { top: C(0x5b86b8), mid: C(0xf2b878), low: C(0xffc98a), fog: C(0xe8b384), sol: C(0xffb066), si: 4.1, hi: 1.45, hc: C(0xe8cfc0), dir: new THREE.Vector3(-62, 34, 58).normalize(), n: 120, f: 2300, nuv: C(0xb07a5c) },
   chuva: { top: C(0x142a1a), mid: C(0x2b5230), low: C(0x5f9348), fog: C(0x44753c), sol: C(0xb8e88a), si: .9, hi: 1.25, hc: C(0x8fcf7a), dir: new THREE.Vector3(-70, 105, 75).normalize(), n: 12, f: 420, nuv: C(0x0c1c10) },
 }, sd = new THREE.Vector3();
-function luz(a, b = null, k = 0) { const m = (x, y) => b ? lerp(x, y, k) : x, c = (alvo, n) => { alvo.copy(a[n]); if (b) alvo.lerp(b[n], k); }; c(W.skyU.top.value, 'top'); c(W.skyU.mid.value, 'mid'); c(W.skyU.low.value, 'low'); c(S.fog.color, 'fog'); c(L.sun.color, 'sol'); c(L.hemi.color, 'hc'); c(W.cloudMat.emissive, 'nuv'); c(W.cloudMat.color, k > .02 ? 'fog' : 'nuv'); if (k <= .02) W.cloudMat.color.setHex(0xffffff); L.sun.intensity = m(a.si, b?.si); L.hemi.intensity = m(a.hi, b?.hi); sd.copy(a.dir); sunU.value.copy(a.dir); S.fog.near = m(a.n, b?.n); S.fog.far = m(a.f, b?.f) * clamp(G.distancia, .5, 1.3); LF.sun.color.copy(L.sun.color); LF.hemi.color.copy(L.hemi.color); LF.sun.intensity = L.sun.intensity * .8; LF.hemi.intensity = L.hemi.intensity; }
+function luz(a, b = null, k = 0) { const m = (x, y) => b ? lerp(x, y, k) : x, c = (alvo, n) => { alvo.copy(a[n]); if (b) alvo.lerp(b[n], k); }; c(W.skyU.top.value, 'top'); c(W.skyU.mid.value, 'mid'); c(W.skyU.low.value, 'low'); c(S.fog.color, 'fog'); c(L.sun.color, 'sol'); c(L.hemi.color, 'hc'); c(W.skyU.nuv.value, 'nuv'); W.skyU.fecha.value = b === LUZ.chuva ? k : 0; L.sun.intensity = m(a.si, b?.si); L.hemi.intensity = m(a.hi, b?.hi); sd.copy(a.dir); sunU.value.copy(a.dir); SOL.value.copy(a.dir); SOLC.value.copy(L.sun.color).multiplyScalar(m(1, b === LUZ.chuva ? .35 : 1)); S.fog.near = m(a.n, b?.n); S.fog.far = m(a.f, b?.f) * clamp(G.distancia, .5, 1.3); LF.sun.color.copy(L.sun.color); LF.hemi.color.copy(L.hemi.color); LF.sun.intensity = L.sun.intensity * .8; LF.hemi.intensity = L.hemi.intensity; }
 
 // ---------- qualidade ----------
 let sombraQ = '';
+const pos = new Pos(R);
 function qualidade() {
   const q = G.qualidade; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * G.escala * auto); R.setSize(innerWidth, innerHeight, false); cam.aspect = camF.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); camF.updateProjectionMatrix();
-  W.view = (q === 'alto' ? 1300 : q === 'medio' ? 950 : 700) * G.distancia; W.grassR = q === 'alto' ? 55 : q === 'medio' ? 34 : 0; W.gp = { x: 1e9, z: 1e9 };
+  W.view = (q === 'alto' ? 1300 : q === 'medio' ? 950 : 700) * G.distancia; W.grassR = q === 'alto' ? 64 : q === 'medio' ? 36 : 0; if (W.relva) W.relva.p.x = 1e9; pos.ajusta(q === 'alto' ? 2 : q === 'medio' ? 1 : 0);
   const s = G.sombras; if (s !== sombraQ) { sombraQ = s; L.sun.castShadow = s !== 'off'; const n = s === 'alta' ? 2048 : 1024, r = s === 'alta' ? 55 : 42; L.sun.shadow.mapSize.set(n, n); L.sun.shadow.map?.dispose(); L.sun.shadow.map = null; Object.assign(L.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r }); L.sun.shadow.camera.updateProjectionMatrix(); L.sun.shadow.normalBias = r / n * 1.6; L.r = r; L.n = n; }
 }
 addEventListener('resize', qualidade); onSettings(() => { qualidade(); audio.volumes(settings.audio); });
@@ -80,7 +82,7 @@ const esperaFoto = []; const prever = (id, c) => { if (!pronto) return esperaFot
 function aerea(px, casas) { // câmera inclinada; a imagem é esticada para o chão bater com as coordenadas do mapa
   const vis = [], G_ = W.group, th = .56, cs = Math.cos(th), sn = Math.sin(th), o = new THREE.OrthographicCamera(-2000, 2000, 2000 * cs, -2000 * cs, 10, 12000), fogo = [S.fog.near, S.fog.far], mats = [];
   G_.traverse(m => { if (m.isMesh) { vis.push([m, m.visible]); m.visible = true; } }); const off = m => { if (m) m.visible = false; };
-  for (const c of W.chunks) off(c.far); for (const q of W.sites) { off(q.far); off(q.inn); off(q.sg); } off(W.clouds); off(W.grass); off(W.peb); const ceu = S.children.filter(m => m !== G_ && !m.isLight).map(m => [m, m.visible]); ceu.forEach(([m]) => { m.visible = false; });
+  for (const c of W.chunks) off(c.far); for (const q of W.sites) { off(q.far); off(q.inn); off(q.sg); } off(W.relva.perto); off(W.relva.longe); off(W.relva.pedras); const ceu = S.children.filter(m => m !== G_ && !m.isLight).map(m => [m, m.visible]); ceu.forEach(([m]) => { m.visible = false; });
   for (const q of W.sites) if (!q.arena) { const y = W.height(q.x, q.z), m = q.near.matrix; mats.push(q.near); m.makeTranslation(q.x, y, q.z).multiply(M4.makeScale(casas, casas * 1.15, casas)).multiply(new THREE.Matrix4().makeTranslation(-q.x, -y, -q.z)); q.near.matrixWorldNeedsUpdate = true; q.near.frustumCulled = false; }
   luz(LUZ.dia); S.fog.near = 1e6; S.fog.far = 2e6; const D = new THREE.Vector3(-1, .82, .35).normalize(), sc = L.sun.shadow.camera; L.sun.castShadow = true; L.sun.shadow.mapSize.set(4096, 4096); L.sun.shadow.map?.dispose(); L.sun.shadow.map = null; Object.assign(sc, { left: -2300, right: 2300, top: 2300, bottom: -2300, far: 9000 }); sc.updateProjectionMatrix(); L.sun.target.position.set(0, 0, 0); L.sun.position.copy(D).multiplyScalar(4000); L.sun.shadow.normalBias = 1; L.sun.target.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
   o.position.set(0, 6000 * cs, 6000 * sn); o.lookAt(0, 0, 0); o.updateMatrixWorld(); R.setPixelRatio(1); R.setSize(px, px, false); R.setClearColor(0xc98f52, 1); R.clear(); R.render(S, o); const c = document.createElement('canvas'); c.width = c.height = px; c.getContext('2d').drawImage(cv, 0, 0, px, px);
@@ -139,16 +141,16 @@ function quadro(agora) {
   if (jogo && !pausado && !TESTE && (!lim || lim > 60)) { lento = fps < 55 ? lento + dt : Math.max(0, lento - dt * 2); if (lento > 4 && auto > .65) { auto -= .12; lento = 0; qualidade(); } }
 }
 function passo(dt) {
-  tempo += dt; R.info.reset(); if (jogo) {
+  tempo += dt; TEMPO.value = tempo; R.info.reset(); if (jogo) {
     const d = pausado ? 0 : dt; if (d) { M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(M4); jg.update(d); if (!jogo) return; jogo.update(d, cam.position, fr); } if (jogo.t < 0) abertura(); else if (!ab.hidden) fechaAbertura(); jg.camera(Math.max(d, 1e-4)); hud.update(jg.estado(fps), d); if (jg.abreMapa) papel.atualizar(jg.s, d);
     if (rede && !rede.morta && (enviar += dt) > .05) { enviar = 0; if (rede.host) { for (const a of jogo.atores) if (a.peer && a !== jogo.eu) rede.para(a.peer, { k: 'st', d: jogo.retrato(a) }, true); } else rede.paraHost({ k: 'eu', d: jogo.meu() }, true); }
     const p = cam.position, z = jogo.z, longe = p.z > 3000, bd = z && !longe ? Math.hypot(p.x - z.x, p.z - z.z) - z.r : -1e9, in_ = bd > 0 && jogo.t > 0; chuva = damp(chuva, in_ ? 1 : 0, 1.6, d || 1e-4); if (chuva < .002) chuva = 0; luz(LUZ.dia, LUZ.chuva, chuva); fx.zone(longe || jogo.t < 0 ? null : z, p, in_, d);
     if ((bordaT += d) > .25) { bordaT = 0; const q = { x: p.x, y: p.y - 1, z: p.z }; dentroCasa = longe || W.ceiling(q, 1.2) < p.y + 6; } audio.ouvinte(p.x, p.y, p.z, cam.rotation.y); const v = jogo.eu.cav !== null ? jogo.cavalos[jogo.eu.cav].vel : 0; audio.ambiente({ vento: longe ? .1 : .4 + chuva * .3, galope: clamp((v - 4) / 10, 0, 1), interior: dentroCasa, noite: 0, chuva: in_ ? 1 : clamp(1 + bd / 240, 0, 1), dentro: in_, cx: z?.x || 0, cz: z?.z || 0 }); if (in_ && jogo.vivo(jogo.eu) && Math.random() < d * 5) audio.tocar('pingo', { vol: .35 }); if (longe && chuva) chuva = 0; fx.update(d, p, W, audio);
   } else { quadroMenu(dt, tempo); fx.update(dt, cam.position, W, audio); chuva = 0; }
-  audio.tick(dt); W.update(cam.position); sombra(); if (maq && jogo?.t < 0) { if (++maq.n % 20 !== 1 && maq.n > 3) { R.shadowMap.needsUpdate = false; R.clear(); R.render(maq.S, maq.cam); return; } R.shadowMap.needsUpdate = true; R.clear(); R.render(S, cam); R.clear(); R.render(maq.S, maq.cam); return; } R.clear(); R.render(S, cam); if (jogo && F.visible) { Q.copy(cam.quaternion).invert(); LF.sun.position.copy(sd).applyQuaternion(Q); LF.hemi.position.set(0, 1, 0).applyQuaternion(Q); R.shadowMap.needsUpdate = false; camF.fov = 58 + (settings.camera.fov1 - 75) * .25; camF.updateProjectionMatrix(); R.clearDepth(); R.render(F, camF); }
+  audio.tick(dt); W.update(cam.position); sombra(); if (maq && jogo?.t < 0) { if (++maq.n % 20 !== 1 && maq.n > 3) { R.shadowMap.needsUpdate = false; R.clear(); R.render(maq.S, maq.cam); return; } R.shadowMap.needsUpdate = true; R.clear(); R.render(S, cam); R.clear(); R.render(maq.S, maq.cam); return; } pos.comeca(); R.clear(); R.render(S, cam); if (jogo && F.visible) { Q.copy(cam.quaternion).invert(); LF.sun.position.copy(sd).applyQuaternion(Q); LF.hemi.position.set(0, 1, 0).applyQuaternion(Q); R.shadowMap.needsUpdate = false; camF.fov = 58 + (settings.camera.fov1 - 75) * .25; camF.updateProjectionMatrix(); const gl = R.getContext(); gl.depthRange(0, .02); R.render(F, camF); gl.depthRange(0, 1); } pos.fim(cam, sd, L.sun.color, chuva);
 }
 (async () => {
-  menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; await loadAssets(MODEL_FILES, './assets/', () => menu.loading('Selando os cavalos', .02 + ++n / MODEL_FILES.length * .28));
+  menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; const mais = () => menu.loading('Selando os cavalos', .02 + ++n / (MODEL_FILES.length + 12) * .28); await Promise.all([loadAssets(MODEL_FILES, './assets/', mais), texturas('./assets/tex/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, mais)]);
   for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); await document.fonts?.load('30px Bevan').catch(() => 0); papel = new Papel(W, aerea); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); await R.compileAsync?.(S, cam).catch(() => 0); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
   if (TESTE) { globalThis.J = { comecar, encerrar, menu, account, audio, R, get med() { return med; }, zera() { med = { n: 0, cpu: 0, max: 0 }; }, passo, prontoo: 1 }; }
 })().catch(e => { console.error(e); menu.loading('Não deu para carregar o jogo. Recarregue a página.', .5); });
