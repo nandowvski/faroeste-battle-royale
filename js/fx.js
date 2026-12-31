@@ -1,5 +1,6 @@
 // Efeitos: fumaça, poeira, faíscas, rastro das balas, chuva tóxica, parede da zona e fenos rolando.
 import { THREE, G, MAT, DET } from './geo.js';
+import { HALF } from './world.js';
 import { sunU } from './render.js';
 import { clamp, rng, damp } from './util.js';
 const V = new THREE.Vector3(), W2 = new THREE.Vector3();
@@ -83,7 +84,7 @@ export class FX {
     this.bm = new THREE.Mesh(bg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: this.bU, vertexShader: `attribute vec3 b,k; varying vec2 u; void main(){ vec4 A=viewMatrix*vec4(position,1.), B=viewMatrix*vec4(b,1.); vec3 d=normalize(B.xyz-A.xyz), s=normalize(cross(d,normalize(A.xyz))); vec3 p=mix(A.xyz,B.xyz,k.y)+s*k.x*k.z*7.; u=vec2(k.x,k.z); gl_Position=projectionMatrix*vec4(p,1.); }`, fragmentShader: `uniform float f; varying vec2 u; void main(){ float x=abs(u.x), c=smoothstep(.16,.05,x)*min(1.,.4+u.y), h=pow(1.-x,3.); gl_FragColor=vec4((vec3(5.5,7.5,5.2)*c+vec3(.35,1.05,.30)*h*u.y)*f,1.); }` })); this.bm.frustumCulled = false; this.bm.visible = false; this.bm.renderOrder = 3; scene.add(this.bm); this.bT = 3; this.bV = 0; this.clarao = 0;
   }
   raio(z, cam, world, audio) {
-    const R = (a, b) => a + Math.random() * (b - a); let x, y0, zz, i = 0; do { const a = R(0, 6.283), d = R(110, 520); x = cam.x + Math.cos(a) * d; zz = cam.z + Math.sin(a) * d; } while (++i < 14 && Math.hypot(x - z.x, zz - z.z) < z.r + 25); y0 = world ? world.height(clamp(x, -1999, 1999), clamp(zz, -1999, 1999)) : 0; let n = 0; const M = 260;
+    const R = (a, b) => a + Math.random() * (b - a); let x, y0, zz, i = 0; do { const a = R(0, 6.283), d = R(110, 520); x = cam.x + Math.cos(a) * d; zz = cam.z + Math.sin(a) * d; } while (++i < 14 && Math.hypot(x - z.x, zz - z.z) < z.r + 25); y0 = world ? world.height(clamp(x, 1 - HALF, HALF - 1), clamp(zz, 1 - HALF, HALF - 1)) : 0; let n = 0; const M = 260;
     const seg = (a, b, w) => { if (n >= M) return; for (const [q, [u, v]] of [[-1, 0], [1, 0], [1, 1], [-1, 1]].entries()) { const o = (n * 4 + q) * 3; this.bA.set(a, o); this.bB.set(b, o); this.bK[o] = u; this.bK[o + 1] = v; this.bK[o + 2] = w; } n++; };
     const ramo = (p, alvo, w, passos, niv) => { let a = p; for (let k = 1; k <= passos; k++) { const u = k / passos, e = 34 * w * (1 - u * .5) * (k < passos ? 1 : 0), b = [p[0] + (alvo[0] - p[0]) * u + R(-e, e), p[1] + (alvo[1] - p[1]) * u + R(-e, e) * .3, p[2] + (alvo[2] - p[2]) * u + R(-e, e)]; seg(a, b, w * (1 - u * (niv ? .8 : .25))); if (niv < 2 && Math.random() < (niv ? .13 : .26)) { const l = R(30, 110) * w, g = R(0, 6.283); ramo(b, [b[0] + Math.cos(g) * l, b[1] - R(.4, 1.3) * l, b[2] + Math.sin(g) * l], w * .45, 7, niv + 1); } a = b; } };
     ramo([x + R(-60, 60), y0 + R(300, 380), zz + R(-60, 60)], [x, y0, zz], 1, 26, 0); const q = this.bm.geometry; q.setDrawRange(0, n * 6); for (const k of ['position', 'b', 'k']) q.attributes[k].needsUpdate = true; this.bV = .55; const d = Math.hypot(x - cam.x, zz - cam.z); this.trov = d / 340 * .6; this.trovP = [x, y0 + 30, zz, d];
