@@ -24,6 +24,9 @@ const P = {
   sala: '<path d="M4 21V9l8-6 8 6v12zM8 21v-9h8v9M8 15h8M8 18h8"/>',
   caveira: '<path d="M12 2C6.500 2 3.500 5.500 3.500 10c0 3 1.500 4.500 3 5.500V20h3v-2h1.500v2h2v-2h1.500v2h3v-4.500c1.500-1 3-2.500 3-5.500 0-4.500-3-8-8.500-8zM8.300 9a2 2 0 110 4 2 2 0 010-4zm7.400 0a2 2 0 110 4 2 2 0 010-4z" fill="currentColor" fill-rule="evenodd" stroke="none"/>',
   gota: '<path d="M12 3s6.500 7.500 6.500 12a6.500 6.500 0 01-13 0C5.500 10.500 12 3 12 3z" fill="currentColor"/>',
+  coracao: '<path d="M12 21C5 15.500 2.500 12 2.500 8.300A5 5 0 0112 6a5 5 0 019.500 2.300C21.500 12 19 15.500 12 21z" fill="currentColor"/>',
+  recarga: '<path d="M5 21v-9c0-2.500 1-4.500 2-6 1 1.500 2 3.500 2 6v9zM10.500 21v-9c0-2.500 1-4.500 2-6 1 1.500 2 3.500 2 6v9zM16 21v-9c0-2.500 1-4.500 2-6 1 1.500 2 3.500 2 6v9z" fill="currentColor" stroke="none"/>',
+  folego: '<path d="M2 9h11a3 3 0 10-3-3M2 13h16a3 3 0 11-3 3M2 17h8a2.500 2.500 0 11-2.500 2.500"/>',
   bota: '<path d="M7 3h7v10l6 3v4H5v-6z" fill="currentColor"/>',
   cavalo: '<path d="M6 21l1-7-3-1 2-5 5-3V2l3 3c4 2 5 8 5 16h-8c0-4 4-5 3-9-1 3-4 3-4 6z"/>',
   escudo: '<path d="M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5z"/>', raio: '<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="currentColor"/>',
@@ -33,6 +36,7 @@ const P = {
   casa: '<path d="M3 11l9-7 9 7M5 10v11h14V10M10 21v-6h4v6"/>',
   rio: '<path d="M2 9c3-3 5 3 8 0s5 3 8 0l4-1M2 16c3-3 5 3 8 0s5 3 8 0l4-1"/>',
   montanha: '<path d="M2 20l7-13 4 7 3-4 6 10z"/>', cacto: '<path d="M10 22V4a2 2 0 014 0v18M10 14H7a2 2 0 01-2-2V8M14 11h3a2 2 0 002-2V6"/>',
+  maos: '<g stroke="none" fill="currentColor"><g id="hf" transform="rotate(16 8 15)"><rect x="3.600" y="10.500" width="7.800" height="9.500" rx="2.600"/><rect x="3.600" y="5.600" width="1.700" height="8" rx=".85"/><rect x="5.650" y="4" width="1.700" height="9" rx=".85"/><rect x="7.700" y="4.200" width="1.700" height="9" rx=".85"/><rect x="9.750" y="5.800" width="1.650" height="8" rx=".82"/><rect x="1.300" y="10.600" width="1.700" height="5.600" rx=".85" transform="rotate(-32 2 16)"/><rect x="5" y="18.500" width="5" height="4.500"/></g><g transform="matrix(-1 0 0 1 24 0) rotate(16 8 15)" opacity=".72"><rect x="3.600" y="10.500" width="7.800" height="9.500" rx="2.600"/><rect x="3.600" y="5.600" width="1.700" height="8" rx=".85"/><rect x="5.650" y="4" width="1.700" height="9" rx=".85"/><rect x="7.700" y="4.200" width="1.700" height="9" rx=".85"/><rect x="9.750" y="5.800" width="1.650" height="8" rx=".82"/><rect x="1.300" y="10.600" width="1.700" height="5.600" rx=".85" transform="rotate(-32 2 16)"/><rect x="5" y="18.500" width="5" height="4.500"/></g></g><path d="M12 .8v2M8.300 1.300l.7 1.700M15.700 1.300l-.7 1.700" stroke-width="1.200"/>',
   estrada: '<path d="M2 12h4M10 12h4M18 12h4"/>',
 };
 export const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
@@ -44,8 +48,10 @@ export const ITENS = {
   revolver: arma(R(32, 24, 28, 5, '#8d8b92') + R(56, 21, 3, 3, '#8d8b92'), R(20, 22, 16, 11, '#6e6c72', 3) + R(24, 24, 9, 7, '#a7a5ab', 2) + '<path d="M27 33q2 9 9 2" fill="none" stroke="#8d8b92" stroke-width="2"/>', '<path d="M21 28L10 47q4 5 10 2l8-17z" fill="#8a4626"/>'),
   rifle: longa('#8d8b92', R(33, 35, 7, 10, '#3f3d44')),
   winchester: longa('#8d8b92', R(36, 30, 14, 5, '#a8652f') + '<path d="M26 35q0 9 10 5" fill="none" stroke="#c9a04a" stroke-width="2.500"/>'),
+  escopeta: arma(R(30, 25.500, 32, 3.200, '#8d8b92') + R(30, 29.500, 32, 3.200, '#6e6c72') + R(34, 32.500, 15, 4, '#8a4626', 2), R(20, 25, 13, 10, '#5b5a60', 2) + '<path d="M21 35q2 6 9 0" fill="none" stroke="#c9a04a" stroke-width="2"/>', '<path d="M21 27L2 34v10l8-1 12-8z" fill="#8a4626"/>'),
   dinamite: `<g transform="rotate(20 32 32)">${R(20, 20, 8, 34, '#b23a2c', 3)}${R(29, 18, 8, 36, '#cc4a36', 3)}${R(38, 20, 8, 34, '#a33326', 3)}${R(19, 32, 28, 6, '#d8b56a')}<path d="M33 18q0-10 10-10" stroke="#5a4a3a" stroke-width="2" fill="none"/><circle cx="45" cy="8" r="3.500" fill="#ffc14a"/></g>`,
   cantil: `${R(27, 9, 10, 9, '#5b5a60', 2)}<circle cx="32" cy="37" r="20" fill="#8a4a2a"/><circle cx="32" cy="37" r="14" fill="#a35c34"/><path d="M14 30q18-22 36 0" stroke="#4a2a1a" stroke-width="3" fill="none"/><path d="M14 40h36" stroke="#5a301c" stroke-width="4"/>`,
+  bife: '<path d="M10 38C5 26 14 12 29 10c13-2 26 6 27 20 1 12-8 15-15 16-6 1-8 8-16 8-8 0-13-8-15-16z" fill="#f3dfc0" stroke="#8a4a34" stroke-width="2"/><path d="M15 37c-4-9 3-20 15-22 11-1.500 21 5 21.500 15.500.5 8-6 10.500-12 11.500-7 1-8 7-14.500 7.500-5 .3-8.500-6-10-12.500z" fill="#b5402e"/><path d="M20 33c1-7 6-11 13-12M27 41c3-5 8-7 14-8M38 24c3 .5 5 2 6 4" stroke="#de8672" stroke-width="2.500" fill="none" stroke-linecap="round"/><circle cx="25" cy="31" r="5" fill="#fff6e4" stroke="#d8b78e" stroke-width="1.500"/><circle cx="25" cy="31" r="2" fill="#d99a80"/>',
   bandagem: `<g transform="rotate(45 32 32)">${R(6, 24, 52, 16, '#e8b79a', 8)}</g><g transform="rotate(-45 32 32)">${R(6, 24, 52, 16, '#f0c6aa', 8)}${R(23, 25, 18, 14, '#d98a76', 2)}</g>`,
 };
 export const item = n => `<svg viewBox="0 0 64 64">${ITENS[n] || ''}</svg>`;

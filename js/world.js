@@ -172,11 +172,13 @@ export class World {
       const key = m.in ? Math.floor(m.x / 800) + ',' + Math.floor(m.z / 800) : 'edge' + Math.floor(Math.atan2(m.z, m.x) * 1.5); let g = groups.get(key); if (!g) groups.set(key, g = new G(r)); g.jit = .04; g.kind = .5;
       const seg = m.R > 60 ? 14 : 11, y = this.height(clamp(m.x, -1999, 1999), clamp(m.z, -1999, 1999)) - (m.in ? 5 : 30), off = Array.from({ length: seg }, () => r.range(.8, 1.15)); m.y = y;
       const ring = (k, yy, col) => ({ k, yy, col }), H = m.h, C1 = 0xc4613e, C2 = 0xb04f35, C3 = 0xd27a4e, C4 = 0x9c4430;
-      const rs = [ring(1.62, 0, 0xcf7f4c), ring(1.34, H * .16, C2), ring(1.12, H * .3, C1), ring(1, H * .34, C4), ring(.97, H * .5, C1), ring(.99, H * .53, C2), ring(.93, H * .72, C3), ring(.95, H * .75, C1), ring(.88, H * .97, C3), ring(.8, H, 0xd89058)];
+      const rs = [ring(m.in ? 1.5 : 1.62, 0, 0xcf7f4c), ring(1.34, H * .16, C2), ring(1.12, H * .3, C1), ring(1, H * .34, C4), ring(.97, H * .5, C1), ring(.99, H * .53, C2), ring(.93, H * .72, C3), ring(.95, H * .75, C1), ring(.88, H * .97, C3), ring(.8, H, 0xd89058)];
       const P = rs.map((q, ri) => Array.from({ length: seg }, (_, s) => { const a = s / seg * TAU, k = q.k * lerp(1, off[s], .9) * (1 + (r() - .5) * .07); return [m.x + Math.cos(a) * m.R * k, y + q.yy + (ri > 7 ? (r() - .5) * H * .05 : 0), m.z + Math.sin(a) * m.R * k]; }));
+      let pr = null; if (m.in) { // o pé da rocha desce até o chão em volta, mesmo na encosta, e a colisão segue o contorno
+        pr = []; for (let s = 0; s < seg; s++) { const p = P[0][s], q = P[1][s], g0 = this.height(p[0], p[2]), g1 = this.height(q[0], q[2]); p[1] = g0 - 3; q[1] = Math.max(q[1], g1 + 2.5); const t = clamp(3.4 / (q[1] - p[1]), 0, 1); pr.push(lerp(Math.hypot(p[0] - m.x, p[2] - m.z), Math.hypot(q[0] - m.x, q[2] - m.z), t)); if (P[2][s][1] < q[1] + 1) P[2][s][1] = q[1] + 1; if (P[3][s][1] < P[2][s][1] + .5) P[3][s][1] = P[2][s][1] + .5; } m.pr = pr; }
       for (let i = 0; i < rs.length - 1; i++) for (let s = 0; s < seg; s++) { const t = (s + 1) % seg, k = g.j(); g.tri(P[i][s], P[i + 1][s], P[i + 1][t], rs[i].col, k); g.tri(P[i][s], P[i + 1][t], P[i][t], rs[i].col, k * .97); }
       const top = P.at(-1), c = [m.x, y + H * 1.01, m.z]; for (let s = 0; s < seg; s++) g.tri(c, top[(s + 1) % seg], top[s], 0xdc9a60);
-      if (m.in) { m.c = m.R * 1.04; this.addCol({ cyl: 1, x: m.x, z: m.z, r: m.R * 1.06, y0: y, y1: y + H * .98, x0: m.x - m.R * 1.06, x1: m.x + m.R * 1.06, z0: m.z - m.R * 1.06, z1: m.z + m.R * 1.06 }); this.addCol({ cyl: 1, x: m.x, z: m.z, r: m.R * 1.3, y0: y, y1: y + H * .18, x0: m.x - m.R * 1.3, x1: m.x + m.R * 1.3, z0: m.z - m.R * 1.3, z1: m.z + m.R * 1.3 }); }
+      if (m.in) { m.c = m.R * 1.04; const M0 = Math.max(...pr); this.addCol({ cyl: 1, x: m.x, z: m.z, r: m.R * 1.06, y0: y - 60, y1: y + H * .98, x0: m.x - m.R * 1.06, x1: m.x + m.R * 1.06, z0: m.z - m.R * 1.06, z1: m.z + m.R * 1.06 }); this.addCol({ cyl: 1, pr, x: m.x, z: m.z, r: m.R * 1.3, y0: y - 60, y1: y + H * .3, x0: m.x - M0, x1: m.x + M0, z0: m.z - M0, z1: m.z + M0 }); }
     }
     for (const g of groups.values()) { const m = World.mesh(g.build(), false); this.group.add(m); }
   }
@@ -201,7 +203,7 @@ export class World {
     for (const b of bins.values()) { const m = World.mesh(b.g.build()); this.group.add(m); this.propCells.push({ x: b.x, z: b.z, m }); }
   }
   riverMesh(mat) { for (const l of RIVER) { const P = [], pts = []; for (let i = 1; i < l.length; i++) { const n = Math.ceil(Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z) / 14); for (let k = 0; k < n; k++) pts.push([lerp(l[i - 1].x, l[i].x, k / n), lerp(l[i - 1].z, l[i].z, k / n)]); } const L = pts.map((p, i) => { const q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(0, i - 1)]; let tx = q[0] - o[0], tz = q[1] - o[1]; const m = Math.hypot(tx, tz) || 1; tx /= m; tz /= m; return [-1, 1].map(s => { const x = p[0] - tz * 46 * s, z = p[1] + tx * 46 * s; return [x, bedRaw(p[0], p[1]), z]; }); }); for (let i = 1; i < L.length; i++) { if (Math.abs(pts[i][0]) > 2050 || Math.abs(pts[i][1]) > 2050) continue; const [a, b] = L[i - 1], [c, d] = L[i]; P.push(...a, ...b, ...c, ...c, ...b, ...d); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const n = new Float32Array(P.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); this.group.add(new THREE.Mesh(g, mat)); } }
-  lakes() { const mat = new THREE.MeshLambertMaterial({ color: 0x5fa3b4, transparent: true, opacity: .82, side: THREE.DoubleSide }); this.riverMesh(mat); for (const l of LAKES) { const m = new THREE.Mesh(new THREE.CircleGeometry(l.r * 1.25, 28).rotateX(-Math.PI / 2), mat); m.position.set(l.x, l.level, l.z); this.group.add(m); } }
+  lakes() { const mat = new THREE.MeshLambertMaterial({ color: 0x6f7560, transparent: true, opacity: .86, side: THREE.DoubleSide }); this.riverMesh(mat); for (const l of LAKES) { const m = new THREE.Mesh(new THREE.CircleGeometry(l.r * 1.25, 28).rotateX(-Math.PI / 2), mat); m.position.set(l.x, l.level, l.z); this.group.add(m); } }
   sky() {
     this.skyU = { top: { value: new THREE.Color(0x3f8fd2) }, mid: { value: new THREE.Color(0x8cc3e6) }, low: { value: new THREE.Color(0xd6c4bf) } };
     const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform vec3 top,mid,low;void main(){float h=normalize(d).y;vec3 c=mix(low,mid,smoothstep(-.02,.16,h));c=mix(c,top,smoothstep(.1,.62,h));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' }));
@@ -239,11 +241,14 @@ export class World {
   near(x, z, r, fn) {
     const S = 16, st = ++this.stamp; for (let i = Math.floor((x - r) / S); i <= Math.floor((x + r) / S); i++) for (let j = Math.floor((z - r) / S); j <= Math.floor((z + r) / S); j++) { const a = this.cells.get(i * 4096 + j); if (a) for (const c of a) if (c.st !== st) { c.st = st; fn(c); } }
   }
+  raioPedra(c, dx, dz) { const n = c.pr.length, u = (Math.atan2(dz, dx) / (Math.PI * 2) + 1) % 1 * n, i = u | 0; return lerp(c.pr[i % n], c.pr[(i + 1) % n], u - i); }
+  // preso embaixo do chão ou dentro de uma rocha?
+  limbo(p) { if (!Number.isFinite(p.x + p.y + p.z)) return true; if (p.z > 3000) return p.y < -3; if (p.y < this.height(p.x, p.z) - .5) return true; for (const m of this.mesaList) if (m.pr) { const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz); if (d < m.R * 1.7 && d < this.raioPedra(m, dx, dz) - .6 && p.y < m.y + m.h * .3) return true; } return false; }
   // empurra um cilindro (raio r, altura h) para fora dos sólidos; degraus até "step" sobem
   collide(p, r, h, step = .45) {
     let hit = false; for (let it = 0; it < 2; it++) this.near(p.x, p.z, r, c => {
       if (p.y + h <= c.y0 + .02 || p.y + step >= c.y1) return;
-      if (c.cyl) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), R = r + c.r; if (d < R && d > 1e-4) { p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; hit = true; } return; }
+      if (c.cyl) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), R = r + (c.pr ? this.raioPedra(c, dx, dz) : c.r); if (d < R && d > 1e-4) { p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; hit = true; } return; }
       const qx = clamp(p.x, c.x0, c.x1), qz = clamp(p.z, c.z0, c.z1), dx = p.x - qx, dz = p.z - qz, d = dx * dx + dz * dz; if (d >= r * r) return; hit = true;
       if (d > 1e-8) { const l = Math.sqrt(d), k = r / l; p.x = qx + dx * k; p.z = qz + dz * k; }
       else { const a = p.x - c.x0, b = c.x1 - p.x, e = p.z - c.z0, f = c.z1 - p.z, m = Math.min(a, b, e, f); if (m === a) p.x = c.x0 - r; else if (m === b) p.x = c.x1 + r; else if (m === e) p.z = c.z0 - r; else p.z = c.z1 + r; }

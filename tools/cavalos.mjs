@@ -18,7 +18,10 @@ const headD = sub(.006, U(.014, sub(.012, head, mir(ball(.092, 1.945, -1.083, .0
 const ears = mir(sub(.004, (x, y, z) => cone(.045, 2.03, -.925, .036, .056, 2.185, -.95, .004)(x, y, z + 0) , ell(.052, 2.105, -.985, .016, .06, .03, .1)));
 const legF = mir(U(.03, chain([[.14, 1.1, -.5, .1], [.137, .88, -.5, .074], [.135, .69, -.5, .052]], .03), ell(.135, .625, -.508, .05, .066, .053), chain([[.134, .57, -.503, .041], [.132, .4, -.503, .034], [.132, .23, -.5, .036]], .02), cone(.132, .55, -.478, .022, .132, .22, -.476, .024), ell(.132, .185, -.5, .043, .046, .049), cone(.132, .17, -.51, .038, .132, .075, -.55, .041)));
 const legH = mir(U(.03, chain([[.145, 1.08, .5, .13], [.145, .9, .47, .095], [.142, .72, .54, .057]], .04), ell(.14, .645, .565, .047, .07, .058), cone(.14, .7, .605, .024, .14, .6, .605, .026), chain([[.14, .59, .577, .044], [.14, .4, .592, .037], [.14, .23, .605, .038]], .02), cone(.14, .56, .605, .02, .14, .22, .632, .023), ell(.14, .19, .608, .045, .046, .05), cone(.14, .175, .6, .039, .14, .075, .568, .042)));
-const trunk = U(.05, U(.07, torso, neckS), musc), body = U(.02, U(.035, U(.045, trunk, legF, legH), headD), ears);
+const trunk = U(.05, U(.07, torso, neckS), musc), body0 = U(.02, U(.035, U(.045, trunk, legF, legH), headD), ears);
+// boca: o queixo é uma peça à parte (osso 16) e o beiço de cima tem osso próprio (17)
+const labio = z => 1.652 + .31 * (z + 1.42), bocaJ = (x, y, z) => Math.max((y - labio(z)) * .95, z + 1.245), body = (x, y, z) => z > -1.1 ? body0(x, y, z) : Math.max(body0(x, y, z), -bocaJ(x, y, z)), queixo = and(.004, U(.018, headD, ell(0, 1.635, -1.39, .037, .022, .042)), (x, y, z) => bocaJ(x, y, z) + .0015);
+const headW = (x, y, z) => { const k = st(-1.32, -1.43, z) * st(1.79, 1.72, y); return z < -1.2 && k > .004 ? [[2, 1 - k], [17, k]] : 0; };
 const snap = (f, x, y, z, o) => { for (let i = 0; i < 12; i++) { const d = f(x, y, z) - o; if (Math.abs(d) < .001) break; const g = grad(f, x, y, z, .004); x -= g[0] * d; y -= g[1] * d; z -= g[2] * d; } return [x, y, z]; };
 let seed = 7; const R = () => (seed = Math.imul(seed, 16807) & 0x7fffffff) / 0x7fffffff, rr = (a, b) => a + R() * (b - a);
 // ---------- crina e cauda ----------
@@ -31,7 +34,7 @@ const tail = (() => { const l = []; for (let i = 0; i < 9; i++) { const a = i / 
 const LEA = 0x5f3a26, DK = 0x4a281a, leath = (c, v = .16) => (x, y, z) => H(c).map(q => q * (1 + (noise(x * 30, y * 30, z * 30) - .5) * v * 2));
 const L2 = c => { const v = L(c, 0xe6d6ae, .45).map(q => Math.round(q * 255)); return v[0] << 16 | v[1] << 8 | v[2]; }, slab = (nx, ny, nz, d, w) => { const l = Math.hypot(nx, ny, nz); return (x, y, z) => Math.abs((Math.abs(x) * nx + y * ny + z * nz) / l - d / l) - w; }, plane = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export function horse(o) {
-  const G = [], add = (n, f, col, tris, w, x = {}) => G.push({ n, f, col, tris, w, h: .007, facet: .55, ...x }), W0 = only(0);
+  const G = [], add = (n, f, col, tris, w, x = {}) => G.push({ n, f, col, tris, w, h: .007, facet: .55, ...x }), W0 = only(0), W0c = (x, y, z) => headW(x, y, z) || [[2, 1]];
   const coat = (x, y, z, n) => {
     const v = noise(x * 7, y * 7, z * 7) - .5, v2 = noise(x * 22 + 9, y * 22, z * 22) - .5; let c;
     if (o.spot) {
@@ -46,7 +49,10 @@ export function horse(o) {
     if (z < -1.2) c = L(c, o.muz, st(-1.29, -1.38, z) * .85); if (y > 1.62 && z < -1.41 && Math.hypot(Math.abs(x) - .046, y - 1.702) < .013) c = [.07, .05, .05]; if (y > 2.05 && Math.abs(n[0]) < .75 && n[2] < -.5) c = L(c, o.muz, .6);
     if (Math.hypot(Math.abs(x) - .086, y - 1.945, z + 1.083) < .026) c = L(c, 0x1a1210, .7); const k = 1 + v * .14 + v2 * .09; return c.map(q => q * k);
   };
-  add('corpo', body, coat, o.spot ? 4000 : 4300, bodyW, { h: .0105, bh: .03, facet: .78, jit: .11, crisp: !!o.spot });
+  const carne = (x, y, z, n) => Math.abs(y - labio(z)) < .0045 && z < -1.25 && Math.abs(n[1]) > .7 && Math.abs(x) < .034 ? H(0x9a4c48) : 0;
+  add('queixo', queixo, (x, y, z, n) => carne(x, y, z, n) || coat(x, y, z, n).map(q => q * .9), 230, only(16), { h: .0055, bh: .012, facet: .55, keep: 1 });
+  add('dentes', U(0, box(0, 1.651, -1.412, .021, .013, .007, .003), box(0, 1.655, -1.4, .026, .01, .008, .003)), 0xe2d6b4, 60, W0c, { h: .0035, bh: .008, keep: 1 }); add('dentesb', box(0, 1.65, -1.404, .02, .011, .007, .003), 0xd8caa4, 40, only(16), { h: .0035, bh: .008, keep: 1 });
+  add('corpo', body, (x, y, z, n) => carne(x, y, z, n) || coat(x, y, z, n), o.spot ? 4100 : 4400, (x, y, z) => headW(x, y, z) || bodyW(x, y, z), { h: .0105, bh: .03, facet: .78, jit: .11, crisp: !!o.spot });
   add('olhos', mir(ball(.0835, 1.945, -1.083, .0185)), (x, y, z) => Math.hypot(y - 1.953, z + 1.092) < .0032 ? 0xcfc8bc : 0x140c08, 120, only(2), { h: .004, bh: .01, facet: 0, jit: 0, keep: 1 });
   for (const [n, x, z] of [['fr', .132, -.562], ['tr', .14, .556]]) add('casco' + n, mir((X, Y, Z) => { const t = clamp(Y / .09, 0, 1), c = z - .016 * (1 - t); return Math.max((Math.hypot(X - x, (Z - c) * .92) - mix(.06, .046, t)) * .9, -Y, Y - .088); }), (X, Y, Z) => { const w = o.sock?.some(s => s[0] === Math.sign(X) && !!s[1] === Z < 0); return L(w ? 0x9a8a7c : 0x4a4446, 0x2a2628, noise(X * 20, Y * 60, Z * 20) * .5 + st(.012, 0, Y) * .3); }, 130, (X, Y, Z) => [[(z < 0 ? X > 0 ? 6 : 9 : X > 0 ? 12 : 15), 1]], { h: .006, keep: 1 });
   const hc = (x, y, z) => { const q = noise(x * 60, y * 10, z * 60); return L(o.mane, o.mane2, q * q * 1.4); };

@@ -42,27 +42,29 @@ export function initHud(settings) {
   const canto = el('h-canto', base);
   const cav = el('h-cavalo', canto, ic('cavalo') + '<div class="h-barra"><i></i></div><span></span>');
   const vida = el('h-linha', canto, '<div class="h-hex">✚</div><div class="h-barra vida"><i class="sombra"></i><i></i></div><span></span>');
-  const folego = el('h-linha folego', canto, `<div class="h-hex peq">${ic('bota')}</div><div class="h-barra"><i></i></div>`);
+  const folego = el('h-linha folego', canto, `<div class="h-hex peq">${ic('bota')}</div><div class="h-barra"><i></i><i class="agua"></i></div>`);
   const slotsEl = el('h-slots', canto);
   const municao = el('h-municao', canto, '<b></b><span></span><em></em>');
   const slots = [];
-  const buffs = el('h-buffs', base);
+  const buffs = el('h-bonus', canto);
   const acao = el('h-acao', base, `<div class="h-anel"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17" pathLength="100"/></svg>${ic('gota')}</div><b></b><div class="h-barra"><i></i></div><span></span>`);
   const anelArco = acao.querySelectorAll('circle')[1];
   const dica = el('h-dica', base, '<kbd></kbd><span></span>');
   const fora = el('h-fora', base, '<b>⚠ FORA DA ZONA SEGURA</b><span></span>');
   const duelo = el('h-duelo', base), telando = el('h-pill h-telando', base), aviso = el('h-aviso', base, '<b></b><span></span>');
+  const ficha = el('h-ficha', raiz), premio = el('h-premio', base, `<div>${ic('presente')}</div><b></b><span></span>`); let premioT = 0; ficha.hidden = ficha._h = true;
+  const nomeAlvo = el('h-alvo', raiz); nomeAlvo.hidden = nomeAlvo._h = true;
   const mira = canvas('h-mira', raiz, 120, 120), rx = mira.getContext('2d');
   const marca = el('h-acerto', raiz, '<i></i><i></i><i></i><i></i>');
   const danos = Array.from({ length: 4 }, () => el('h-dano', raiz)); let iDano = 0;
   const nums = Array.from({ length: 10 }, () => el('h-num', raiz)); let iNum = 0;
   
 
-  let mapaAberto = false, ultMini = 0, ultYaw = 9, chaveMira = '', assinatura = {}, avisoT = 0;
+  let mapaAberto = false, ultMini = 0, ultYaw = 9, ultP = '', chaveMira = '', assinatura = {}, avisoT = 0;
   const animar = (e, frames, ms) => { e.getAnimations().forEach(a => a.cancel()); e.animate(frames, { duration: ms, easing: 'ease-out', fill: 'forwards' }); };
   const mudou = (nome, v) => assinatura[nome] === v ? false : (assinatura[nome] = v, true);
 
-  function bussola(yaw) {
+  function bussola(yaw, pings = [], eu) {
     const rumo = ((-yaw * 180 / Math.PI) % 360 + 360) % 360, W = 840, k = W / 140;
     bx.clearRect(0, 0, W, 68); bx.textAlign = 'center'; bx.shadowColor = '#0009'; bx.shadowBlur = 4;
     for (let g = Math.ceil((rumo - 70) / 7.5) * 7.5; g <= rumo + 70; g += 7.5) {
@@ -72,6 +74,8 @@ export function initHud(settings) {
       else bx.fillRect(x - 1, 14, 2, n % 15 ? 9 : 16);
     }
     bx.globalAlpha = .55; bx.fillRect(0, 42, W, 2); bx.globalAlpha = 1;
+    for (const p of pings) { // marcações: losango na direção certa, com a distância
+      let g = Math.atan2(p.x - eu.x, -(p.z - eu.z)) * 180 / Math.PI - rumo; g = ((g + 540) % 360) - 180; const fora = Math.abs(g) > 66, x = W / 2 + Math.max(-66, Math.min(66, g)) * k, c = p.meu ? '#ffd24a' : '#6fe06f'; bx.fillStyle = c; bx.beginPath(); if (fora) { const s = Math.sign(g); bx.moveTo(x + s * 11, 44); bx.lineTo(x - s * 5, 33); bx.lineTo(x - s * 5, 55); } else { bx.moveTo(x, 28); bx.lineTo(x + 9, 40); bx.lineTo(x, 52); bx.lineTo(x - 9, 40); } bx.closePath(); bx.lineWidth = 3; bx.strokeStyle = '#1b120a'; bx.stroke(); bx.fill(); bx.font = '700 19px BSC, sans-serif'; bx.fillText(Math.round(Math.hypot(p.x - eu.x, p.z - eu.z)) + ' m', Math.max(34, Math.min(W - 34, x)), 67); }
     bx.beginPath(); bx.moveTo(W / 2 - 10, 0); bx.lineTo(W / 2 + 10, 0); bx.lineTo(W / 2, 14); bx.fill();
   }
 
@@ -105,10 +109,10 @@ export function initHud(settings) {
   }
 
   function espaco(i) {
-    const e = el('h-slot', slotsEl, '<div></div><b></b><span></span>');
+    const e = el('h-slot', slotsEl, '<div></div><b></b><span></span><em class="h-agua"><i></i></em>');
     e.arte = e.children[0]; e.q = e.children[1]; e.tecla = e.children[2]; e.tecla.textContent = i + 1; return e;
   }
-  for (let i = 0; i < 6; i++) slots.push(espaco(i));
+  for (let i = 0; i < 7; i++) slots.push(espaco(i));
   const nomeArma = sl => [sl.icone, sl.id, sl.tipo].find(v => typeof v === 'string' && ITENS[v.replace(/_rar.$/, '')])?.replace(/_rar.$/, '');
   function arte(e, sl) {
     const i = sl?.icone, chave = !sl ? '' : typeof i === 'object' && i ? sl.id : String(i) + sl.id + sl.tipo;
@@ -119,12 +123,31 @@ export function initHud(settings) {
     else e.arte.innerHTML = item(nomeArma(sl));
   }
 
+  // cursor próprio do inventário: o mouse continua preso ao jogo
+  const cursor = el('h-cursor', raiz, '<svg viewBox="0 0 24 24"><path d="M4 2l15 11-7 1-3 7z" fill="#fff3dc" stroke="#1a100a" stroke-width="1.600"/></svg><u></u>'); let cx = 0, cy = 0, pega = null, aberta = false;
+  function arrasta(dx, dy, clique, seg) {
+    if (ficha._h) return null; if (!aberta) { aberta = true; cx = innerWidth / 2; cy = innerHeight * .7; } cx = Math.max(4, Math.min(innerWidth - 8, cx + dx)); cy = Math.max(4, Math.min(innerHeight - 8, cy + dy)); cursor.style.transform = `translate(${cx}px,${cy}px)`;
+    let q = null; for (const e of ficha.querySelectorAll('[data-slot]')) { const r = e.getBoundingClientRect(), on = cx > r.left && cx < r.right && cy > r.top && cy < r.bottom; if (on) q = +e.dataset.slot; e.classList.toggle('alvo', on); e.classList.toggle('pego', pega?.i === +e.dataset.slot); }
+    if (clique && q !== null && !pega) { pega = { i: q }; const u = cursor.lastChild; u.textContent = ''; const o = ficha.querySelector(`[data-slot="${q}"] u`), c = o.querySelector('canvas'); if (c) { const n = canvas('', u, c.width, c.height); n.getContext('2d').drawImage(c, 0, 0); } else u.innerHTML = o.innerHTML; }
+    if (pega && !seg) { const de = pega.i; pega = null; cursor.lastChild.textContent = ''; if (q !== null && q !== de) return [de, q]; } return null;
+  }
+  function abrirFicha(f) {
+    const ft = q => `<i class="ft" data-f="${q}"></i>`, F = [f.foto, ...f.armas.map(a => a.foto), ...f.gear.map(g => g.foto)], ob = v => String(v).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
+    ficha.innerHTML = `<div class="fi"><header><h2>INVENTÁRIO</h2><span><kbd>${f.tecla}</kbd> fechar</span></header><section class="p">${ft(0)}<b>${ob(f.nome)}</b><em>${f.hp} de vida  ·  ${f.abates} abate${f.abates === 1 ? '' : 's'}</em></section>
+      <section class="a"><h3>ARMAS</h3>${f.armas.map((a, i) => a.vazio ? `<div class="arma vazia"><span>${a.vazio}: vazio</span></div>` : `<div class="arma">${ft(1 + i)}<div><b>${a.nome}</b><small>${a.bonus || 'Munição ' + a.mun}</small></div><dl><dt>Dano</dt><dd>${a.dano}</dd><dt>Cabeça</dt><dd>${a.cabeca}</dd><dt>Tiros/s</dt><dd>${a.cad}</dd></dl></div>`).join('')}
+      <h3>EQUIPAMENTO</h3><div class="eq">${f.gear.map((g, i) => `<div class="${g.txt ? '' : 'vazia'}">${g.foto ? ft(4 + i) : ic(g.ic)}<b>${g.txt ? g.nome : g.tipo}</b><small>${g.txt || 'vazio'}</small></div>`).join('')}</div></section>
+      <section class="t"><h3>SEUS BÔNUS</h3>${f.tot.map(([i, n, v, x]) => `<p class="${v ? 'on' : ''}">${ic(i)}<span>${n}<small>${x}</small></span><b>+${v}%</b></p>`).join('')}<h3>PRÊMIOS POR ABATE</h3>${f.premios.map(p => `<p class="pr ${p.n ? 'on' : ''}">${ic(p.ic)}<span>${p.n ? p.txt : 'Prêmio surpresa ainda não revelado'}</span><b>${p.n}/${p.max}</b></p>`).join('')}</section>
+      <section class="s"><h3>BARRA DE ITENS<small>arraste com o mouse para trocar de lugar</small></h3><div>${f.slots.map((s, i) => `<div data-slot="${i}" class="${s.q ? '' : 'vazia'}"><kbd>${s.tecla}</kbd><u>${s.foto ? ft(F.push(s.foto) - 1) : s.id ? item(s.id) : ''}</u><b>${s.nome}</b><small>${s.txt}</small></div>`).join('')}</div></section></div>`; ficha.append(cursor);
+    for (const e of ficha.querySelectorAll('.ft')) { const c = F[+e.dataset.f]; if (c) { const q = canvas('', e, c.width, c.height); q.getContext('2d').drawImage(c, 0, 0); } }
+  }
+
   function update(s, dt = .016) {
+    if (premioT > 0 && (premioT -= dt) <= 0) premio.classList.remove('on');
     const H = settings.hud, agora = performance.now();
     est(base, '--e', String(H.escala));
     ver(mini, H.minimapa); ver(bus, H.bussola); ver(buffs, H.buffs); ver(fps, H.fps && s.fps != null);
     if (H.minimapa && agora - ultMini >= 33) { ultMini = agora; minimapa(s); }
-    if (H.bussola && Math.abs(s.yaw - ultYaw) > .004) { ultYaw = s.yaw; bussola(s.yaw); }
+    const pgs = H.bussola ? (s.marcas || []).filter(m => m.tipo === 'ping') : [], pk = pgs.map(p => `${Math.round(Math.hypot(p.x - s.x, p.z - s.z))},${Math.round(p.x)}`).join(); if (H.bussola && (Math.abs(s.yaw - ultYaw) > .004 || pk !== ultP)) { ultYaw = s.yaw; ultP = pk; bussola(s.yaw, pgs, s); }
     ver(cam, s.cam); if (s.cam) txt(cam, s.cam);
     txt(vivos, String(s.vivos ?? 0)); txt(abates, String(s.abates ?? 0));
     if (H.fps && s.fps != null) txt(fps, Math.round(s.fps) + ' FPS');
@@ -133,12 +156,13 @@ export function initHud(settings) {
     for (const i of vida.children[1].children) est(i, 'width', p.toFixed(1) + '%');
     est(vida.children[1], '--c', p > 50 ? '#4fc33c' : p > 25 ? '#e0a82a' : '#d8442c'); txt(vida.lastChild, String(Math.ceil(s.hp)));
     est(folego.children[1].firstChild, 'width', Math.round(Math.max(0, Math.min(1, s.stam > 1 ? s.stam / 100 : s.stam)) * 100) + '%');
+    est(folego.children[1].lastChild, 'width', Math.round((s.agua || 0) * 100) + '%');
     ver(cav, s.montado);
-    if (s.montado) { est(cav.children[1].firstChild, 'width', Math.round(Math.max(0, Math.min(100, s.montado.hp))) + '%'); const e = s.montado.espora; txt(cav.lastChild, !e ? '' : typeof e === 'number' ? `Esporas ${Math.ceil(e)}s` : 'Esporas [C]'); }
+    if (s.montado) { est(cav.children[1].firstChild, 'width', Math.round(Math.max(0, Math.min(100, s.montado.hp))) + '%'); txt(cav.lastChild, s.montado.txt || ''); }
 
     let ativo = null;
-    for (let i = 0; i < 6; i++) {
-      const sl = s.slots?.[i], e = slots[i]; arte(e, sl);
+    for (let i = 0; i < 7; i++) {
+      const sl = s.slots?.[i], e = slots[i]; arte(e, sl); const ag = e.lastChild; ver(ag, sl?.cheio !== undefined); if (sl?.cheio !== undefined) { est(ag.firstChild, 'width', Math.round(sl.cheio * 100) + '%'); est(ag.firstChild, 'background', sl.cheio < .34 ? '#e0683a' : '#58b9d6'); }
       const q = sl?.qtd ?? sl?.municao; txt(e.q, sl && q != null ? String(q) : '');
       if (e._on !== !!sl?.ativo) e.classList.toggle('on', e._on = !!sl?.ativo);
       if (sl?.ativo) ativo = sl;
@@ -146,8 +170,7 @@ export function initHud(settings) {
     ver(municao, ativo);
     if (ativo) { txt(municao.children[0], ativo.municao != null ? String(ativo.municao) : ''); txt(municao.children[1], ativo.reserva != null ? '/ ' + ativo.reserva : ''); txt(municao.children[2], ativo.nome || ''); }
 
-    const bf = (s.buffs || []).map(b => b.icone + b.nome + b.txt).join('|');
-    if (mudou('buffs', bf)) { buffs.textContent = ''; for (const b of s.buffs || []) { const e = el('h-buff', buffs, ic(b.icone) || ''); if (!e.firstChild?.childElementCount) e.innerHTML = ic('estrela'); const t = el('', e); el('', t, '', 'b').textContent = b.nome; el('', t, '', 'span').textContent = b.txt || ''; } }
+    const bf = (s.bonus || []).join('|'); if (mudou('buffs', bf)) buffs.innerHTML = (s.bonus || []).map(([i, v, n]) => `<div title="${n}">${ic(i)}</div>`).join('');
 
     const z = s.zona; ver(zona, z && z.tempo != null);
     if (z && z.tempo != null) { txt(zona, (z.fechando ? 'Chuva fechando ' : 'Chuva avança em ') + tempo(z.tempo)); if (zona._f !== !!z.fechando) zona.classList.toggle('alerta', zona._f = !!z.fechando); }
@@ -158,29 +181,31 @@ export function initHud(settings) {
     const a = s.acao; ver(acao, a);
     if (a) {
       const n = a.nome || '';
-      if (mudou('acao', n)) { acao.querySelector('.ic').outerHTML = ic(/cur|band/i.test(n) ? 'mais' : /recarr/i.test(n) ? 'revolver' : 'gota'); acao.children[1].textContent = n; }
+      if (mudou('acao', n)) { acao.querySelector('.ic').outerHTML = ic(/cur|band/i.test(n) ? 'mais' : /recarr/i.test(n) ? 'revolver' : /levant/i.test(n) ? 'maos' : /bife/i.test(n) ? 'bife' : 'gota'); acao.children[1].textContent = n; }
       est(anelArco, 'stroke-dasharray', `${Math.round(a.p * 100)} 100`);
       est(acao.children[2].firstChild, 'width', Math.round(a.p * 100) + '%'); txt(acao.children[3], a.seg != null ? a.seg.toFixed(1) + 's' : '');
     }
     const d = s.dica; ver(dica, d && H.dicas);
     if (d && H.dicas) { ver(dica.firstChild, d.tecla); txt(dica.firstChild, d.tecla || ''); txt(dica.lastChild, d.txt); }
-    ver(duelo, s.duelo); if (s.duelo) txt(duelo, s.duelo.texto);
+    ver(duelo, s.duelo); if (s.duelo) { txt(duelo, s.duelo.texto); if (mudou('duelo', s.duelo.texto)) { duelo.classList.toggle('n', !!s.duelo.n); if (s.duelo.n) animar(duelo, [{ transform: 'translateX(-50%) scale(1.7)', opacity: 0 }, { transform: 'translateX(-50%) scale(1)', opacity: 1 }], 260); } }
     ver(telando, s.telando); if (s.telando) txt(telando, 'Assistindo ' + s.telando);
     if (avisoT > 0 && (avisoT -= dt) <= 0) aviso.classList.remove('on');
 
-    const m = s.mira || { visivel: false, abre: 0 }; ver(mira, m.visivel && !mapaAberto);
+    const m = s.mira || { visivel: false, abre: 0 }; ver(mira, m.visivel && !mapaAberto); ver(nomeAlvo, m.alvo); if (m.alvo) txt(nomeAlvo, m.alvo);
     if (m.visivel) {
-      const cfg = settings.mira, ab = Math.round(Math.max(0, Math.min(1, m.abre)) * 40) / 40, k = `${ab}|${cfg.estilo}|${cfg.cor}|${cfg.tamanho}|${cfg.abertura}|${cfg.espessura}|${cfg.ponto}|${cfg.contorno}|${cfg.opacidade}`;
+      const cfg = m.alvo ? { ...settings.mira, cor: '#ff2f22', opacidade: 1 } : settings.mira, ab = Math.round(Math.max(0, Math.min(1, m.abre)) * 40) / 40, k = `${ab}|${cfg.estilo}|${cfg.cor}|${cfg.tamanho}|${cfg.abertura}|${cfg.espessura}|${cfg.ponto}|${cfg.contorno}|${cfg.opacidade}`;
       if (k !== chaveMira) { chaveMira = k; rx.clearRect(0, 0, 120, 120); desenharMira(rx, 60, 60, cfg, ab); }
     }
+    ver(ficha, s.ficha); if (s.ficha) { const f = s.ficha, k = JSON.stringify(f, (q, v) => q === 'foto' ? undefined : v); if (mudou('ficha', k)) abrirFicha(f); } else { assinatura.ficha = ''; aberta = false; pega = null; cursor.lastChild.textContent = ''; }
     ver(fora, s.fora); if (s.fora) txt(fora.lastChild, `Dano da chuva: -${s.fora}/s`);
     if (chuva._on !== !!s.fora) chuva.classList.toggle('on', chuva._on = !!s.fora);
-    est(sangue, 'opacity', p < 35 && s.hp > 0 ? ((35 - p) / 35).toFixed(2) : '0');
+    est(sangue, 'opacity', p >= 35 || s.hp <= 0 ? '0' : p > 15 ? (.12 + (35 - p) / 20 * .3).toFixed(2) : (.86 + .14 * Math.sin(agora / 170)).toFixed(2));
     for (let i = 0; i < rotulos.length; i++) { const q = s.nomes?.[i], e = rotulos[i]; ver(e, q); if (q) { txt(e.firstChild, q.t); txt(e.lastChild, q.sub || ''); est(e, 'color', q.cor || '#fff'); est(e, 'transform', `translate(${q.x | 0}px,${q.y | 0}px) translate(-50%,-100%)`); est(e, 'opacity', String(q.a ?? 1)); } }
   }
 
   return {
-    show(b) { raiz.hidden = !b; if (!b) { this.mapa(false); ultYaw = 9; for (const e of rotulos) ver(e, false); feed.textContent = ''; aviso.classList.remove('on'); } document.body.classList.toggle('emjogo', !!b); },
+    arrasta,
+    show(b) { raiz.hidden = !b; if (!b) { this.mapa(false); ultYaw = 9; for (const e of rotulos) ver(e, false); feed.textContent = ''; aviso.classList.remove('on'); premio.classList.remove('on'); ver(ficha, false); assinatura.ficha = ''; } document.body.classList.toggle('emjogo', !!b); },
     update,
     killfeed(quem, vitima, arma, meu) {
       const e = el('h-kill' + (meu ? ' meu' : ''), feed, '<b></b><i></i><b></b>'); e.children[0].textContent = quem || ''; e.children[2].textContent = vitima;
@@ -188,6 +213,8 @@ export function initHud(settings) {
       while (feed.children.length > 5) feed.firstChild.remove(); setTimeout(() => e.remove(), 5500);
     },
     aviso(titulo, sub = '', segundos = 3) { aviso.children[0].textContent = titulo; aviso.children[1].textContent = sub; aviso.classList.add('on'); avisoT = segundos; },
+    // prêmio surpresa: a caixa balança e só depois mostra o que tinha dentro
+    premio(texto, icone) { premio.children[0].innerHTML = ic('presente'); premio.children[1].textContent = 'PRÊMIO SURPRESA'; premio.children[2].textContent = '? ? ?'; premio.className = 'h-premio on abrindo'; premioT = 4.6; clearTimeout(this.pt); this.pt = setTimeout(() => { premio.classList.remove('abrindo'); premio.children[0].innerHTML = ic(icone || 'estrela'); premio.children[2].textContent = texto; }, 1300); },
     // anguloRel em radianos: 0 = de frente, positivo = pela direita
     dano(ang) { if (!settings.hud.dano) return; const e = danos[iDano++ % 4]; animar(e, [{ opacity: 1, transform: `rotate(${ang}rad)` }, { opacity: 0, transform: `rotate(${ang}rad)` }], 1100); },
     acerto(cabeca, valor, x, y, matou) {

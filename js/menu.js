@@ -22,9 +22,9 @@ const FILAS = [
   [['ShiftLeft', 1.3], ['IntlBackslash', 1], ...[...'ZXCVBNM'].map(l => ['Key' + l, 1]), ['Comma', 1], ['Period', 1], ['Slash', 1], ['IntlRo', 1], ['ShiftRight', 1.7]],
   [['ControlLeft', 1.5], ['', 1.1], ['AltLeft', 1.2], ['Space', 5.2], ['AltRight', 1.2], ['ControlRight', 1.3], ['ArrowLeft', .875], ['ArrowUp', .875], ['ArrowDown', .875], ['ArrowRight', .875]],
 ];
-const CURTO = { frente: 'Frente', tras: 'Trás', esq: 'Esq.', dir: 'Dir.', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar', recarregar: 'Recar.', cavalo: 'Cavalo', espora: 'Espora', camera: 'Câm.', arma1: 'Arma 1', arma2: 'Arma 2', arma3: 'Arma 3', dinamite: 'Dinam', cantil: 'Cantil', bandagem: 'Band.', mapa: 'Mapa' };
+const CURTO = { frente: 'Frente', tras: 'Trás', esq: 'Esq.', dir: 'Dir.', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar', recarregar: 'Recar.', cavalo: 'Cavalo', espora: 'Galope', empinar: 'Empinar', arma1: 'Espaço 1', arma2: 'Espaço 2', arma3: 'Espaço 3', dinamite: 'Dinam', cantil: 'Cantil', bandagem: 'Band.', bife: 'Bife', mapa: 'Mapa', inventario: 'Itens' };
 const PROIBIDA = c => !c || c === 'Escape' || /^F\d|^Meta|^OS|^ContextMenu|^PrintScreen|^Audio|^Media|^Browser/.test(c);
-const TEC = { frente: 'Andar para frente', tras: 'Andar para trás', esq: 'Andar para a esquerda', dir: 'Andar para a direita', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar / pegar', recarregar: 'Recarregar', cavalo: 'Chamar / montar cavalo', espora: 'Esporas', camera: '1ª / 3ª pessoa', arma1: 'Arma 1', arma2: 'Arma 2', arma3: 'Arma 3', dinamite: 'Dinamite', cantil: 'Cantil', bandagem: 'Bandagem', mapa: 'Mapa' };
+const TEC = { frente: 'Andar para frente', tras: 'Andar para trás', esq: 'Andar para a esquerda', dir: 'Andar para a direita', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar / pegar', recarregar: 'Recarregar', cavalo: 'Chamar / montar cavalo', espora: 'Apressar o cavalo', empinar: 'Empinar o cavalo', arma1: 'Espaço 1', arma2: 'Espaço 2', arma3: 'Espaço 3', dinamite: 'Espaço 4 (dinamite)', cantil: 'Espaço 5 (cantil)', bandagem: 'Espaço 6 (bandagem)', bife: 'Espaço 7 (bife)', mapa: 'Mapa', inventario: 'Inventário' };
 const nomeTecla = c => ({ Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl dir.', AltLeft: 'Alt', AltRight: 'Alt Gr', Backspace: '←', Minus: '-', Equal: '=', BracketLeft: '´', BracketRight: '[', Backslash: ']', Semicolon: 'Ç', Quote: '~', Comma: ',', Period: '.', Slash: ';', IntlRo: '/', IntlBackslash: '\\', Escape: 'Esc', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', CapsLock: 'Caps', Enter: 'Enter', Backquote: "'" })[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num ');
 
 export function initMenu(hooks = {}) {
@@ -34,7 +34,7 @@ export function initMenu(hooks = {}) {
   const [raiz, modalEl, carregEl, toastEl] = ui.children;
   let atual = null, anterior = 'menu', abaLoja = 'destaques', abaCfg = 'conta', selItem = null, capturando = null, abriuEm = 0, sala = null, ultRes = null, toastT = 0, pedindo = false;
   let listaAmigos = null, modoLogin = 'entrar', dentro = false;
-  const op = { modo: 'solo', jogadores: 40, bots: 'completar', online: false };
+  const op = { modo: 'solo', jogadores: 40, bots: 'completar', dif: 'medio', cam: 'tp', online: false };
   const $ = s => raiz.querySelector(s), $$ = s => [...raiz.querySelectorAll(s)];
 
   function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 3200); }
@@ -101,8 +101,8 @@ export function initMenu(hooks = {}) {
       const corpo = `<div class="col-e">${cartao(false, 'alvo', 'JOGAR SOLO', 'Jogue agora mesmo, sem sala.', 'SOLO')}${cartao(true, 'amigos', 'JOGAR ONLINE', 'Jogue com amigos em uma sala.', 'ONLINE')}
         <div class="dupla"><button class="cartao mini" data-a="criar">${ic('mais')}<div><b>CRIAR SALA</b><p>Sala privada com código.</p></div></button><button class="cartao mini" data-a="amigos">${ic('maisAmigo')}<div><b>CONVIDAR AMIGOS</b><p>Chame quem está online.</p></div></button></div></div>
         <div class="col-d ${trava ? 'trava' : ''} ${sala ? 'compacta' : ''}">${topo}<h3>MODO DE EQUIPE</h3>${seg('modo', [['solo', 'Solo'], ['dupla', 'Dupla'], ['trio', 'Trio'], ['esquadrao', 'Esquadrão']], op.modo)}
-        <h3>JOGADORES</h3>${seg('jog', [[50, '50'], [40, '40'], [30, '30']], op.jogadores)}<h3>QUEM JOGA</h3>
-        <div class="opcoes">${[['completar', 'Completar com bots', 'Vagas livres viram bots.'], ['amigos', 'Só com amigos', 'Sem bots, só quem está na sala.'], ['explorar', 'Explorar o mapa sozinho', 'Passeio livre, sem combate nem prêmio.']].map(([k, t, d]) => `<button class="opcao ${op.bots === k ? 'sel' : ''}" data-a="bots" data-v="${k}"><i></i><b>${t}</b><span>${d}</span></button>`).join('')}</div></div>`;
+        <h3>CÂMERA DA PARTIDA (IGUAL PARA TODOS)</h3>${seg('cam', [['fp', '1ª pessoa'], ['tp', '3ª pessoa']], op.cam)}<h3>JOGADORES</h3>${seg('jog', [[50, '50'], [40, '40'], [30, '30']], op.jogadores)}<h3>QUEM JOGA</h3>
+        <div class="opcoes">${[['completar', 'Completar com bots', 'Vagas livres viram bots.'], ['amigos', 'Só com amigos', 'Sem bots, só quem está na sala.'], ['explorar', 'Explorar o mapa sozinho', 'Passeio livre, sem combate nem prêmio.']].map(([k, t, d]) => `<button class="opcao ${op.bots === k ? 'sel' : ''}" data-a="bots" data-v="${k}"><i></i><b>${t}</b><span>${d}</span></button>`).join('')}</div>${op.bots === 'completar' ? `<h3>DIFICULDADE DOS BOTS</h3>${seg('dif', [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']], op.dif)}` : ''}</div>`;
       const rod = sala ? `<button class="bt" data-a="sairSala">Sair da sala</button>${dono ? '<button class="bt ouro" data-a="iniciar">Começar partida</button>' : '<button class="bt ouro" disabled>Aguardando o anfitrião</button>'}`
         : `<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="${on ? 'criar' : 'agora'}">${on ? 'Criar sala' : 'Jogar agora'}</button>`;
       return painel('t-jogar', 'JOGAR', 'Escolha como quer entrar na batalha.', '', corpo, rod);
@@ -251,7 +251,7 @@ export function initMenu(hooks = {}) {
     ml: v => { modoLogin = v; render(); }, olho: (v, b) => { const i = b.parentElement.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; i.focus(); },
     convidado: () => { account.entrarConvidado(); show('menu'); },
     online: v => { op.online = !!v; if (!v && sala) { hooks.sairSala?.(); sala = null; } render(true); },
-    modo: v => { op.modo = v; render(true); }, jog: v => { op.jogadores = +v; render(true); }, bots: v => { op.bots = v; render(true); },
+    modo: v => { op.modo = v; render(true); }, jog: v => { op.jogadores = +v; render(true); }, bots: v => { op.bots = v; render(true); }, dif: v => { op.dif = v; render(true); }, cam: v => { op.cam = v; render(true); },
     agora: () => { const o = { ...op }; hide(); hooks.jogar?.(o); },
     criar: () => tentar(async () => { await criarSala(); if (atual !== 'jogar') ir('jogar'); else render(); }),
     iniciar: () => hooks.iniciarSala?.({ ...op }), sairSala: () => { hooks.sairSala?.(); sala = null; account.status('No menu'); render(); },

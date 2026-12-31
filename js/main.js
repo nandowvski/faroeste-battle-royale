@@ -6,7 +6,7 @@ import { loadAssets } from './assets.js';
 import { MODEL_FILES, itemGeo, weaponGeo, hatGeo } from './models.js';
 import { Rig, HorseRig } from './anim.js';
 import { FX } from './fx.js';
-import { Papel, PW, PH } from './mapa.js';
+import { Papel, PW, PH, medalha } from './mapa.js';
 import { audio } from './audio.js';
 import { settings, onSettings } from './settings.js';
 import { initMenu } from './menu.js';
@@ -67,13 +67,25 @@ function foto(id) {
 }
 const esperaFoto = []; const prever = (id, c) => { if (!pronto) return esperaFoto.push([id, c]); const f = foto(id); c.getContext('2d').clearRect(0, 0, c.width, c.height); c.getContext('2d').drawImage(f, 0, 0, c.width, c.height); };
 
+// ---------- fotografia aérea do mundo, base dos mapas ----------
+function aerea(px, casas) { // câmera inclinada; a imagem é esticada para o chão bater com as coordenadas do mapa
+  const vis = [], G_ = W.group, th = .56, cs = Math.cos(th), sn = Math.sin(th), o = new THREE.OrthographicCamera(-2000, 2000, 2000 * cs, -2000 * cs, 10, 12000), fogo = [S.fog.near, S.fog.far], mats = [];
+  G_.traverse(m => { if (m.isMesh) { vis.push([m, m.visible]); m.visible = true; } }); const off = m => { if (m) m.visible = false; };
+  for (const c of W.chunks) off(c.far); for (const q of W.sites) { off(q.far); off(q.inn); off(q.sg); } off(W.clouds); off(W.grass); off(W.peb); const ceu = S.children.filter(m => m !== G_ && !m.isLight).map(m => [m, m.visible]); ceu.forEach(([m]) => { m.visible = false; });
+  for (const q of W.sites) if (!q.arena) { const y = W.height(q.x, q.z), m = q.near.matrix; mats.push(q.near); m.makeTranslation(q.x, y, q.z).multiply(M4.makeScale(casas, casas * 1.15, casas)).multiply(new THREE.Matrix4().makeTranslation(-q.x, -y, -q.z)); q.near.matrixWorldNeedsUpdate = true; q.near.frustumCulled = false; }
+  luz(LUZ.dia); S.fog.near = 1e6; S.fog.far = 2e6; const D = new THREE.Vector3(-1, .82, .35).normalize(), sc = L.sun.shadow.camera; L.sun.castShadow = true; L.sun.shadow.mapSize.set(4096, 4096); L.sun.shadow.map?.dispose(); L.sun.shadow.map = null; Object.assign(sc, { left: -2300, right: 2300, top: 2300, bottom: -2300, far: 9000 }); sc.updateProjectionMatrix(); L.sun.target.position.set(0, 0, 0); L.sun.position.copy(D).multiplyScalar(4000); L.sun.shadow.normalBias = 1; L.sun.target.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
+  o.position.set(0, 6000 * cs, 6000 * sn); o.lookAt(0, 0, 0); o.updateMatrixWorld(); R.setPixelRatio(1); R.setSize(px, px, false); R.setClearColor(0xc98f52, 1); R.clear(); R.render(S, o); const c = document.createElement('canvas'); c.width = c.height = px; c.getContext('2d').drawImage(cv, 0, 0, px, px);
+  for (const [m, v] of vis) m.visible = v; ceu.forEach(([m, v]) => { m.visible = v; }); for (const m of mats) { m.matrix.identity(); m.matrixWorldNeedsUpdate = true; m.frustumCulled = true; } [S.fog.near, S.fog.far] = fogo; sc.far = 420; sombraQ = ''; qualidade(); return c;
+}
+
 // ---------- mapa que abre a partida ----------
-const ab = document.createElement('div'); ab.id = 'abertura'; ab.hidden = true; ab.innerHTML = '<canvas></canvas><div class="t"><b></b><span></span></div><div class="c"></div>'; const rt = document.createElement('div'); rt.id = 'retomar'; rt.hidden = true; rt.textContent = 'CLIQUE PARA JOGAR'; document.body.append(ab, rt);
+const ab = document.createElement('div'); ab.id = 'abertura'; ab.hidden = true; const rt = document.createElement('div'); rt.id = 'retomar'; rt.hidden = true; rt.textContent = 'CLIQUE PARA JOGAR'; document.body.append(ab, rt);
+ab.innerHTML = `<canvas></canvas><div class="marca-ab"><i>★</i><b>FAROESTE</b><span>BATTLE ROYALE</span><em>MAPA DA REGIÃO</em></div><div class="t"><b></b><span></span></div><div class="leg"><h4>LEGENDA</h4>${[['cidade', 'Cidade'], ['igreja', 'Igreja'], ['saloon', 'Saloon'], ['estande', 'Estande de Tiro'], ['rio', 'Rio'], ['montanha', 'Montanhas']].map(([i, n]) => `<p>${medalha(i)}${n}</p>`).join('')}</div><div class="c"><small>COMEÇA EM</small><b></b></div>`;
 function abertura() {
-  const t = jogo.t; if (t >= 0) { ab.hidden = true; return; } if (ab.hidden) { ab.hidden = false; const c = ab.firstChild; c.width = innerWidth; c.height = innerHeight; const n = jogo.explorar ? 0 : jogo.tamEq; ab.querySelector('b').textContent = n > 1 ? 'SUA EQUIPE COMEÇA AQUI' : 'VOCÊ COMEÇA AQUI'; ab.querySelector('span').textContent = n > 1 ? [jogo.eu, ...jogo.aliados(jogo.eu)].map(a => a.nome).join('  ·  ') : 'O lugar é sorteado. Ninguém vê onde os outros estão.'; }
-  const c = ab.firstChild, x = c.getContext('2d'), u = smooth(-7, -1.2, t), z = lerp(1, 3.2, u), b = papel.base, k = b.width / 4000, e = jogo.eu, H = c.height, s = H / b.height * z, ax = (e.x + 2000) * k, az = (e.z + 2000) * k, cx = lerp(b.width / 2, ax, Math.min(1, u * 1.4)), cz = lerp(b.height / 2, az, Math.min(1, u * 1.4)); x.fillStyle = '#1a110a'; x.fillRect(0, 0, c.width, H); x.save(); x.translate(c.width / 2, H / 2); x.scale(s, s); x.drawImage(b, -cx, -cz); x.restore();
-  const X = c.width / 2 + (ax - cx) * s, Y = H / 2 + (az - cz) * s, p = (t * 1.3 % 1 + 1) % 1; x.strokeStyle = `rgba(190,36,24,${1 - p})`; x.lineWidth = 5; x.beginPath(); x.arc(X, Y, 16 + p * 60, 0, 7); x.stroke(); x.fillStyle = '#c32a1e'; x.strokeStyle = '#fff3d8'; x.lineWidth = 4; x.beginPath(); x.arc(X, Y, 15, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#fff3d8'; x.font = '700 17px BSC,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('★', X, Y + 1);
-  const n = Math.ceil(-t); if (ab.lastChild._n !== n) { ab.lastChild._n = n; ab.lastChild.textContent = n; if (n <= 3) audio.tocar('hover', { vol: 1 }); }
+  const t = jogo.t; if (t >= 0) { ab.hidden = true; return; } const c = ab.firstChild, eq = jogo.explorar ? 1 : jogo.tamEq;
+  if (ab.hidden) { ab.hidden = false; const d = Math.min(devicePixelRatio || 1, 2); c.width = innerWidth * d; c.height = innerHeight * d; ab.querySelector('.t b').textContent = eq > 1 ? 'SUA EQUIPE COMEÇA AQUI' : 'VOCÊ COMEÇA AQUI'; ab.querySelector('.t span').textContent = eq > 1 ? [jogo.eu, ...jogo.aliados(jogo.eu)].map(a => a.nome).join('  ·  ') : 'O lugar é sorteado. Ninguém vê onde os outros estão.'; }
+  papel.abertura(c, t, jogo.eu, smooth(-6.2, -1, t));
+  const n = Math.ceil(-t), e = ab.querySelector('.c b'); if (e._n !== n) { e._n = n; e.textContent = n; if (n <= 3) audio.tocar('contagem'); }
 }
 
 // ---------- partida ----------
@@ -101,11 +113,11 @@ function novaRede() { rede?.sair(); rede = new Rede(cara, {
 const semente = () => TESTE && +new URLSearchParams(location.search).get('seed') || (Math.random() * 2 ** 31 | 0);
 const menu = initMenu({
   prever, som: n => { audio.init(); audio.tocar(n); }, tela: t => { if (t === 'login' || t === 'menu') account.ready; },
-  jogar: op => { if (!pronto) return menu.show('menu'); if (op.online && rede && !rede.morta) return iniciar(op); if (op.bots === 'amigos') { menu.show('jogar'); return menu.toast('Para jogar só com amigos, crie uma sala e chame pelo menos uma pessoa.'); } comecar({ modo: op.modo, jogadores: op.jogadores, bots: op.bots, seed: semente(), eu: 'eu', humanos: [{ peer: 'eu', ...cara() }] }); },
+  jogar: op => { if (!pronto) return menu.show('menu'); if (op.online && rede && !rede.morta) return iniciar(op); if (op.bots === 'amigos') { menu.show('jogar'); return menu.toast('Para jogar só com amigos, crie uma sala e chame pelo menos uma pessoa.'); } comecar({ modo: op.modo, jogadores: op.jogadores, bots: op.bots, dif: op.dif, cam: op.cam, seed: semente(), eu: 'eu', humanos: [{ peer: 'eu', ...cara() }] }); },
   criarSala: async () => { const r = novaRede(); try { return await r.criar(); } catch (e) { rede = null; throw e; } }, entrarSala: async c => { const r = novaRede(); try { await r.entrar(c); } catch (e) { rede = null; throw e; } }, sairSala: () => { rede?.sair(); rede = null; }, iniciarSala: op => iniciar(op),
   voltarAoJogo: () => { pausado = false; if (document.pointerLockElement !== cv) travar(); }, sairDaPartida: () => { encerrar(); rede?.sair(); rede = null; menu.sala(null); audio.musica('menu'); },
 });
-function iniciar(op) { if (!rede?.host || !pronto) return; if (op.bots === 'amigos' && rede.pares.size < 1) return menu.toast('Falta pelo menos um amigo na sala.'); const cfg = { modo: op.modo, jogadores: op.jogadores, bots: op.bots, seed: semente(), humanos: [{ peer: rede.id, ...cara() }, ...[...rede.pares].map(([id, p]) => ({ peer: id, ...p.p }))] }; rede.comecar(cfg); comecar({ ...cfg, eu: rede.id }, rede); }
+function iniciar(op) { if (!rede?.host || !pronto) return; if (op.bots === 'amigos' && rede.pares.size < 1) return menu.toast('Falta pelo menos um amigo na sala.'); const cfg = { modo: op.modo, jogadores: op.jogadores, bots: op.bots, dif: op.dif, cam: op.cam, seed: semente(), humanos: [{ peer: rede.id, ...cara() }, ...[...rede.pares].map(([id, p]) => ({ peer: id, ...p.p }))] }; rede.comecar(cfg); comecar({ ...cfg, eu: rede.id }, rede); }
 
 // ---------- laço ----------
 let ant = performance.now(), enviar = 0, fps = 60, tempo = 0, med = { n: 0, cpu: 0, max: 0 }, lento = 0, bordaT = 0, dentroCasa = false;
@@ -125,7 +137,7 @@ function passo(dt) {
 }
 (async () => {
   menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; await loadAssets(MODEL_FILES, './assets/', () => menu.loading('Selando os cavalos', .02 + ++n / MODEL_FILES.length * .28));
-  for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); papel = new Papel(W); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); await R.compileAsync?.(S, cam).catch(() => 0); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
+  for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); await document.fonts?.load('30px Bevan').catch(() => 0); papel = new Papel(W, aerea); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); await R.compileAsync?.(S, cam).catch(() => 0); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
   if (TESTE) { globalThis.J = { comecar, encerrar, menu, account, audio, R, get med() { return med; }, zera() { med = { n: 0, cpu: 0, max: 0 }; }, passo, prontoo: 1 }; }
 })().catch(e => { console.error(e); menu.loading('Não deu para carregar o jogo. Recarregue a página.', .5); });
 requestAnimationFrame(quadro);

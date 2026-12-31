@@ -4,7 +4,7 @@ import { merge, models } from './assets.js';
 import { CHARMAT } from './render.js';
 import { WEAPONS } from './data.js';
 export const HB = [[-1, 0, .95, 0], [0, 0, .12, 0], [1, 0, .2, 0], [2, 0, .3, 0], [2, .2, .2, 0], [4, 0, -.29, 0], [5, 0, -.26, 0], [2, -.2, .2, 0], [7, 0, -.29, 0], [8, 0, -.26, 0], [0, .095, -.03, 0], [10, 0, -.44, 0], [11, 0, -.42, 0], [0, -.095, -.03, 0], [13, 0, -.44, 0], [14, 0, -.42, 0]];
-export const QB = [[-1, 0, 1.2, 0], [0, 0, .18, -.52], [1, 0, .56, -.42], [0, 0, .16, .72], [0, .13, -.12, -.5], [4, 0, -.46, 0], [5, 0, -.42, 0], [0, -.13, -.12, -.5], [7, 0, -.46, 0], [8, 0, -.42, 0], [0, .14, -.06, .52], [10, 0, -.5, .04], [11, 0, -.44, .05], [0, -.14, -.06, .52], [13, 0, -.5, .04], [14, 0, -.44, .05]];
+export const QB = [[-1, 0, 1.2, 0], [0, 0, .18, -.52], [1, 0, .56, -.42], [0, 0, .16, .72], [0, .13, -.12, -.5], [4, 0, -.46, 0], [5, 0, -.42, 0], [0, -.13, -.12, -.5], [7, 0, -.46, 0], [8, 0, -.42, 0], [0, .14, -.06, .52], [10, 0, -.5, .04], [11, 0, -.44, .05], [0, -.14, -.06, .52], [13, 0, -.5, .04], [14, 0, -.44, .05], [2, 0, -.288, -.245], [2, 0, -.329, -.422]];
 export const MODEL_FILES = ['p_cowboy.bin', 'p_xerife.bin', 'p_foradalei.bin', 'p_cowgirl.bin', 'p_jaqueta.bin', 'p_roupas.bin', 'cavalos.bin', 'itens.bin'];
 export const COATS = { baio: 'Baio', preto: 'Preto', branco: 'Branco', pampa: 'Pampa' };
 const cache = new Map(), memo = (k, f) => { let g = cache.get(k); if (!g) cache.set(k, g = f()); return g; };
@@ -16,11 +16,11 @@ export function charGeo(id, hat, jacket = '', fp = false, gear = '', lod = 0) {
   });
 }
 export const horseGeo = (id, lod = 0) => memo('h' + id + lod, () => merge([{ m: 'cav_' + id + (lod ? '_1' : '') }]));
-export const weaponName = (id, skin) => { const w = WEAPONS[id]; return w.type === 'rev' ? 'rev_' + (w.skin || skin || 'cano_longo') : w.type === 'rifle' ? (w.rare ? 'rifle_raro' : skin === 'dourado' ? 'rifle_dourado' : 'rifle') : w.rare ? 'winchester_rara' : 'winchester'; };
+export const weaponName = (id, skin) => { const w = WEAPONS[id]; return w.type === 'escopeta' ? (w.rare ? 'escopeta_rara' : 'escopeta') : w.type === 'rev' ? 'rev_' + (w.skin || skin || 'cano_longo') : w.type === 'rifle' ? (w.rare ? 'rifle_raro' : skin === 'dourado' ? 'rifle_dourado' : 'rifle') : w.rare ? 'winchester_rara' : 'winchester'; };
 export const itemGeo = (id, lod = 0) => memo('i' + id + lod, () => merge([{ m: id + (lod && models.has(id + '_1') ? '_1' : '') }], false));
 export const weaponGeo = (id, skin, lod = 0) => itemGeo(weaponName(id, skin), lod);
 export const hatGeo = id => memo('ht' + id, () => merge([{ m: 'hat_' + id }], false));
-export const muzzle = { rev: [0, .057, -.36], rifle: [0, .058, -.74], winchester: [0, .06, -.74] };
+export const muzzle = { rev: [0, .057, -.36], rifle: [0, .058, -.74], winchester: [0, .06, -.74], escopeta: [0, .06, -.63] };
 export function skeleton(def) {
   const bones = def.map(([p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; }); def.forEach(([p], i) => { if (p >= 0) bones[p].add(bones[i]); });
   bones[0].updateMatrixWorld(true); return { bones, inv: bones.map(b => b.matrixWorld.clone().invert()) };
