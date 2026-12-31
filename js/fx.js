@@ -6,7 +6,7 @@ export class FX {
   constructor(scene) {
     this.scene = scene; this.t = 0; this.wind = new THREE.Vector3(1.9, 0, .7);
     // ---- partículas (um desenho só) ----
-    const N = this.N = 420, q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]);
+    const N = this.N = 900, q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]);
     this.pA = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage); this.pB = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage); q.setAttribute('a', this.pA); q.setAttribute('b', this.pB); q.instanceCount = 0;
     const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `attribute vec4 a,b; varying vec2 u; varying vec4 c; varying float s; void main(){ u=position.xy; c=b; s=fract(a.x*7.3+a.z*3.1)*6.28; vec4 m=viewMatrix*vec4(a.xyz,1.); float k=cos(s+a.w),l=sin(s+a.w); m.xy+=mat2(k,l,-l,k)*position.xy*abs(a.w); gl_Position=projectionMatrix*m; }`, fragmentShader: `varying vec2 u; varying vec4 c; varying float s; void main(){ float r=length(u), an=atan(u.y,u.x); float e=.82+.12*cos(an*5.+s)+.06*cos(an*9.-s*2.); float al=c.a*smoothstep(e,e-.42,r); if(al<.004)discard; vec3 k=c.rgb*(.86+.22*u.y); gl_FragColor=vec4(k,al); #include <tonemapping_fragment>\n #include <colorspace_fragment>\n}`.replace('); #include', ');\n#include') });
     this.pm = new THREE.Mesh(q, pm); this.pm.frustumCulled = false; this.pm.renderOrder = 5; scene.add(this.pm); this.P = [];
@@ -18,14 +18,14 @@ export class FX {
     this.flash = new THREE.PointLight(0xffb04a, 0, 14, 1.6); scene.add(this.flash);
     this.rain(scene); this.wall(scene); this.weeds(scene);
   }
-  put(x, y, z, o = {}) { if (this.P.length >= this.N) this.P.shift(); this.P.push({ x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, s: o.s || .2, g: o.g ?? .6, gr: o.gr || 0, dr: o.dr ?? 2, c: o.c || [.9, .8, .66], a: o.a ?? .5, l: o.l || .8, t: 0, fl: o.fl || 0 }); }
+  put(x, y, z, o = {}) { if (this.P.length >= this.N) this.P.shift(); this.P.push({ x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, s: o.s || .2, g: o.g ?? .6, gr: o.gr || 0, dr: o.dr ?? 2, c: o.c || [.9, .8, .66], a: o.a ?? .5, l: o.l || .8, t: 0, c2: o.c2, fl: o.fl || 0 }); }
   puff(x, y, z, n, c, sp = 1, s = .16, a = .5, l = .9) { for (let i = 0; i < n; i++) this.put(x, y, z, { vx: (Math.random() - .5) * sp * 2, vy: Math.random() * sp * 1.4, vz: (Math.random() - .5) * sp * 2, s: s * (.6 + Math.random() * .8), g: s * 2.4, c, a, l: l * (.6 + Math.random() * .7) }); }
   dust(x, y, z, k = 1) { this.put(x + (Math.random() - .5) * .3, y + .08, z + (Math.random() - .5) * .3, { vx: (Math.random() - .5) * .7, vy: .35 + Math.random() * .4, vz: (Math.random() - .5) * .7, s: .12 * k, g: .55 * k, c: [.83, .62, .4], a: .3, l: .9 }); }
   impact(x, y, z, kind) {
     if (kind === 'carne') { this.puff(x, y, z, 5, [.45, .07, .05], 1.1, .05, .75, .35); return; }
     const c = kind === 'madeira' ? [.55, .37, .22] : [.8, .6, .39]; this.puff(x, y, z, 7, c, 1.5, .1, .6, .7); for (let i = 0; i < 5; i++) this.put(x, y, z, { vx: (Math.random() - .5) * 5, vy: Math.random() * 4, vz: (Math.random() - .5) * 5, s: .022, g: 0, gr: 9, dr: .4, c: kind === 'madeira' ? [.42, .27, .15] : [.6, .42, .26], a: 1, l: .5 });
   }
-  muzzle(x, y, z, dx, dy, dz, big = 1) {
+  muzzle(x, y, z, dx, dy, dz, big = 1) { this.flash.distance = 14;
     for (let i = 0; i < 4; i++) { const k = .1 + i * .13; this.put(x + dx * k, y + dy * k, z + dz * k, { s: (.1 - i * .018) * big, g: .6, c: [3.2, 1.9, .55], a: .95, l: .05, fl: 1 }); }
     for (let i = 0; i < 6; i++) this.put(x + dx * .1, y + dy * .1, z + dz * .1, { vx: dx * (2 + Math.random() * 4) + (Math.random() - .5), vy: dy * 3 + .4 + Math.random() * .5, vz: dz * (2 + Math.random() * 4) + (Math.random() - .5), s: .05 * big, g: .5 * big, dr: 5, c: [.86, .83, .78], a: .34, l: .9 + Math.random() * .6 });
     this.flash.position.set(x + dx * .3, y + dy * .3, z + dz * .3); this.flash.intensity = 26 * big; this.fl = .05;
@@ -33,7 +33,20 @@ export class FX {
   tracer(ax, ay, az, bx, by, bz, trail = true) { const d = Math.hypot(bx - ax, by - ay, bz - az); if (d < 1) return; if (this.T.length > 48) this.T.shift(); this.T.push({ a: [ax, ay, az], b: [bx, by, bz], d, t: 0, trail }); }
   // vento da corrida: riscos finos que passam ao lado de quem está rápido
   vento(p, dx, dz, v, forca, dt) { this.vt = (this.vt || 0) + dt * (10 + v * 2.4) * forca; while (this.vt > 1) { this.vt -= 1; if (this.V.length > 55) continue; const s = Math.random() < .5 ? -1 : 1, l = s * (1 + Math.random() * 2.6), k = 1 + Math.random() * 8; this.V.push({ x: p.x + dx * k - dz * l, y: p.y + .25 + Math.random() * 2.7, z: p.z + dz * k + dx * l, dx, dz, v: v * .55, c: 1.1 + v * (.1 + Math.random() * .16), t: 0, l: .34 + Math.random() * .22, a: (.2 + Math.random() * .3) * Math.min(1, .35 + forca * .65) }); } }
-  explosion(x, y, z) { for (let i = 0; i < 14; i++) this.put(x, y + .5, z, { vx: (Math.random() - .5) * 11, vy: Math.random() * 8, vz: (Math.random() - .5) * 11, s: .5, g: 3.4, dr: 4, c: [3, 1.35, .32], a: .95, l: .28 + Math.random() * .2, fl: 1 }); for (let i = 0; i < 26; i++) this.put(x, y + .4, z, { vx: (Math.random() - .5) * 12, vy: 1 + Math.random() * 8, vz: (Math.random() - .5) * 12, s: .5, g: 1.9, dr: 3, c: i % 3 ? [.42, .35, .29] : [.8, .6, .4], a: .7, l: 1.6 + Math.random() * 1.6 }); for (let i = 0; i < 22; i++) this.put(x, y + .4, z, { vx: (Math.random() - .5) * 16, vy: 4 + Math.random() * 10, vz: (Math.random() - .5) * 16, s: .06, g: 0, gr: 14, dr: .3, c: [.4, .27, .16], a: 1, l: 1.3 }); this.flash.position.set(x, y + 1.5, z); this.flash.intensity = 260; this.fl = .18; }
+  explosion(x, y, z) { // clarão, bola de fogo que vira fumaça, coluna em cogumelo, onda de poeira, brasas e terra voando
+    const R = (a, b) => a + Math.random() * (b - a), roda = (v) => { const q = Math.random() * 6.283; return [Math.cos(q) * v, Math.sin(q) * v]; };
+    for (let i = 0; i < 3; i++) this.put(x, y + 1.2, z, { s: 3, g: 5, c: [4, 3.2, 1.9], a: .9, l: .13 + i * .04, fl: 1 });
+    for (let i = 0; i < 34; i++) { const [a, b] = roda(R(1, 10)); this.put(x + a * .1, y + R(.4, 1.6), z + b * .1, { vx: a, vy: R(1, 11), vz: b, s: R(.7, 1.3), g: R(1.8, 3.4), dr: 3.4, c: i % 3 ? [3, 1.25, .25] : [3.4, 2.1, .7], c2: [.2, .13, .1], a: .96, l: R(.5, 1.15) }); }
+    for (let i = 0; i < 46; i++) { const h = i / 46, [a, b] = roda(R(.5, 4.2) * (h > .55 ? 1.5 : .6)); this.put(x + a * .3, y + .6 + h * 2, z + b * .3, { vx: a, vy: 3 + h * 9, vz: b, s: R(1, 1.7), g: R(2.4, 4.2), dr: 1.15, c: [.95, .42, .14], c2: h > .5 ? [.36, .32, .29] : [.2, .175, .16], a: .85, l: R(2.6, 5.8) }); }
+    for (let i = 0; i < 44; i++) { const q = i / 44 * 6.283, v = R(17, 27); this.put(x + Math.cos(q), y + .35, z + Math.sin(q), { vx: Math.cos(q) * v, vy: R(.3, 1.8), vz: Math.sin(q) * v, s: R(.7, 1.1), g: R(1.6, 2.8), dr: 2.3, c: [.86, .67, .44], a: .6, l: R(1.3, 2.9) }); }
+    for (let i = 0; i < 46; i++) { const [a, b] = roda(R(4, 20)); this.put(x, y + .8, z, { vx: a, vy: R(5, 19), vz: b, s: R(.04, .1), g: 0, gr: 13, dr: .5, c: [4, 2, .5], c2: [1.6, .35, .08], a: 1, l: R(.9, 2.2) }); }
+    for (let i = 0; i < 34; i++) { const [a, b] = roda(R(3, 13)); this.put(x, y + .4, z, { vx: a, vy: R(6, 16), vz: b, s: R(.07, .2), g: 0, gr: 15, dr: .25, c: [.34, .22, .13], a: 1, l: R(1.2, 2.2) }); }
+    this.flash.position.set(x, y + 2.5, z); this.flash.distance = 60; this.flash.intensity = 1500; this.fl = .5; this.marca(x, y, z);
+  }
+  marca(x, y, z) { // chão queimado
+    if (!this.queima) { const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d'); for (let i = 0; i < 90; i++) { const a = Math.random() * 6.283, d = Math.random() ** .7 * 44, r = 8 + Math.random() * 14, g = k.createRadialGradient(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 0, 64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r); g.addColorStop(0, `rgba(28,18,12,${.42 * (1 - d / 60)})`); g.addColorStop(1, 'rgba(28,18,12,0)'); k.fillStyle = g; k.fillRect(0, 0, 128, 128); } const t = new THREE.CanvasTexture(c), g = new THREE.CircleGeometry(4.6, 24).rotateX(-Math.PI / 2); this.queima = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.visible = false; m.renderOrder = 1; m.userData.t = 0; this.scene.add(m); return m; }); }
+    const m = this.queima.reduce((a, b) => a.userData.t < b.userData.t ? a : b); m.position.set(x, y + .06, z); m.rotation.y = Math.random() * 6; m.userData.t = 40; m.visible = true;
+  }
   // ---- chuva: riscos ao redor da câmera, só fora do círculo seguro ----
   rain(scene) {
     const n = 2600, r = rng(5), P = [], K = []; for (let i = 0; i < n; i++) { const x = r() * 60, y = r() * 26, z = r() * 60, s = r(); for (const k of [-1, 1, 0]) { P.push(x, y, z); K.push(k, s); } }
@@ -66,13 +79,14 @@ export class FX {
   update(dt, cam, world, audio) {
     this.t += dt; const P = this.P, A = this.pA.array, B = this.pB.array; let n = 0;
     for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t >= p.l) { P.splice(i, 1); continue; } }
-    for (const p of P) { const k = Math.exp(-p.dr * dt); p.vx *= k; p.vz *= k; p.vy = p.vy * k - p.gr * dt; p.x += (p.vx + (p.gr || p.fl ? 0 : this.wind.x * .25)) * dt; p.y += p.vy * dt; p.z += (p.vz + (p.gr || p.fl ? 0 : this.wind.z * .25)) * dt; const u = p.t / p.l, o = n++ * 4; A[o] = p.x; A[o + 1] = p.y; A[o + 2] = p.z; A[o + 3] = p.s + p.g * Math.sqrt(u) * (p.fl ? u : 1); B[o] = p.c[0]; B[o + 1] = p.c[1]; B[o + 2] = p.c[2]; B[o + 3] = p.a * (1 - u) * Math.min(1, u * 12 + (p.fl ? 1 : .2)); }
+    for (const p of P) { const k = Math.exp(-p.dr * dt); p.vx *= k; p.vz *= k; p.vy = p.vy * k - p.gr * dt; p.x += (p.vx + (p.gr || p.fl ? 0 : this.wind.x * .25)) * dt; p.y += p.vy * dt; p.z += (p.vz + (p.gr || p.fl ? 0 : this.wind.z * .25)) * dt; const u = p.t / p.l, o = n++ * 4; A[o] = p.x; A[o + 1] = p.y; A[o + 2] = p.z; A[o + 3] = p.s + p.g * Math.sqrt(u) * (p.fl ? u : 1); const cc = p.c2 ? Math.min(1, u * 3.2) : 0; for (let i = 0; i < 3; i++) B[o + i] = p.c2 ? p.c[i] + (p.c2[i] - p.c[i]) * cc : p.c[i]; B[o + 3] = p.a * (1 - u) * Math.min(1, u * 12 + (p.fl ? 1 : .2)); }
     this.pm.geometry.instanceCount = n; this.pm.visible = n > 0; if (n) { this.pA.clearUpdateRanges(); this.pA.addUpdateRange(0, n * 4); this.pB.clearUpdateRanges(); this.pB.addUpdateRange(0, n * 4); this.pA.needsUpdate = this.pB.needsUpdate = true; }
     n = 0; const TA = this.tA.array, TB = this.tB.array; this.T = this.T.filter(t => (t.t += dt) < .7);
     for (const t of this.T) { const h = 1.5 + t.t * 260, L = 14, a = clamp((h - L) / t.d, 0, 1), b = clamp(h / t.d, 0, 1), at = u => t.a.map((v, i) => v + (t.b[i] - v) * u); if (a < 1) { const p = at(a), q = at(b), o = n++ * 4; TA.set([...p, 1], o); TB.set([...q, 1], o); } if (t.trail) { const q = at(b), o = n++ * 4; TA.set([...t.a, .9 * (1 - t.t / .7)], o); TB.set([...q, -1], o); } }
     this.V = this.V.filter(w => (w.t += dt) < w.l); for (const w of this.V) { if (n >= this.M) break; w.x -= w.dx * w.v * dt; w.z -= w.dz * w.v * dt; const o = n++ * 4; TA.set([w.x, w.y, w.z, w.a * Math.sin(w.t / w.l * Math.PI)], o); TB.set([w.x - w.dx * w.c, w.y, w.z - w.dz * w.c, -2], o); }
     this.tm.geometry.instanceCount = n; this.tm.visible = n > 0; if (n) { this.tA.needsUpdate = this.tB.needsUpdate = true; }
-    if (this.fl > 0) { this.fl -= dt; if (this.fl <= 0) this.flash.intensity = 0; }
+    if (this.fl > 0) { this.fl -= dt; if (this.fl <= 0) this.flash.intensity = 0; else if (this.flash.distance > 20) this.flash.intensity = 1500 * (this.fl / .5) ** 2; }
+    if (this.queima) for (const m of this.queima) if (m.visible) { m.userData.t -= dt; m.material.opacity = Math.min(.8, m.userData.t / 8); if (m.userData.t <= 0) m.visible = false; }
     // fenos: nascem contra o vento e rolam pulando
     const gust = 1 + .6 * Math.sin(this.t * .4) + .3 * Math.sin(this.t * 1.3); this.gust = gust; if (world && cam.z < 3000 && this.W.length < 6 && Math.random() < dt * .35) { const a = Math.random() * 6.28, d = 25 + Math.random() * 40, x = cam.x - this.wind.x * 14 + Math.cos(a) * d, z = cam.z - this.wind.z * 14 + Math.sin(a) * d; if (!world.blocked(x, z) && world.waterAt(x, z) < -1e8) this.W.push({ x, y: world.height(x, z) + .5, z, vx: 0, vz: 0, vy: 0, s: .38 + Math.random() * .28, q: new THREE.Quaternion(), life: 50 }); }
     n = 0; const m = this.m4 ||= new THREE.Matrix4(), qd = this.qd ||= new THREE.Quaternion(); this.W = this.W.filter(w => { w.life -= dt; return w.life > 0 && Math.hypot(w.x - cam.x, w.z - cam.z) < 130; });
@@ -80,5 +94,5 @@ export class FX {
       if (sp > .05) { V.set(w.vz, 0, -w.vx).normalize(); qd.setFromAxisAngle(V, sp * dt / w.s); w.q.premultiply(qd); } if (i < 9) { m.compose(V.set(w.x, w.y, w.z), w.q, W2.setScalar(w.s * Math.min(1, w.life))); this.wd.setMatrixAt(n++, m); } audio?.feno('f' + i, w.x, w.y, w.z, sp); });
     this.wd.count = n; if (n) this.wd.instanceMatrix.needsUpdate = true;
   }
-  clear() { this.P.length = this.T.length = this.W.length = 0; }
+  clear() { this.queima?.forEach(m => m.visible = false); this.P.length = this.T.length = this.W.length = 0; }
 }

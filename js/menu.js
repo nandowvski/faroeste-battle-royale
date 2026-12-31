@@ -109,15 +109,14 @@ export function initMenu(hooks = {}) {
     },
     amigos() {
       const l = listaAmigos, amigos = l?.filter(a => a.aceita) || [], pedidos = l?.filter(a => !a.aceita && a.recebido) || [], enviados = l?.filter(a => !a.aceita && !a.recebido) || [];
-      const nav = `<nav class="abas">${[['jogar', 'espadas', 'JOGAR'], ['amigos', 'amigos', 'AMIGOS'], ['configuracoes', 'config', 'CONFIGURAÇÕES']].map(([a, i, t]) => `<button class="${a === 'amigos' ? 'sel' : ''}" data-a="${a}">${ic(i)}${t}</button>`).join('')}<button class="bt rodape-aba" data-a="atualizar">Atualizar lista</button></nav>`;
-      if (!account.user) return painel('t-amigos', 'AMIGOS', 'Veja quem está online e convide para a sala.', '', `${nav.replace(/<button class="bt rodape-aba".*?<\/button>/, '')}<div class="vazio">${ic('amigos', 'grande')}<p>Para ter amigos e receber convites, entre com uma conta.</p><button class="bt ouro" data-a="paraLogin">Entrar ou criar conta</button></div>`, '<button class="bt" data-a="voltar">Fechar</button>');
+      if (!account.user) return painel('t-amigos', 'AMIGOS', 'Veja quem está online e convide para a sala.', '', `<div class="vazio">${ic('amigos', 'grande')}<p>Para ter amigos e receber convites, entre com uma conta.</p><button class="bt ouro" data-a="paraLogin">Entrar ou criar conta</button></div>`, '<button class="bt" data-a="voltar">Fechar</button>');
       const linha = a => { const s = account.online(a.id); return `<li class="${s ? '' : 'off'}"><div class="avatar">${ic('chapeu')}<i></i></div><div class="quem"><b>${esc(a.nick)}</b><span><u></u>${s ? 'Online • ' + esc(s) : 'Offline'}</span></div><em>${ic('escudo')}Nv. ${a.nivel}</em><button class="bt ouro-b" data-a="convidar" data-v="${a.id}" ${s && s !== 'Em partida' ? '' : 'disabled'}>${s === 'Em partida' ? 'Em partida' : ic('maisAmigo') + 'Convidar'}</button><button class="x" data-a="remover" data-v="${a.id}" aria-label="Remover amigo" title="Remover">${ic('x')}</button></li>`; };
       const n = amigos.filter(a => account.online(a.id)).length;
-      const corpo = `${nav}<div class="lista"><h3>AMIGOS</h3><ul>${l === null ? '<li class="info">Carregando…</li>' : amigos.map(linha).join('') || '<li class="info">Você ainda não tem amigos aqui. Adicione pelo nick.</li>'}</ul></div>
+      const corpo = `<div class="lista"><h3>AMIGOS</h3><ul>${l === null ? '<li class="info">Carregando…</li>' : amigos.map(linha).join('') || '<li class="info">Você ainda não tem amigos aqui. Adicione pelo nick.</li>'}</ul></div>
         <div class="lat"><h3>ADICIONAR AMIGO</h3><p class="nota">Digite o nick da pessoa para enviar um pedido. O seu é <b>${esc(account.profile.nick)}</b>.</p><form class="add"><input name="nick" placeholder="Nick do jogador" maxlength="16" spellcheck="false" autocomplete="off"><button class="bt ouro">${ic('maisAmigo')}Adicionar amigo</button></form>
         <h3>PEDIDOS</h3><ul class="pedidos">${pedidos.map(a => `<li><div class="avatar p">${ic('chapeu')}</div><b>${esc(a.nick)}<span>quer ser seu amigo</span></b><button class="redondo" data-a="aceitar" data-v="${a.id}" aria-label="Aceitar">${ic('ok')}</button><button class="redondo" data-a="recusar" data-v="${a.id}" aria-label="Recusar">${ic('x')}</button></li>`).join('')}${enviados.map(a => `<li><div class="avatar p">${ic('chapeu')}</div><b>${esc(a.nick)}<span>pedido enviado</span></b><button class="redondo" data-a="remover" data-v="${a.id}" aria-label="Cancelar pedido">${ic('x')}</button></li>`).join('') || (pedidos.length ? '' : '<li class="info">Nenhum pedido.</li>')}</ul></div>`;
       return painel('t-amigos', 'AMIGOS', 'Veja quem está online e convide para a sala.', `<div class="status"><h3>STATUS GERAL</h3><span><u></u>${n} online</span><small>${amigos.length} amigo${amigos.length === 1 ? '' : 's'}</small></div>`, corpo,
-        `<button class="bt" data-a="voltar">Fechar</button><button class="bt ouro" data-a="convidarTodos" ${n ? '' : 'disabled'}>Convidar todos online</button>`);
+        `<button class="bt" data-a="voltar">Fechar</button><button class="bt" data-a="atualizar">Atualizar lista</button>`);
     },
     loja() {
       const p = account.profile, lv = levelOf(p.xp).lv;
@@ -257,7 +256,7 @@ export function initMenu(hooks = {}) {
     iniciar: () => hooks.iniciarSala?.({ ...op }), sairSala: () => { hooks.sairSala?.(); sala = null; account.status('No menu'); render(); },
     copiar: () => tentar(async () => { await navigator.clipboard.writeText(sala.codigo); }, 'Código copiado.'),
     atualizar: () => { listaAmigos = null; render(true); carregarAmigos(); },
-    convidar: id => convidar([id]), convidarTodos: () => convidar(listaAmigos.filter(a => a.aceita && account.online(a.id) && account.online(a.id) !== 'Em partida').map(a => a.id)),
+    convidar: id => convidar([id]),
     aceitar: async id => { await tentar(() => account.responder(id, true), 'Agora vocês são amigos.'); carregarAmigos(); },
     recusar: async id => { await tentar(() => account.responder(id, false)); carregarAmigos(); },
     remover: async id => { const a = listaAmigos.find(a => a.id === id); if (!await confirmar(a.aceita ? 'Remover amigo' : 'Cancelar pedido', a.nick, a.aceita ? 'Remover' : 'Cancelar pedido', 'Voltar')) return; await tentar(() => account.remover(id)); carregarAmigos(); },

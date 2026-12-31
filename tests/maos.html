@@ -1,0 +1,9 @@
+<!DOCTYPE html><body style="margin:0"><canvas id="c"></canvas><script type="module">
+// mãos em primeira pessoa: linhas = armas, colunas = personagens (os três últimos com jaqueta)
+import { THREE } from '../js/geo.js'; import { Rig } from '../js/anim.js'; import { loadAssets } from '../js/assets.js'; import { MODEL_FILES } from '../js/models.js'; import { lights, setup } from '../js/render.js'; await loadAssets(MODEL_FILES, '../assets/');
+const R = new THREE.WebGLRenderer({ canvas: c, antialias: true }), W = 260, H = 200; R.setSize(W * 7, H * 6); const S = new THREE.Scene(); S.background = new THREE.Color(0x8cc3e6); setup(R); lights(S, 512, 5).sun.position.set(-20, 40, -30); R.setScissorTest(true); R.autoClear = false; const cam = new THREE.PerspectiveCamera(58, W / H, .01, 100);
+const A = [['revolver', 'rev', 'rev'], ['rifle', 'long', 'rifle'], ['winchester', 'long', 'winchester'], ['escopeta', 'long', 'escopeta']], C = [['cowboy'], ['xerife'], ['foradalei'], ['cowgirl'], ['jaqueta'], ['cowboy', 'couro'], ['jaqueta', 'la']];
+const L = [...A.map(a => [a, 0, null]), [A[2], 1, null], [A[1], 0, { k: 'whistle', t: .5, d: 1 }]];
+L.forEach(([a, ads, act], i) => C.forEach(([ch, j], n) => { const r = new Rig(ch, 'cowboy', { fp: true, jacket: j || '' }); S.add(r.group); for (let k = 0; k < 60; k++) r.update(.016, { speed: 0, weapon: a[0], type: a[1], wt: a[2], skin: 'cano_longo', ads, aim: 1, pitch: 0, act }); R.setViewport(n * W, (5 - i) * H, W, H); R.setScissor(n * W, (5 - i) * H, W, H); R.clear(); R.render(S, cam); S.remove(r.group); }));
+document.title = 'ok';
+</script></body>

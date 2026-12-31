@@ -16,14 +16,14 @@ export class Rig {
     this.ph = 0; this.hp = V(0, 1, 0); this.hq = Q(); this.first = true; this.b = { crouch: 0, aim: 0, ads: 0, ride: 0, down: 0, dead: 0, run: 0, air: 0, yaw: 0 }; this.t = Math.random() * 9; this.flinch = 0;
   }
   look(hat, jacket = '', gear = '') {
-    this.lk = [hat, jacket, gear]; const g = charGeo(this.char, hat, jacket, this.fp, gear, this.lod || 0); if (this.mesh) { this.mesh.geometry = g; return; }
+    this.lk = [hat, jacket, gear]; const g = charGeo(this.char, hat, jacket.split('-')[0], this.fp, gear.replace(/\d/g, ''), this.lod || 0); if (this.mesh) { this.mesh.geometry = g; return; }
     this.mesh = skinned(g, HB); this.mesh.castShadow = !this.fp; this.group.add(this.mesh);
   }
   setLod(l) { if (l === (this.lod || 0)) return; this.lod = l; this.look(...this.lk); }
   hold(key, geo) { if (this.key === key) return; this.key = key; this.held.visible = !!geo; if (geo) this.held.geometry = geo; }
   // braço por dois ossos. side 1 = direito
   arm(side, T, hand, pole, w = 1) {
-    const B = this.mesh.skeleton.bones, i = side > 0 ? 4 : 7, S = a.set(side * .2, .2, 0).applyQuaternion(this.cq).add(this.cp); const D = b.subVectors(T, S); let L = clamp(D.length(), .12, UA + FA - .004); D.normalize();
+    const B = this.mesh.skeleton.bones, i = side > 0 ? 4 : 7, z = side > 0 && this.ombro || 0, S = a.set(side * .2 + .09 * z, .2 - .1 * z, .3 * z).applyQuaternion(this.cq).add(this.cp); const D = b.subVectors(T, S); let L = clamp(D.length(), .12, UA + FA - .004); D.normalize();
     const ca = clamp((UA * UA + L * L - FA * FA) / (2 * UA * L), -1, 1), P = c.copy(pole).addScaledVector(D, -pole.dot(D)).normalize(), up = d.copy(D).multiplyScalar(ca).addScaledVector(P, Math.sqrt(1 - ca * ca)); // direção do braço
     const el = e.copy(S).addScaledVector(up, UA), fd = f.copy(S).addScaledVector(D, L).sub(el).normalize(), hx = a.crossVectors(up, fd); if (hx.lengthSq() < 1e-6) hx.set(1, 0, 0).applyQuaternion(this.cq); hx.normalize();
     const mk = (dir, out) => { const y = c.copy(dir).negate(), z = b.crossVectors(hx, y); return out.setFromRotationMatrix(M4.makeBasis(hx, y, z)); };
@@ -76,8 +76,9 @@ export class Rig {
     const polo = sd => gira(p.dor === 1 ? V(sd, -.5, .3) : V(sd, .25, -.35)); this.arm(1, W(1), null, polo(1)); const chao = p.dor === 1 ? gira(V(-.27, .05, -.52 + e * .14)).add(V(this.hipP.x, 0, this.hipP.z)) : gira(V(-.42, .05, .18 - e * .14)).add(V(this.cp.x, 0, this.cp.z)); this.arm(-1, W(-1).lerp(chao, mv), null, polo(-1));
   }
   arms(dt, p, act, u, A, ph, sp) {
-    const fp = this.fp, s = this.b, k = act?.k, W = p.weapon, long = p.type === 'long', o = this.o = this.o || { p: V(), q: Q(), R: V(), L: V() }; const pv = fp ? V() : V(0, 1.5 - s.crouch * .33 + (k === 'revive' ? -.33 : 0), -s.crouch * .1), pq = fp ? Q() : qe(Q(), p.pitch || 0, 0, 0), base = v => fp ? v : v.applyQuaternion(pq).add(pv); const abs = (x, y, z) => fp ? V(x, y, z) : V(x, y - s.crouch * .33, z);
+    const fp = this.fp, s = this.b, segura = act?.k === 'segura', k = segura ? 'throw' : act?.k, W = p.weapon, long = p.type === 'long', o = this.o = this.o || { p: V(), q: Q(), R: V(), L: V() }; if (segura) u = .1 + Math.sin(this.t * 2) * .01; const pv = fp ? V() : V(0, 1.5 - s.crouch * .33 + (k === 'revive' ? -.33 : 0), -s.crouch * .1), pq = fp ? Q() : qe(Q(), p.pitch || 0, 0, 0), base = v => fp ? v : v.applyQuaternion(pq).add(pv); const abs = (x, y, z) => fp ? V(x, y, z) : V(x, y - s.crouch * .33, z);
     const B = this.mesh.skeleton.bones, poleR = V(fp ? .55 : lerp(.18, .55, s.aim), -1, .25), poleL = V(-.55, -1, .25), swing = Math.sin(ph) * A;
+    if (fp) { const z = this.ombro = long && W && !['drink', 'bandage', 'come', 'throw', 'revive', 'mapa'].includes(k) ? 1 : 0; (this.b4 ||= B[4].position.clone()); B[4].position.copy(this.b4).add(V(.09 * z, -.1 * z, .3 * z)); } // em primeira pessoa o ombro direito recua: o braço vem de trás e não atravessa a coronha
     const item = k === 'drink' ? 'cantil' : k === 'bandage' ? 'bandagem' : k === 'come' ? 'bife' : k === 'throw' && u < .55 ? 'dinamite' : null;
     if (s.dead > .3 || s.down > .4) { this.hold(''); const g = this.cp; if (s.dead > .3) { this.arm(1, V(g.x + .5, .06, g.z + .1), null, V(0, 1, .4)); this.arm(-1, V(g.x - .42, .06, g.z - .22), null, V(0, 1, .4)); } else if (fp) { const m = sp > .15 ? 1 : 0, e = Math.sin(this.t * 3.4), r = Math.sin(this.t * 2.3) * .006; this.arm(1, V(.03, -.3 + r, -.36), null, V(1, -.3, 0)); this.arm(-1, m ? V(-.24, -.3 + Math.max(0, e) * .05, -.52 + e * .14) : V(-.07, -.325 + r, -.33), null, V(-1, -.3, 0)); } else this.maosCaido(p); return; }
     if (item) {

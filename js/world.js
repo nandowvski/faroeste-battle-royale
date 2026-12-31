@@ -56,7 +56,7 @@ export class World {
     let h = raw(x, z);
     for (const t of TOWNS) { const d = Math.hypot(x - t.x, z - t.z); if (d < 230) h = lerp(t.y, h, smooth(105, 230, d)); }
     for (const t of RANCHES) { const d = Math.hypot(x - t.x, z - t.z); if (d < 95) h = lerp(t.y, h, smooth(38, 95, d)); }
-    for (const l of LAKES) { const d = Math.hypot(x - l.x, z - l.z); if (d < l.r * 2.4) { h = lerp(l.y, h, smooth(l.r * 1.1, l.r * 2.4, d)); h -= 3 * (1 - smooth(l.r * .35, l.r * 1.05, d)); } }
+    for (const l of LAKES) { const d = Math.hypot(x - l.x, z - l.z); if (d < l.r * 2.4) { h = lerp(l.y, h, smooth(l.r * 1.1, l.r * 2.4, d)); h -= 1.3 * (1 - smooth(l.r * .55, l.r * 1.05, d)); } }
     const rv = riverDist(x, z); if (rv < 24) { const fd = roadDist(x, z), w = bedRaw(x, z); h = lerp(w - lerp(.25, 1.5, smooth(8, 22, fd)), Math.max(h, w + .6), smooth(9, 24, rv)); }
     return h;
   }
@@ -228,6 +228,7 @@ export class World {
     }
     this.grass.count = n; this.grass.instanceMatrix.needsUpdate = true; this.peb.count = pn; this.peb.instanceMatrix.needsUpdate = true;
   }
+  livreEm(x, y, z, r = .3) { let ok = true; this.near(x, z, r, c => { if (c.y1 > y + .12 && c.y0 < y + .5 && (c.cyl ? Math.hypot(x - c.x, z - c.z) < c.r + r : x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r)) ok = false; }); return ok; }
   blocked(x, z) { const a = this.cells.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)); if (a) for (const c of a) if (x > c.x0 - .2 && x < c.x1 + .2 && z > c.z0 - .2 && z < c.z1 + .2) return true; return false; }
   // escolhe o detalhe por distância
   update(p) {

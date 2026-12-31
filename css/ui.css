@@ -333,12 +333,12 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .h-agua{position:absolute;left:-2px;right:-2px;bottom:-.62rem;height:.34rem;background:rgba(30,23,18,.8);border:1px solid rgba(255,255,255,.3);border-radius:.2rem;overflow:hidden}
 .h-agua i{display:block;height:100%}
 .h-slot span{position:absolute;left:.25rem;top:0;font-size:.62rem;opacity:.7}
-.h-municao{display:flex;justify-content:flex-end;align-items:baseline;gap:.35rem;height:1.6rem;margin-bottom:-1.3rem;transform:translateY(.1rem)}
+.h-municao{display:flex;justify-content:flex-end;align-items:baseline;gap:.35rem;height:1.6rem;margin-bottom:-1.3rem;transform:translateY(.5rem)}
 .h-municao b{font-size:1.4rem}
 .h-municao em{font-style:normal;font-size:.85rem;margin-left:.5rem;opacity:.85}
 .h-cavalo{display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem;font-size:.8rem;font-weight:700}
 .h-cavalo .h-barra{--c:#d9a55c}
-.h-bonus{position:absolute;left:0;bottom:-1.75rem;display:flex;gap:.22rem}
+.h-bonus{position:absolute;right:9.6rem;bottom:-1.55rem;display:flex;justify-content:flex-end;gap:.22rem}
 .h-bonus div{width:1.6rem;height:1.6rem;display:flex;align-items:center;justify-content:center;background:rgba(30,23,18,.6);border:1px solid rgba(224,171,94,.45);border-radius:.3rem;}
 .h-bonus .ic{width:1.05rem;height:1.05rem;color:#ffd58e}
 .h-acao{left:50%;top:57%;transform:translateX(-50%);width:13rem;text-align:center}
@@ -452,7 +452,7 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 @keyframes balanca{from{transform:rotate(-11deg)}to{transform:rotate(11deg) scale(1.08)}}
 .h-ficha{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(12,7,4,.55);z-index:5}
 .h-ficha[hidden]{display:none}
-.fi{width:min(76rem,94vw);max-height:92vh;display:grid;grid-template-columns:16rem 1fr 21rem;gap:0 1.4rem;padding:1.2rem 1.6rem 1.4rem;background:linear-gradient(160deg,#3a2718f5,#1d130cf7);border:1px solid var(--ouro);border-radius:.6rem;box-shadow:0 1.5rem 4rem #000a,inset 0 0 0 4px #1a100a,inset 0 0 0 5px #e0ab5e55;text-shadow:none}
+.fi{width:min(76rem,94vw);max-height:92vh;display:grid;grid-template-columns:13.5rem 1fr 22rem;gap:0 1.4rem;padding:.9rem 1.6rem 1.1rem;background:linear-gradient(160deg,#3a2718f5,#1d130cf7);border:1px solid var(--ouro);border-radius:.6rem;box-shadow:0 1.5rem 4rem #000a,inset 0 0 0 4px #1a100a,inset 0 0 0 5px #e0ab5e55;text-shadow:none}
 .fi header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e0ab5e55;margin-bottom:.8rem;padding-bottom:.5rem}
 .fi h2{font:700 1.7rem Serifa,serif;letter-spacing:.12em;color:#ffe2ad;margin:0}
 .fi header span{font-size:.85rem;color:#d9c3a0}
@@ -473,7 +473,8 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .fi .vazia{opacity:.5}
 .fi .arma.vazia{display:flex;padding-left:1rem;font-size:.9rem}
 .fi .eq{display:grid;grid-template-columns:repeat(5,1fr);gap:.35rem}
-.fi .eq>div,.fi .eq canvas,.fi .eq>div>.ic{width:3.4rem;height:2.6rem;object-fit:contain;color:#a88c64}
+.fi .eq>div{background:#0004;border:1px solid #e0ab5e33;border-radius:.4rem;padding:.35rem .25rem;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.fi .eq canvas,.fi .eq>div>.ic{width:3.4rem;height:2.6rem;object-fit:contain;color:#a88c64}
 .fi .eq b{font-size:.76rem;line-height:1.1;color:#fff3dc}
 .fi .eq small{font-size:.7rem;color:#9fe08a;line-height:1.15;margin-top:.15rem}
 .fi .eq .vazia small{color:#cdb48e}
@@ -483,7 +484,7 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .fi .t .pr span{flex:1}
 .fi .t .ic{width:1.2rem;height:1.2rem;color:#e0ab5e;flex:none}
 
-.fi .t p span small{display:block;font-size:.68rem;line-height:1.1;color:inherit;opacity:.75}
+.fi .t p span small{font-size:.7rem;color:inherit;opacity:.7;margin-left:.45rem}
 .fi .t p span{flex:1}.fi .t p{padding:.13rem .5rem}
 .fi .s{grid-column:1/-1;margin-top:.7rem;border-top:1px solid #e0ab5e55;padding-top:.6rem}
 .fi .s h3 small{margin-left:1rem;letter-spacing:0;font-weight:400}
@@ -497,4 +498,5 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .h-cursor{display:none;position:absolute;left:0;top:0;z-index:9;pointer-events:none}.h-ficha .h-cursor{display:block}
 .h-cursor>svg{width:1.6rem;height:1.6rem;display:block}
 .h-cursor u{position:absolute;left:.8rem;top:.8rem;text-decoration:none}.h-cursor u canvas,.h-cursor u svg{height:3.6rem;width:auto;filter:drop-shadow(0 .3rem .3rem #000a)}
-.h-alvo{position:absolute;left:50%;top:calc(50% + 2.6rem);transform:translateX(-50%);color:#ff5242;font-weight:700;font-size:1.05rem;letter-spacing:.04em;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000}
+.h-alvo{position:absolute;left:50%;top:calc(50% - 4.2rem);transform:translateX(-50%);color:#ff5242;font-weight:700;font-size:1.05rem;letter-spacing:.04em;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000}
+.fi .arma{min-height:0;padding-top:.1rem;padding-bottom:.1rem}.fi .arma canvas{height:2.9rem}.fi .t p{padding:.11rem .5rem}.fi .p{min-height:0;overflow:hidden}.fi .p canvas{max-height:19rem;object-fit:contain}.fi .s u,.fi .s canvas{height:2.9rem}
