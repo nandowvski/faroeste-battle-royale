@@ -139,7 +139,7 @@ function quadro(agora) {
 // o olho se acostuma: dentro de casa a imagem clareia devagar, e as mãos recebem a luz do cômodo
 let cl = 0; function claridade(dt) {
   if (!gi.luz) gi.ajusta({ sol: LUZ.dia.sol.toArray().map(v => v * LUZ.dia.si), ceu: LUZ.dia.hc.toArray().map(v => v * LUZ.dia.hi), terra: L.hemi.groundColor.toArray().map(v => v * LUZ.dia.hi), dir: LUZ.dia.dir.toArray() }); gi.update(cam.position); moveis.update(cam.position);
-  const p = cam.position, g = gi.em(p), l = g ? g.r * .3 + g.g * .59 + g.b * .11 : 1.35; expo = damp(expo, g ? clamp(Math.pow(1.35 / Math.max(l, .05), .42), 1, 2.3) : 1, g ? 1.6 : 2.6, dt); R.toneMappingExposure = .92 * expo; if (G.qualidade !== 'baixo') (espelho ||= new Espelho(R, S, W, gi, G.qualidade === 'alto' ? 256 : 128)).update(p, g, dt, moveis.pronto(p));
+  const p = cam.position, g = gi.em(p), l = g ? g.r * .3 + g.g * .59 + g.b * .11 : 1.35; expo = damp(expo, g ? clamp(1.14 * Math.pow(1.35 / Math.max(l, .05), .46), 1.1, 2.7) : 1, g ? 1.6 : 2.6, dt); R.toneMappingExposure = .92 * expo; if (G.qualidade !== 'baixo') (espelho ||= new Espelho(R, S, W, gi, G.qualidade === 'alto' ? 256 : 128)).update(p, g, dt, moveis.pronto(p));
   if ((cl += dt) > .1) { cl = 0; solMao = W.ray(p.x, p.y, p.z, sd.x, sd.y, sd.z, 60, false) > 59 ? 1 : 0; } const s = LF.k = damp(LF.k ?? 1, solMao, 8, dt); LF.sun.intensity *= s; if (g) { LF.hemi.color.setRGB(g.r, g.g, g.b).multiplyScalar(1.15 / Math.max(LF.hemi.intensity, .01)); LF.hemi.groundColor.setRGB(g.r * .5, g.g * .42, g.b * .36).multiplyScalar(1 / Math.max(LF.hemi.intensity, .01)); } else LF.hemi.groundColor.setHex(0xc89a70);
 }
 // música de cada lugar, e o piano do saloon tocando sozinho
