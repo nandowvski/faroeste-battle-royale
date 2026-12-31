@@ -75,7 +75,7 @@ export class Maos {
     const item = k === 'drink' ? 'cantil' : k === 'bandage' ? 'bandagem' : k === 'come' ? 'bife' : k === 'throw' && u < .52 ? seg || 'dinamite' : null;
     if (item) {
       this.arma.some(); this.held.visible = true; if (this.itA !== item) { this.held.geometry = itemGeo(item); this.itA = item; } const io = smooth(0, .16, u) * smooth(1, .88, u), nome = PG[item] ? item : 'dinamite'; let le = null;
-      if (seg) { P.set(.17 + bx, -.185 + by, -.5); qe(-.12, .35, -.1, R); const e = this.entra = Math.min(1, (this.entra || 0) + dt * 4); P.y -= (1 - e) ** 2 * .3; if (item === 'bife') qe(.5, .4, .1, R); if (item === 'cantil') P.set(.15 + bx, -.17 + by, -.58 - (1 - e) * .1); }
+      if (seg) { if (item === 'dinamite') P.set(.2 + bx, -.25 + by, -.62); else P.set(.17 + bx, -.185 + by, -.5); qe(-.12, .35, -.1, R); const e = this.entra = Math.min(1, (this.entra || 0) + dt * 4); P.y -= (1 - e) ** 2 * .3; if (item === 'bife') qe(.5, .4, .1, R); if (item === 'cantil') P.set(.15 + bx, -.17 + by, -.58 - (1 - e) * .1); }
       else if (k === 'come') { const g = Math.max(0, sen(u * Math.PI * 10)) * io; P.set(.26, -.5, -.35).lerp(L.set(.055, -.165 + g * .05, -.40 + g * .06), io); qe(lerp(.1, .75, io) + g * .25, .35, .1, R); }
       else if (k === 'drink') { const g = sen(u * 34) * .006 * io; P.set(.26, -.5, -.35).lerp(L.set(.03, -.085 + g, -.36), io); qe(lerp(.1, 1.1 + sen(u * 17) * .05, io), .15, lerp(-.2, .08, io), R); const c = pico(.03, .1, .14, .2, u); if (c > .01) le = () => { L.set(-.2, -.45, -.25).lerp(H.set(-.05, -.02, -.4), c); this.mao(1, L, qe(.1, -.5, .5, LR), G.pinca, S2, 'tampa', dt); }; }
       else if (k === 'bandage') { // o rolo dá voltas no antebraço esquerdo, que fica atravessado na frente
