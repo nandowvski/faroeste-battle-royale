@@ -1,7 +1,7 @@
 // Menus: login, principal, jogar, amigos, loja, configurações, pausa, resultado, carregando.
 import { account, catalogo } from './account.js';
 import { settings, saveSettings, DEF, PRESETS } from './settings.js';
-import { VERSION, HATS, REVOLVERS, GEAR, PACKS, CHARS, RAR, RARC, levelOf } from './data.js';
+import { VERSION, HATS, JACKETS, SIMB, REVOLVERS, GEAR, PACKS, CHARS, RAR, RARC, levelOf } from './data.js';
 import { ic } from './icons.js';
 import { desenharMira } from './hud.js';
 
@@ -120,13 +120,13 @@ export function initMenu(hooks = {}) {
     },
     loja() {
       const p = account.profile, lv = levelOf(p.xp).lv;
-      const ids = { destaques: ['pack:beta', 'hat:cowboy', 'hat:xerife', 'rev:peacemaker', 'gear:bandoleira', 'gear:coldre'], chapeus: Object.keys(HATS).map(k => 'hat:' + k), revolveres: [...Object.keys(REVOLVERS).map(k => 'rev:' + k), 'rifle:dourado'], acessorios: Object.keys(GEAR).filter(k => GEAR[k].price).map(k => 'gear:' + k), pacotes: ['pack:beta', 'rev:dourado', 'rifle:dourado', 'pack:fronteira'] }[abaLoja];
+      const ids = { destaques: ['pack:beta', 'hat:cowboy', 'jaq:couro', 'gear:esporas', 'rev:peacemaker', 'gear:coldre'], chapeus: Object.keys(HATS).map(k => 'hat:' + k), jaquetas: Object.keys(JACKETS).filter(k => JACKETS[k].price).map(k => 'jaq:' + k), revolveres: [...Object.keys(REVOLVERS).map(k => 'rev:' + k), 'rifle:dourado'], acessorios: Object.keys(GEAR).filter(k => GEAR[k].price).map(k => 'gear:' + k), pacotes: ['pack:beta', 'rev:dourado', 'rifle:dourado', 'pack:fronteira'] }[abaLoja];
       if (!ids.includes(selItem)) selItem = ids[0];
       const buff = (id, it) => it.txt || (id === 'rev:cano_longo' ? 'O revólver de todo forasteiro' : 'Só visual');
       const acao = id => { const it = catalogo(id); if (account.tem(id)) return id.startsWith('pack:') ? { t: id === 'pack:beta' ? 'Seu para sempre' : 'Comprado', off: 1 } : { t: account.equipado(id) ? (id === 'rev:cano_longo' ? 'Equipado' : 'Equipado ✓') : 'Equipar', a: 'equipar', off: id === 'rev:cano_longo' && account.equipado(id) }; if (it.beta) return { t: 'Só na beta', off: 1 }; if (lv < it.level) return { lock: it.level, off: 1 }; return { t: moeda + it.price.toLocaleString('pt-BR'), a: 'comprar', off: p.moedas < it.price }; };
-      const card = id => { const it = catalogo(id), ac = acao(id); return `<div class="item ${id === selItem ? 'sel' : ''}" data-a="sel" data-v="${id}" tabindex="0" role="button">${account.equipado(id) ? '<span class="selo">EQUIPADO</span>' : id === 'pack:beta' ? '<span class="selo">GRÁTIS NA BETA</span>' : ''}<canvas data-p="${id}" width="300" height="190"></canvas><b>${it.name}</b><i style="color:${RARC[it.rar || 0]}">${RAR[it.rar || 0]}</i><small>${buff(id, it)}</small>
+      const card = id => { const it = catalogo(id), ac = acao(id); return `<div class="item ${id === selItem ? 'sel' : ''}" data-a="sel" data-v="${id}" tabindex="0" role="button">${account.equipado(id) ? '<span class="selo">EQUIPADO</span>' : id === 'pack:beta' ? '<span class="selo">GRÁTIS NA BETA</span>' : ''}<canvas data-p="${id}" width="300" height="190"></canvas><b>${it.name}</b><i style="color:${RARC[it.rar || 0]}">${SIMB[it.rar || 0]} ${RAR[it.rar || 0]}</i><small>${buff(id, it)}</small>
         ${ac.lock ? `<div class="trancado">${ic('cadeado')}Nv. ${ac.lock}<span>${moeda}${it.price.toLocaleString('pt-BR')}</span></div>` : `<button class="preco" data-a="${ac.a || 'nada'}" data-v="${id}" ${ac.off ? 'disabled' : ''}>${ac.t}</button>`}</div>`; };
-      const nav = `<nav class="abas">${[['destaques', 'estrela', 'DESTAQUES'], ['chapeus', 'chapeu', 'CHAPÉUS'], ['revolveres', 'revolver', 'ARMAS'], ['acessorios', 'cinto', 'ACESSÓRIOS'], ['pacotes', 'presente', 'PACOTES']].map(([k, i, t]) => `<button class="${k === abaLoja ? 'sel' : ''}" data-a="abaLoja" data-v="${k}">${ic(i)}${t}</button>`).join('')}<div class="nota-caixa">Moedas e experiência se ganham jogando. Os bônus são pequenos.</div></nav>`;
+      const nav = `<nav class="abas">${[['destaques', 'estrela', 'DESTAQUES'], ['chapeus', 'chapeu', 'CHAPÉUS'], ['jaquetas', 'jaqueta', 'JAQUETAS'], ['revolveres', 'revolver', 'ARMAS'], ['acessorios', 'cinto', 'ACESSÓRIOS'], ['pacotes', 'presente', 'PACOTES']].map(([k, i, t]) => `<button class="${k === abaLoja ? 'sel' : ''}" data-a="abaLoja" data-v="${k}">${ic(i)}${t}</button>`).join('')}<div class="nota-caixa">O que você equipar aqui já entra com você na partida. Itens épicos só aparecem no mapa.</div></nav>`;
       const a = acao(selItem);
       return painel('t-loja', 'LOJA', 'Equipe-se para a fronteira.', `<div class="moedas">${moeda}${p.moedas.toLocaleString('pt-BR')}</div><div class="nivel">Nv. ${lv}</div>`, `${nav}<div class="grade">${ids.map(card).join('')}</div>`,
         `<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="${a.a || 'nada'}" data-v="${selItem}" ${a.off || !a.a ? 'disabled' : ''}>${a.a === 'equipar' ? 'Equipar selecionado' : a.a ? 'Comprar selecionado' : a.lock ? `Requer nível ${a.lock}` : 'Comprar selecionado'}</button>`);

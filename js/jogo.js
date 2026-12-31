@@ -19,7 +19,7 @@ export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drin
 export const ARMAS = Object.keys(WEAPONS);
 export const frente = (yaw, p = 0) => [-Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)];
 const DADOS = { jaqueta: it => JACKETS[it.id], chapeu: it => HATS[it.id], bandoleira: it => GEAR['bandoleira' + (it.r ? '-' + it.r : '')], coldre: it => GEAR['coldre' + (it.r ? '-' + it.r : '')], esporas: it => GEAR['esporas' + (it.r ? '-' + it.r : '')] };
-export const raridade = it => it.t === 'arma' ? (WEAPONS[it.id].rare ? 1 : -1) : DADOS[it.t]?.(it)?.rar ?? -1;
+export const raridade = it => it.t === 'arma' ? (WEAPONS[it.id].rare ? 1 : 0) : DADOS[it.t]?.(it)?.rar ?? -1;
 export const nomeItem = it => it.t === 'arma' ? WEAPONS[it.id].name : it.t === 'mun' ? `${AMMO[it.id].name} (${it.n})` : DADOS[it.t] ? `${DADOS[it.t](it).name}${raridade(it) > 0 ? ` (${RAR[raridade(it)]})` : ''}` : ({ bandagem: 'Bandagem', cantil: 'Cantil', bife: 'Bife', dinamite: 'Dinamite' })[it.t] + (it.n > 1 ? ` (${it.n})` : '');
 // o que o item dá a mais, em poucas palavras
 const pc = v => `+${Math.round(v * 100)}%`;
@@ -42,7 +42,7 @@ export class Jogo {
     const nomes = [...BOTNAMES].sort(() => r() - .5), chs = Object.keys(CHARS); let id = 0;
     for (let i = 0; i < total; i++) {
       const h = H[i], time = Math.min(nT - 1, Math.floor(i / tam)), c = pts[time], a = i % tam * 2.4 + 1, x = c.x + Math.cos(a) * 2.6, z = c.z + Math.sin(a) * 2.6, ch = h?.char || r.pick(chs);
-      this.novo({ id: id++, peer: h?.peer || null, bot: !h, nome: h?.nome || nomes[i % nomes.length], time, x, z, yaw: r() * TAU, char: ch, hat: h ? h.hat || '' : CHARS[ch].hat, skin: h?.skin || 'cano_longo', rifle: h?.rifle || 'padrao', gear: h?.gear || '', hab: r() });
+      this.novo({ id: id++, peer: h?.peer || null, bot: !h, nome: h?.nome || nomes[i % nomes.length], time, x, z, yaw: r() * TAU, char: ch, hat: h ? h.hat || '' : CHARS[ch].hat, skin: h?.skin || 'cano_longo', rifle: h?.rifle || 'padrao', gear: h?.gear || '', jaqueta: h?.jaqueta || '', esp: h?.esp || 0, hab: r() });
     }
     // cavalo de cada um + selvagens (alguns 10% mais rápidos e mais resistentes)
     const co = Object.keys(COATS); let hid = 0; const cav = (x, z, dono) => { const f = r() < (dono === null ? .35 : .12); this.cavalos.push({ id: hid++, x, z, y: W.height(x, z), yaw: r() * TAU, vel: 0, coat: r.pick(co), max: f ? 200 + r.int(1, 2) * 10 : 200, hp: 0, mult: f ? 1.1 : 1, dono, r: null, g: null, st: 'livre', t: r() * 9, sel: dono === null }); this.cavalos.at(-1).hp = this.cavalos.at(-1).max; };
@@ -222,7 +222,7 @@ export class Jogo {
     for (const a of this.atores) this.quadroAtor(a, dt, frustum); for (const h of this.cavalos) this.quadroCavalo(h, dt, frustum); this.quadroLoot(dt); this.aves.update(dt);
   }
   umSegundo() {
-    const z = this.z; if (this.fim) return; for (const a of this.atores) { if (a.st === 'caido') { a.hp -= 100 / (a.lev ? 30 : 60); // 60 s na primeira queda, 30 s se já foi levantado
+    const z = this.z; if (this.fim) return; for (const a of this.atores) { if (a.st === 'caido') { a.hp -= 100 / 40; // 40 s caído
          if (a.hp <= 0) this.matar(a, a.por != null ? this.atores[a.por] : null, 'sangrou'); } if (z && this.vivo(a) && Math.hypot(a.x - z.x, a.z - z.z) > z.r) { a.st === 'caido' ? (a.hp -= z.dano, a.hp <= 0 && this.matar(a, null, 'chuva')) : this.ferir(a, z.dano, null, 0, 'chuva'); } if (a.st === 'duelo' && a.bot && this.t > a.volta) this.ped_duelo({ i: a.id, ok: Math.random() < .5 }); if (a.st === 'duelo' && !a.bot && (a.dt = (a.dt || 0) + 1) > 100) this.ped_duelo({ i: a.id, ok: 0 }); }
     if (z && !this.semCav && this.vivos <= 5 && z.r <= 320) this.avisar('semcavalos', {}); this.bots.diretor(); this.conferir();
   }

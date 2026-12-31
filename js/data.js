@@ -39,14 +39,14 @@ export const HATS = {
 };
 // jaquetas e equipamentos existem nas três raridades: a base é a comum, -1 a rara e -2 a épica
 export const JACKETS = {
-  couro: { name: 'Jaqueta de Couro', rar: 0, buff: { def: .08 } }, 'couro-1': { name: 'Jaqueta Reforçada', rar: 1, buff: { def: .12, heal: .08 } }, 'couro-2': { name: 'Jaqueta do Bandoleiro', rar: 2, buff: { def: .2, heal: .1, dmg: .05 } },
-  guarda_po: { name: 'Guarda-pó', rar: 0, buff: { stam: .1 } }, 'guarda_po-1': { name: 'Guarda-pó do Vaqueiro', rar: 1, buff: { stam: .15, vel: .05 } }, 'guarda_po-2': { name: 'Guarda-pó do Caçador', rar: 2, buff: { stam: .25, vel: .08, crit: .03 } },
-  la: { name: 'Jaqueta de Lã', rar: 0, buff: { heal: .1 } }, 'la-1': { name: 'Jaqueta de Inverno', rar: 1, buff: { heal: .15, def: .08 } }, 'la-2': { name: 'Jaqueta do Barão', rar: 2, buff: { heal: .25, def: .15, reload: .1 } },
+  couro: { name: 'Jaqueta de Couro', price: 500, level: 4, rar: 0, buff: { def: .08 } }, 'couro-1': { name: 'Jaqueta Reforçada', price: 1600, level: 13, rar: 1, buff: { def: .12, heal: .08 } }, 'couro-2': { name: 'Jaqueta do Bandoleiro', rar: 2, buff: { def: .2, heal: .1, dmg: .05 } },
+  guarda_po: { name: 'Guarda-pó', price: 450, level: 3, rar: 0, buff: { stam: .1 } }, 'guarda_po-1': { name: 'Guarda-pó do Vaqueiro', price: 1400, level: 11, rar: 1, buff: { stam: .15, vel: .05 } }, 'guarda_po-2': { name: 'Guarda-pó do Caçador', rar: 2, buff: { stam: .25, vel: .08, crit: .03 } },
+  la: { name: 'Jaqueta de Lã', price: 400, level: 1, rar: 0, buff: { heal: .1 } }, 'la-1': { name: 'Jaqueta de Inverno', price: 1300, level: 9, rar: 1, buff: { heal: .15, def: .08 } }, 'la-2': { name: 'Jaqueta do Barão', rar: 2, buff: { heal: .25, def: .15, reload: .1 } },
 };
 export const GEAR = {
-  bandoleira: { name: 'Bandoleira de Couro', price: 300, level: 5, rar: 0, buff: { reload: .08 } }, 'bandoleira-1': { name: 'Bandoleira do Pistoleiro', rar: 1, buff: { reload: .12, dmg: .05 } }, 'bandoleira-2': { name: 'Bandoleira do Xerife', rar: 2, buff: { reload: .2, rate: .08, dmg: .05 } },
-  coldre: { name: 'Coldre de Couro', price: 200, level: 3, rar: 0, buff: { draw: .08 } }, 'coldre-1': { name: 'Coldre Rápido', rar: 1, buff: { draw: .15, rate: .05 } }, 'coldre-2': { name: 'Coldre do Duelista', rar: 2, buff: { draw: .25, rate: .08, crit: .03 } },
-  esporas: { name: 'Esporas', rar: 0, buff: { gal: .1 } }, 'esporas-1': { name: 'Esporas de Prata', rar: 1, buff: { gal: .15, stam: .08 } }, 'esporas-2': { name: 'Esporas de Ouro', rar: 2, buff: { gal: .2, stam: .15, vel: .05 } },
+  bandoleira: { name: 'Bandoleira de Couro', price: 300, level: 5, rar: 0, buff: { reload: .08 } }, 'bandoleira-1': { name: 'Bandoleira do Pistoleiro', price: 1100, level: 11, rar: 1, buff: { reload: .12, dmg: .05 } }, 'bandoleira-2': { name: 'Bandoleira do Xerife', rar: 2, buff: { reload: .2, rate: .08, dmg: .05 } },
+  coldre: { name: 'Coldre de Couro', price: 200, level: 3, rar: 0, buff: { draw: .08 } }, 'coldre-1': { name: 'Coldre Rápido', price: 900, level: 7, rar: 1, buff: { draw: .15, rate: .05 } }, 'coldre-2': { name: 'Coldre do Duelista', rar: 2, buff: { draw: .25, rate: .08, crit: .03 } },
+  esporas: { name: 'Esporas', price: 350, level: 2, rar: 0, buff: { gal: .1 } }, 'esporas-1': { name: 'Esporas de Prata', price: 1000, level: 9, rar: 1, buff: { gal: .15, stam: .08 } }, 'esporas-2': { name: 'Esporas de Ouro', rar: 2, buff: { gal: .2, stam: .15, vel: .05 } },
 };
 // a.gear guarda letra + raridade: 'b2c0' é bandoleira épica com coldre comum
 export const doGear = (gear, l) => { const i = gear.indexOf(l); return i < 0 ? null : GEAR[(l === 'b' ? 'bandoleira' : 'coldre') + (+gear[i + 1] ? '-' + gear[i + 1] : '')]; };
@@ -55,7 +55,7 @@ export const PACKS = { beta: { name: 'Pacote Beta', beta: 1, level: 1, rar: 2, i
 export const CHARS = {
   cowboy: { name: 'Cowboy', hat: 'cowboy' }, xerife: { name: 'Xerife', hat: 'vaqueiro' }, foradalei: { name: 'Fora da Lei', hat: 'pistoleiro' }, cowgirl: { name: 'Cowgirl', hat: 'cowboy' }, jaqueta: { name: 'Jaqueta Longa', hat: 'xerife' },
 };
-export const RAR = ['Comum', 'Raro', 'Épico'], RARC = ['#d8b56a', '#5fb4dc', '#c46fd0'];
+export const SIMB = ['●', '◆', '★'], RAR = ['Comum', 'Raro', 'Épico'], RARC = ['#d8b56a', '#5fb4dc', '#c46fd0'];
 export const MAXLV = 30, xpFor = lv => 200 + (lv - 1) * 90; // xp do nível lv para lv+1
 export function levelOf(xp) { let lv = 1; while (lv < MAXLV && xp >= xpFor(lv)) { xp -= xpFor(lv); lv++; } return { lv, xp: lv >= MAXLV ? 0 : xp, need: xpFor(lv) }; }
 export const BOTNAMES = ['Zé Pólvora', 'Maria Fumaça', 'Tonho Bala', 'Cascavel', 'João Poeira', 'Lobo Seco', 'Rosa Brava', 'Pé de Vento', 'Chico Faísca', 'Dama do Sul', 'Carcará', 'Nego D\'Água', 'Bento Ligeiro', 'Trovão', 'Tereza Tiro', 'Raposa', 'Mão de Ferro', 'Ana Coldre', 'Coiote', 'Juca Navalha', 'Falcão', 'Sete Léguas', 'Corisco', 'Dona Brasa', 'Urubu Rei', 'Tião Espora', 'Lampejo', 'Viúva Negra', 'Zeca Trinta', 'Pedra Lascada', 'Vento Norte', 'Severino', 'Jararaca', 'Olho Vivo', 'Lina Chumbo', 'Barba Ruiva', 'Gavião', 'Quebra Queixo', 'Mandacaru', 'Rita Rifle', 'Boca de Fogo', 'Sombra', 'Matias', 'Cangalha', 'Estrela', 'Bigode', 'Tatu', 'Flor de Cacto', 'Ferradura', 'Poeira'];
