@@ -13,6 +13,7 @@ import { Aves } from './aves.js';
 import { clamp, damp, dampAng, lerp, rng, TAU } from './util.js';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), SOM = { rev: 'tiro_rev', winchester: 'tiro_winchester', escopeta: 'tiro_escopeta' };
+export const GALOPE = 14; // m/s do cavalo a galope, sem bônus
 export const RIDE_Y = .62, TIME = { solo: 1, dupla: 2, trio: 3, esquadrao: 4 };
 const RAIO_DIN = 15; // metros alcançados pela explosão da dinamite
 export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drink: 2.4, bandage: 4, throw: 1.05, revive: 8, mapa: 1e9, bate: .85, come: 2.2, empina: 2.2, segura: 1e9, segcantil: 1e9, segband: 1e9, segbife: 1e9 }, ACTS = Object.keys(ACT);
@@ -85,6 +86,8 @@ export class Jogo {
   local(a) { return a === this.eu || (a.bot && this.host); }
   base(a) { return a.cav !== null ? a.y + RIDE_Y : a.y; }
   olho(a) { return this.base(a) + (a.st === 'caido' ? .45 : 1.62 - a.cr * .42); }
+  // até quantos metros se enxerga uma pessoa a partir de a; os bots não veem além disto
+  visao(a) { return Infinity; }
   // ---------- tiro ----------
   raio(a, ox, oy, oz, dx, dy, dz, max) {
     let d = this.W.ray(ox, oy, oz, dx, dy, dz, max), alvo = null, cabeca = false, cavalo = null, parte = 0; const esf = (x, y, z, r) => { const fx = ox - x, fy = oy - y, fz = oz - z, b = fx * dx + fy * dy + fz * dz, c = fx * fx + fy * fy + fz * fz - r * r, q = b * b - c; if (q < 0) return -1; const t = -b - Math.sqrt(q); return t > 0 ? t : -1; };
@@ -196,7 +199,9 @@ export class Jogo {
   ev_desce(d) { this.soltarDoCavalo(this.atores[d.i]); }
   soltarDoCavalo(a) { const h = this.cavalos[a.cav]; if (!h) return; a.cav = null; if (h.g === a.id) h.g = null; if (h.r === a.id) { h.r = null; h.ar = false; h.vy = 0; h.alvo2 = null; if (h.st === 'montado') { h.st = 'livre'; h.t = 0; } if (h.g !== null) { const b = this.atores[h.g]; h.g = null; b.cav = null; b.gar = 0; } } const f = frente(h.yaw + Math.PI / 2); a.x = h.x + f[0] * 1.1; a.z = h.z + f[2] * 1.1; this.W.collide(a, .32, 1.7); a.y = this.W.ground({ x: a.x, y: h.y + .6, z: a.z }); a.vy = 0; a.gar = 0; }
   ped_chama(d) { const a = this.atores[d.i], m = this.cavalos.find(h => h.dono === a.id && !['morto', 'sumiu'].includes(h.st) && h.r === null); if (!m) return; const q = Math.hypot(m.x - a.x, m.z - a.z); if (q > 190) { const an = Math.random() * TAU; for (let k = 0; k < 12; k++) { const x = a.x + Math.cos(an + k) * 120, z = a.z + Math.sin(an + k) * 120; if (Math.abs(x) < HALF - 40 && Math.abs(z) < HALF - 40 && !this.W.blocked(x, z)) { m.x = x; m.z = z; m.y = this.W.height(x, z); break; } } } if (coberto(this.W, m.x, m.z, .8)) { const p = livreProximo(this.W, m.x, m.z); if (p) { m.x = p.x; m.z = p.z; m.y = this.W.height(p.x, p.z); } } m.st = 'vem'; m.alvo = a.id; m.t = 0; m.tr = 0; m.rota = null; }
-  assustar(a) { for (const h of this.cavalos) if (h.r === null && (h.st === 'livre' || h.st === 'vem')) { const d = Math.hypot(h.x - a.x, h.z - a.z); if (d < 48) { const an = Math.atan2(h.z - a.z, h.x - a.x) + (Math.random() - .5) * 1.2, L = 120 + Math.random() * 60; h.st = 'fuga'; h.fx = clamp(h.x + Math.cos(an) * L, 80 - HALF, HALF - 80); h.fz = clamp(h.z + Math.sin(an) * L, 80 - HALF, HALF - 80); h.t = 0; if (Math.random() < .5) this.relincha(h); } } }
+  // o cavalo de um bot que está lutando ali perto aguenta os tiros e espera o dono montar de novo
+  firme(h) { const o = h.dono !== null && this.atores[h.dono]; return o && o.bot && o.st === 'vivo' && o.b?.alvo && Math.hypot(o.x - h.x, o.z - h.z) < 45; }
+  assustar(a) { for (const h of this.cavalos) if (h.r === null && !this.firme(h) && (h.st === 'livre' || h.st === 'vem')) { const d = Math.hypot(h.x - a.x, h.z - a.z); if (d < 48) { const an = Math.atan2(h.z - a.z, h.x - a.x) + (Math.random() - .5) * 1.2, L = 120 + Math.random() * 60; h.st = 'fuga'; h.fx = clamp(h.x + Math.cos(an) * L, 80 - HALF, HALF - 80); h.fz = clamp(h.z + Math.sin(an) * L, 80 - HALF, HALF - 80); h.t = 0; if (Math.random() < .5) this.relincha(h); } } }
   ferirCavalo(h, v, by) { if (!h || h.st === 'morto' || h.st === 'sumiu') return; h.hp -= v; this.avisar('cavdano', { h: h.id, v, b: by?.id ?? null, p: Math.max(0, h.hp) }); if (h.hp <= 0) this.avisar('cavmorre', { h: h.id }); else if (h.r === null && by) this.assustar(by); }
   ev_cavdano(d) { const h = this.cavalos[d.h]; h.hp = d.p; if (!(h.relT < 1.2)) this.relincha(h, 1, 1.12); }
   // relincho: som e boca do cavalo andam juntos (abertura medida na própria gravação)

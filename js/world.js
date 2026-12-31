@@ -151,7 +151,7 @@ export class World {
   }
   put(s, type) {
     ({ saloon: () => s.saloon(), igreja: () => s.church(), hospital: () => s.hospital(), estande: () => s.range(), estabulo: () => s.stable(), xerife: () => s.store(3, 'xerife'), banco: () => s.store(4, 'banco'), armazem: () => s.store(5), barbearia: () => s.store(9), ferreiro: () => s.store(10), correio: () => s.store(11), house: () => s.house() })[type]();
-    const b = s.builds.at(-1), z = b.d / 2, p = { saloon: [6.4, 8.3, z + .5], igreja: [2.3, 5.9, z + .5], hospital: [5.4, 5.6, z + .5], estande: [5, 5.2, z + .5], estabulo: [2.4, 4.9, z + .5], house: [1.1, 3.85, z + .45] }[type] || [b.w / 2 - .7, 5.1, z + .5]; b.fio = s.w(...p);
+    const b = s.builds.at(-1), z = b.d / 2, p = { saloon: [6.4, 8.3, z + .5], igreja: [2.3, 5.9, z + .5], hospital: [5.4, 5.6, z + .5], estande: [5, 5.2, z + .5], estabulo: [2.4, 4.9, z + .5], house: [1.1, 3.85, z + .45] }[type] || [b.w / 2 - .7, 5.1, z + .5]; b.fio = s.w(...p); b.tipo = type;
   }
   town(t, i) {
     const s = new Site(900 + i * 31), r = s.r;

@@ -243,6 +243,7 @@ export const audio = {
     return v && { parar(t = .05) { if (!v.on) return; alvo(v.g.gain, 0, t / 3); setTimeout(() => v.fim(), t * 1000 + 30); }, mover(x, y, z) { if (v.p) { v.p.positionX.value = x; v.p.positionY.value = y; v.p.positionZ.value = z; } } };
   },
   /** Música que sai de dentro das construções: cheia lá dentro, abafada na rua, some aos poucos. L: [{nome, x, y, z, d, dentro}]; t: segundos de partida, igual para todos da sala. */
+  temMusica: new Set(['saloon']),
   lugares(L, t = 0) {
     if (!ctx) return; let den = false; for (const q of L) {
       let f = LUG.get(q.nome); if (q.dentro) den = true; if (!f) { if (q.d > 42) continue; const el = new Audio(new URL(`../assets/musica/${q.nome}.mp3`, import.meta.url)); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; f = { el, g: gn(0), lp: flt('lowpass', 600, .5), p: ctx.createPanner() }; f.p.panningModel = 'equalpower'; f.p.rolloffFactor = 0; const s = ctx.createMediaElementSource(el); s.connect(f.lp); f.lp.connect(f.g); f.g.connect(f.p); f.p.connect(G.lugar ||= gn(1, G.musica)); f.g.connect(gn(.22, G.qEnv)); el.addEventListener('loadedmetadata', () => { try { el.currentTime = t % el.duration; } catch { } }, { once: true }); LUG.set(q.nome, f); }
