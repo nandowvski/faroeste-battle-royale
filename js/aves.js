@@ -1,5 +1,6 @@
 // Pássaros: bandos pequenos planando baixo. Tudo sai da semente e do relógio da partida, então todo mundo vê os mesmos.
 import { THREE } from './geo.js';
+import { HALF } from './world.js';
 import { CHARMAT } from './render.js';
 import { clamp, TAU } from './util.js';
 const CEL = 130, MAX = 48, RAIO = .72, VOLTA = 150; // célula do mapa (m), pássaros na tela, tamanho do alvo, segundos até outro ocupar o lugar
@@ -25,7 +26,7 @@ export class Aves {
   update(dt) {
     const j = this.j, c = j.cam, t = j.t, M = this.M ||= new THREE.Matrix4(), N = this.N ||= new THREE.Matrix4(), e = this.e ||= new THREE.Euler(0, 0, 0, 'YXZ'), q = this.q ||= new THREE.Quaternion(), p = this.p ||= new THREE.Vector3(), um = this.um ||= new THREE.Vector3(1.25, 1.25, 1.25); let n = 0; this.L.length = 0; if (!c) return;
     const poe = (o, rx = 0) => { q.setFromEuler(e.set(rx, o.yaw, o.rol)); M.compose(p.set(o.x, o.y, o.z), q, um); this.m[0].setMatrixAt(n, M); for (const s of [1, -1]) { N.makeRotationZ(s * o.bat); N.setPosition(s * .06, .02, -.02); this.m[s > 0 ? 1 : 2].setMatrixAt(n, N.premultiply(M)); } n++; };
-    if (c.z < 3000) { const A = Math.floor(c.x / CEL), B = Math.floor(c.z / CEL); for (let i = A - 2; i <= A + 2; i++) for (let k = B - 2; k <= B + 2; k++) { const h = h1(i, k, 0, this.s), qt = h < .22 ? 0 : h < .5 ? 1 : h < .78 ? 2 : 3; for (let m = 0; m < qt && n < MAX - 6; m++) { const id = [i, k, m], ch = id.join(); if (!this.viva(ch)) continue; const o = this.onde(id, t); if (Math.abs(o.x) > 1980 || Math.abs(o.z) > 1980 || Math.hypot(o.x - c.x, o.z - c.z) > 270) continue; o.ch = ch; this.L.push(o); poe(o); } } }
+    if (c.z < 3000) { const A = Math.floor(c.x / CEL), B = Math.floor(c.z / CEL); for (let i = A - 2; i <= A + 2; i++) for (let k = B - 2; k <= B + 2; k++) { const h = h1(i, k, 0, this.s), qt = h < .22 ? 0 : h < .5 ? 1 : h < .78 ? 2 : 3; for (let m = 0; m < qt && n < MAX - 6; m++) { const id = [i, k, m], ch = id.join(); if (!this.viva(ch)) continue; const o = this.onde(id, t); if (Math.abs(o.x) > HALF - 20 || Math.abs(o.z) > HALF - 20 || Math.hypot(o.x - c.x, o.z - c.z) > 270) continue; o.ch = ch; this.L.push(o); poe(o); } } }
     for (const o of this.caindo) { o.vy -= 13 * dt; o.x += o.vx * dt; o.z += o.vz * dt; o.y += o.vy * dt; o.g += dt * 9; o.bat = -.5 + Math.sin(o.g * 3) * .5; const g = j.W.height(o.x, o.z) + .12; if (o.y < g) { o.y = g; o.vx = o.vz = o.vy = 0; o.g -= dt * 9; o.fim ??= 4; o.fim -= dt; } if (n < MAX) poe(o, o.y > g ? o.g : 0); } this.caindo = this.caindo.filter(o => !(o.fim <= 0));
     for (const m of this.m) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
   }

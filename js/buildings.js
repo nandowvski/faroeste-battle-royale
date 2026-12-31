@@ -3,17 +3,17 @@ import { G, THREE, K } from './geo.js';
 import { rng } from './util.js';
 
 const WOOD = [0x9c6e4a, 0x8c6142, 0x7e553a, 0x966a4c, 0x866048], ROOF = 0x84695a, TRIM = 0x664532, FLOOR = 0xa4774f, RED = 0x9a3a2a, PALE = 0xd8c6a6, IRON = 0x4c4a4e;
-export const SIGNS = ['SALOON', 'IGREJA', 'HOSPITAL', 'XERIFE', 'BANCO', 'ARMAZÉM', 'HOTEL', 'ESTÁBULO', 'ESTANDE DE TIRO', 'BARBEARIA', 'FERREIRO', 'CORREIO'];
+export const SIGNS = ['SALOON', 'IGREJA', 'HOSPITAL', 'XERIFE', 'BANCO', 'ARMAZÉM', 'HOTEL', 'ESTÁBULO', 'ESTANDE DE TIRO', 'BARBEARIA', 'FERREIRO', 'CORREIO', 'USINA DE LUZ'];
 
 // Um lugar no mundo onde se constrói: guarda malhas (perto, longe, interior), colisores e loot.
 export class Site {
-  constructor(seed) { this.r = rng(seed); this.g = new G(this.r); this.far = new G(rng(seed + 1)); this.gi = new G(rng(seed + 2)); for (const g of [this.g, this.far, this.gi]) g.kind = 1; this.signs = []; this.lamps = []; this.cols = []; this.loot = []; this.builds = []; }
+  constructor(seed) { this.r = rng(seed); this.g = new G(this.r); this.far = new G(rng(seed + 1)); this.gi = new G(rng(seed + 2)); this.gv = new G(rng(seed + 3)); this.raios = []; this.fiosL = []; for (const g of [this.g, this.far, this.gi]) g.kind = 1; this.signs = []; this.lamps = []; this.cols = []; this.loot = []; this.builds = []; }
   at(x, y, z, k, fn) {
     const o = this.o, c = [1, 0, -1, 0], s = [0, 1, 0, -1];
     const K = ((o ? o.k : 0) + k + 8) % 4, P = o ? this.w(x, y, z) : [x, y, z];
     this.o = { x: P[0], y: P[1], z: P[2], k: K, c: c[K], s: s[K] };
-    for (const g of [this.g, this.far, this.gi]) { g.stack.push(g.m); g.m = new THREE.Matrix4().makeRotationY(K * Math.PI / 2).setPosition(P[0], P[1], P[2]); }
-    fn(); for (const g of [this.g, this.far, this.gi]) g.pop(); this.o = o;
+    for (const g of [this.g, this.far, this.gi, this.gv]) { g.stack.push(g.m); g.m = new THREE.Matrix4().makeRotationY(K * Math.PI / 2).setPosition(P[0], P[1], P[2]); }
+    fn(); for (const g of [this.g, this.far, this.gi, this.gv]) g.pop(); this.o = o;
   }
   w(x, y, z) { const o = this.o; return [o.x + x * o.c + z * o.s, o.y + y, o.z - x * o.s + z * o.c]; }
   col(x, y, z, sx, sy, sz, soft = 0) {
@@ -204,7 +204,6 @@ export class Site {
   }
   tower() { const G = [this.g, this.far]; for (const g of G) { for (const a of [-1.5, 1.5]) for (const b of [-1.5, 1.5]) g.box(a, 3.4, b, .26, 6.8, .26, 0x6b4028); g.box(0, 6.8, 0, 4.4, .2, 4.4, 0x7e573b); g.cyl(0, 6.9, 0, 1.85, 1.75, 3.1, 0x945c3c, 12); g.loft([{ p: [0, 10, 0], rx: 2.15, col: 0x7a4a38 }, { p: [0, 11.3, 0], rx: .1, col: 0x7a4a38 }], 12); } for (const y of [2, 4.4]) for (const s of [-1.5, 1.5]) { this.g.box(0, y, s, 3, .14, .12, 0x775338); this.g.box(s, y, 0, .12, .14, 3, 0x775338); } for (const y of [7.4, 9.2]) this.g.cyl(0, y, 0, 1.87, 1.87, .1, IRON, 12, false); for (const a of [-1.5, 1.5]) for (const b of [-1.5, 1.5]) this.col(a, 3.4, b, .3, 6.8, .3); this.col(0, 8.6, 0, 3.4, 3.6, 3.4); }
   windmill() { for (const g of [this.g, this.far]) { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.loft([{ p: [a * 1.2, 0, b * 1.2], rx: .1, col: 0x6b4028 }, { p: [a * .25, 9, b * .25], rx: .08, col: 0x6b4028 }], 4); for (let i = 0; i < 14; i++) { const t = i / 14 * Math.PI * 2; g.push(0, 9.3, .5, 0, 0, t); g.quad([-.12, .4, 0], [.12, .4, 0], [.34, 2, .12], [-.34, 2, -.02], 0x9a8a78); g.quad([-.34, 2, -.02], [.34, 2, .12], [.12, .4, 0], [-.12, .4, 0], 0x8a7a68); g.pop(); } g.box(0, 9.3, -1.2, .06, .9, 1.3, 0x9a8a78); } for (let i = 1; i < 5; i++) { const s = 2.4 * (1 - i * .16); this.g.box(0, i * 1.9, s / 2, s, .08, .08, 0x775338); this.g.box(0, i * 1.9, -s / 2, s, .08, .08, 0x775338); this.g.box(s / 2, i * 1.9, 0, .08, .08, s, 0x775338); this.g.box(-s / 2, i * 1.9, 0, .08, .08, s, 0x775338); } this.col(0, 4, 0, 1.6, 8, 1.6); }
-  pole() { this.g.box(0, 3.2, 0, .24, 6.4, .24, 0x775338); this.g.box(0, 6, 0, 2.2, .16, .16, 0x775338); this.lantern(.9, 5.6, 0); this.g.box(.9, 5.85, 0, .03, .3, .03, IRON); this.col(0, 3.2, 0, .3, 6.4, .3); this.far.box(0, 3.2, 0, .24, 6.4, .24, 0x775338); }
   trough() { const g = this.g; g.box(0, .5, 0, 2.2, .12, .7, 0x775338); for (const s of [-.33, .33]) g.box(0, .72, s, 2.2, .4, .07, 0x8a5a38); for (const s of [-1.07, 1.07]) g.box(s, .6, 0, .08, .9, .76, 0x775338); g.box(0, .8, 0, 2.04, .02, .6, 0x55645a); this.col(0, .5, 0, 2.2, 1, .7); }
   well() { // poço de pedra: três fiadas de blocos, borda grossa, telhadinho de tábuas, sarilho com corda e balde
     const g = this.g, R = g.rand, T = Math.PI * 2, PED = [0xa39078, 0x8f7c68, 0xb09c82, 0x7f6f60, 0x9a8069], kd = g.kind; g.kind = K.cimento;

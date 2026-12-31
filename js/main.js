@@ -83,7 +83,7 @@ function fotoMapa() { const m = new Maquete(W, true), c = m.retratar(R, 2, 1536)
 
 // ---------- mapa que abre a partida ----------
 const ab = document.createElement('div'); ab.id = 'abertura'; ab.hidden = true; const rt = document.createElement('div'); rt.id = 'retomar'; rt.hidden = true; rt.textContent = 'CLIQUE PARA JOGAR'; document.body.append(ab, rt);
-ab.innerHTML = `<canvas></canvas><div class="marca-ab"><i>★</i><b>FAROESTE</b><span>BATTLE ROYALE</span><em>MAPA DA REGIÃO</em></div><div class="t"><b></b><span></span></div><div class="leg"><h4>LEGENDA</h4>${[['cidade', 'Cidade'], ['igreja', 'Igreja'], ['saloon', 'Saloon'], ['estande', 'Estande de Tiro'], ['estrada', 'Estrada'], ['rio', 'Rio'], ['montanha', 'Montanhas'], ['mato', 'Vegetação']].map(([i, n]) => `<p>${medalha(i)}${n}</p>`).join('')}</div><div class="c"><small>COMEÇA EM</small><b></b></div>`;
+ab.innerHTML = `<canvas></canvas><div class="marca-ab"><i>★</i><b>FAROESTE</b><span>BATTLE ROYALE</span><em>MAPA DA REGIÃO</em></div><div class="t"><b></b><span></span></div><div class="leg"><h4>LEGENDA</h4>${[['cidade', 'Cidade'], ['igreja', 'Igreja'], ['saloon', 'Saloon'], ['estande', 'Estande de Tiro'], ['igrejona', 'Igreja Abandonada'], ['usina', 'Usina de Luz'], ['poco', 'Poço'], ['estrada', 'Estrada'], ['rio', 'Rio'], ['montanha', 'Montanhas'], ['mato', 'Vegetação']].map(([i, n]) => `<p>${medalha(i)}${n}</p>`).join('')}</div><div class="c"><small>COMEÇA EM</small><b></b></div>`;
 let maq = null, saiT = 0;
 function fechaAbertura() { if (maq) { maq.soltar(); maq = null; ab.classList.add('sai'); document.body.classList.remove('abrindo'); saiT = performance.now(); } else if (performance.now() - saiT > 600) ab.hidden = true; }
 function abertura() {

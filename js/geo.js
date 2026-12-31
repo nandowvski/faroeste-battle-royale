@@ -116,7 +116,7 @@ export function detail(size = 512, aniso = 8) {
 export const QL = { lamps: 6 };
 // ---------- texturas pintadas (tools/texturas.py): inclinação em RG, claridade em B, uma camada por superfície ----------
 export const TEX = { value: null }, SOL = { value: new THREE.Vector3(0, 1, 0) }, SOLC = { value: new THREE.Color(1, .8, .5) }, TEMPO = { value: 0 };
-export const K = { liso: 0, telha: 1 / 16, pedra: 2 / 16, terra: 3 / 16, palha: 4 / 16, couro: 5 / 16, pano: 6 / 16, metal: 7 / 16, rocha: 8 / 16, cacto: 9 / 16, folha: 10 / 16, areia: 11 / 16, cimento: 12 / 16, madeira: 1 };
+export const K = { liso: 0, telha: 1 / 16, pedra: 2 / 16, terra: 3 / 16, palha: 4 / 16, couro: 5 / 16, pano: 6 / 16, metal: 7 / 16, rocha: 8 / 16, cacto: 9 / 16, folha: 10 / 16, areia: 11 / 16, cimento: 12 / 16, tijolo: 13 / 16, madeira: 1 };
 export async function texturas(dir, size, aniso, cada) {
   const n = 12, D = new Uint8Array(size * size * 4 * n), c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d', { willReadFrequently: true });
   const B = await Promise.all(Array.from({ length: n }, async (_, i) => { const r = await fetch(`${dir}${i}.jpg`); if (!r.ok) throw new Error('textura ' + i); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); cada?.(); return b; }));
@@ -136,7 +136,7 @@ const FERRO = `uniform highp sampler2DArray tex; vec3 NB=vec3(0.); vec4 WQ=vec4(
     if(w.z>.04){ vec3 t=texture(tex,vec3(p.x,-p.y,0.)*e+vec3(0.,0.,cam)).rgb; vec2 q=t.rg*2.-1.; s+=w.z*vec3(q.x,-q.y,0.); l+=w.z*t.b; }
     NB+=s; return vec3(l/(w.x*step(.04,w.x)+w.y*step(.04,w.y)+w.z*step(.04,w.z))); }`;
 const CHAO = `
-  vec4 sp=texture2D(splat, vWP.xz/4000.+.5); vec3 wn0=normalize(vWN); vec2 P=vWP.xz;
+  vec4 sp=texture2D(splat, vWP.xz/3200.+.5); vec3 wn0=normalize(vWN); vec2 P=vWP.xz;
   float nz=texture2D(det, P*.013).g, n2=texture2D(det, P*.11).g, steep=smoothstep(.93,.80,wn0.y);
   vec3 Ta=texture(tex,vec3(P*.21,0.)).rgb, Tb=texture(tex,vec3(mat2(.8,.6,-.6,.8)*P*.067,0.)).rgb;
   vec3 Tt=texture(tex,vec3(P*.30,1.)).rgb; float cap=vColor.a;
@@ -157,6 +157,8 @@ const COISA = `
   else if(id==8){ float r=tri3(vWP,wn0,.105,3.).x, m=texture2D(det, vec2((vWP.x+vWP.z)*.011, vWP.y*.031)).a, f=tri3(vWP*1.7+3.,wn0,.31,3.).x; NB*=vec3(.8); c=tom(c,r*.72+f*.28,1.25)*(.74+.52*m)*(.86+.28*sujo); float po=smoothstep(.55,.9,wn0.y); c=mix(c,vec3(.68,.44,.24)*(.7+.6*r),po*.55); }
   else if(id==1){ vec2 h=normalize(vWN.xz+vec2(.0001,.00007)); vec2 uv=vec2(dot(vWP.xz,vec2(-h.y,h.x)), dot(vWP.xz,h)/max(.35,wn0.y))*.52; vec3 T=texture(tex,vec3(uv,5.)).rgb; vec2 q=T.rg*2.-1.; vec3 dn=vec3(h.x*wn0.y,-length(wn0.xz),h.y*wn0.y); NB=vec3(-h.y,0.,h.x)*q.x+dn*q.y; c=tom(c,T.b,1.35)*(.78+.44*sujo); }
   else if(id==2||id==3||id==4||id==11||id==12){ float up=step(.72,abs(wn0.y)); vec2 t=normalize(vec2(-wn0.z,wn0.x)+vec2(.0001,0.)); float cam=id==2?6.:id==3||id==12?1.:id==4?7.:0., e=id==2?.62:id==3?.4:id==4?.8:id==12?1.3:.3; vec2 uv=mix(vec2(dot(vWP.xz,t),-vWP.y),vWP.xz,up)*e; vec3 T=texture(tex,vec3(uv,cam)).rgb; vec2 q=T.rg*2.-1.; NB=mix(vec3(t.x*q.x,-q.y,t.y*q.x),vec3(q.x,0.,q.y),up); c=tom(c,T.b,id==4?1.5:1.15)*(.82+.36*sujo); }
+  else if(id==13){ vec2 t=normalize(vec2(-wn0.z,wn0.x)+vec2(.0001,0.)), uv=vec2(dot(vWP.xz,t),vWP.y)*vec2(3.7,10.5), fw=fwidth(uv); float fi=floor(uv.y); uv.x+=mod(fi,2.)*.5; vec2 f=fract(uv), a=min(f,1.-f)*vec2(1.,.36); float perto=1.-smoothstep(.18,.62,max(fw.x,fw.y)), j=smoothstep(.022+fw.x*.3,.05+fw.x*.6,min(a.x,a.y)), h=fract(sin(dot(vec2(floor(uv.x),fi),vec2(12.99,78.23)))*43758.5); vec3 T=texture(tex,vec3(uv*.12,1.)).rgb; vec2 q=T.rg*2.-1.;
+    vec3 tj=tom(c*(.72+.5*h)*mix(vec3(1.),vec3(.78,.62,.62),step(.86,h)),T.b,.9); vec3 mm=vec3(dot(c,vec3(.4)))*vec3(1.25,1.12,.95); c=mix(c*.93,mix(mm,tj,j),perto)*(.80+.40*sujo); vec2 b=(step(f,vec2(.07,.14))-step(1.-f,vec2(.07,.14)))*perto*.5; NB=vec3(t.x*(q.x*.5-b.x),-q.y*.5-b.y,t.y*(q.x*.5-b.x)); }
   else if(id==9){ vec3 T=texture(tex,vec3(vQ,11.)).rgb; WQ=vec4(vQ,(T.rg*2.-1.)*.9); BR=1.; c=tom(c,T.b,1.3); }
   else if(id==5||id==6||id==7){ float r=tri3(vWP,wn0,id==5?1.6:id==6?1.3:.9,id==5?8.:id==6?9.:10.).x; c=tom(c,r,id==7?.8:1.1); }
   else if(id==10){ c*=.80+.40*sujo; }
