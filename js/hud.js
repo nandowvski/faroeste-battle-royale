@@ -160,7 +160,7 @@ export function initHud(settings) {
     const H = settings.hud, agora = performance.now();
     est(base, '--e', String(H.escala));
     ver(mini, H.minimapa); ver(bus, H.bussola); ver(buffs, H.buffs); ver(fps, H.fps && s.fps != null);
-    if (H.minimapa && agora - ultMini >= 33) { ultMini = agora; minimapa(s); }
+    if (H.minimapa && !mapaAberto && agora - ultMini >= 33) { ultMini = agora; minimapa(s); }
     const pgs = H.bussola ? (s.marcas || []).filter(m => m.tipo === 'ping') : [], pk = pgs.map(p => `${Math.round(Math.hypot(p.x - s.x, p.z - s.z))},${Math.round(p.x)}`).join(); if (H.bussola && (Math.abs(s.yaw - ultYaw) > .004 || pk !== ultP)) { ultYaw = s.yaw; ultP = pk; bussola(s.yaw, pgs, s); }
     ver(cam, s.cam); if (s.cam) txt(cam, s.cam);
     txt(vivos, String(s.vivos ?? 0)); txt(abates, String(s.abates ?? 0));
