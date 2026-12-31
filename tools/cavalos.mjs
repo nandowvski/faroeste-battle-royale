@@ -8,6 +8,8 @@ const bodyW = (x, y, z) => {
   const F = z < 0, X = Math.abs(x), b = F ? (x > 0 ? 4 : 7) : (x > 0 ? 10 : 13), m = y < .7 ? 1 : (F ? st(.23, .11, Math.abs(z + .5)) * st(1.24, .9, y) : st(.36, .2, Math.abs(z - .52)) * st(1.3, .94, y)) * st(.0, .075, X);
   const k = F ? st(.675, .565, y) : st(.72, .575, y), f = st(.245, .155, y); return [[0, r * (1 - m)], [1, n * (1 - m)], [b, m * (1 - k)], [b + 1, m * k * (1 - f)], [b + 2, m * k * f]].filter(w => w[1] > .004);
 };
+// orelhas (18 direita, 19 esquerda) e a parte solta da crina (22)
+const orW = (x, y, z) => { const k = st(2.035, 2.085, y) * st(-.86, -.9, z); return z > -1.03 && Math.abs(x) > .02 && k > .004 ? [[2, 1 - k], [x > 0 ? 18 : 19, k]] : 0; };
 const nW = (x, y, z) => neckW(x, y, z).map((w, i) => [i, w]).filter(w => w[1] > .004), only = b => () => [[b, 1]];
 // ---------- corpo ----------
 const torso = U(.1, ell(0, 1.15, .1, .268, .298, .5), ell(0, 1.145, -.4, .222, .315, .29), ell(0, 1.42, -.32, .06, .095, .26), ell(0, 1.33, .5, .17, .16, .3), mir(ell(.105, 1.25, .54, .15, .225, .25)));
@@ -30,11 +32,14 @@ const mane = (() => { const l = []; for (let i = 0; i < 15; i++) { const t = i /
   if (i % 2) { const p2 = [[0, y - .012, z, .024]]; for (let k = 1; k <= 3; k++) { const u = k / 3, q = snap(trunk, -(.045 + u * .05), y - .11 * u, z + .05 * u, .01); p2.push([...q, mix(.022, .003, u)]); } l.push(chain(p2, .01)); } }
   for (const [x, dx] of [[-.012, -.02], [.014, .025], [0, .002]]) l.push(chain([[x, 2.07, -.93, .022], [x + dx * .6, 2.055, -1.0, .021], [x + dx, 1.99, -1.095, .015], [x + dx * 1.4, 1.92 + Math.abs(dx), -1.15, .003]], .01)); return fold(U(.014, ...l), .012, 40, 9, 40); })();
 const tail = (() => { const l = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, s = i ? .03 : 0, x = Math.cos(a) * s, z = Math.sin(a) * s, e = rr(.42, .66); l.push(chain([[0, 1.425, .735, .034], [x * .5, 1.39, .83 + z * .4, .036], [x * 1.3, 1.2, .905 + z, .037], [x * 1.7, .95, .93 + z * 1.4, .036], [x * 1.9 + rr(-.015, .015), .74, .935 + z * 1.5, .026], [x * 1.6 + rr(-.03, .03), e, .96 + z * 1.8 + rr(-.02, .04), .003]], .02)); } return fold(U(.016, ...l), .014, 34, 5, 34); })();
+const crinaW = (x, y, z) => { const w = nW(x, y, z); if (z < -.96 || x < .02) return w; let d = 9; for (let i = 0; i <= 12; i++) { const [cy, cz] = crest(i / 12); d = Math.min(d, Math.hypot(y - cy, z - cz, x)); } const k = st(.05, .2, d) * .85; return [...w.map(([i, v]) => [i, v * (1 - k)]), [22, k]].filter(q => q[1] > .004); };
+// superfície de cada peça para o material: 1 metal, 4 couro, 5 pano, 8 crina, 9 pelo
+const SUP = [[/^(corpo|queixo)/, 9], [/^(crina|cauda)/, 8], [/^(manta|bar)/, 5], [/^(saia|sela|pito|loro|cilha|cabecada|redea)/, 4], [/^(roseta|estribo|fiv|argola)/, 1]];
 // ---------- modelo ----------
 const LEA = 0x5f3a26, DK = 0x4a281a, leath = (c, v = .16) => (x, y, z) => H(c).map(q => q * (1 + (noise(x * 30, y * 30, z * 30) - .5) * v * 2));
 const L2 = c => { const v = L(c, 0xe6d6ae, .45).map(q => Math.round(q * 255)); return v[0] << 16 | v[1] << 8 | v[2]; }, slab = (nx, ny, nz, d, w) => { const l = Math.hypot(nx, ny, nz); return (x, y, z) => Math.abs((Math.abs(x) * nx + y * ny + z * nz) / l - d / l) - w; }, plane = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export function horse(o) {
-  const G = [], add = (n, f, col, tris, w, x = {}) => G.push({ n, f, col, tris, w, h: .007, facet: .55, ...x }), W0 = only(0), W0c = (x, y, z) => headW(x, y, z) || [[2, 1]];
+  const G = [], add = (n, f, col, tris, w, x = {}) => G.push({ n, f, col, tris, w, h: .007, facet: .12, ...x }), W0 = only(0), W0c = (x, y, z) => headW(x, y, z) || [[2, 1]];
   const coat = (x, y, z, n) => {
     const v = noise(x * 7, y * 7, z * 7) - .5, v2 = noise(x * 22 + 9, y * 22, z * 22) - .5; let c;
     if (o.spot) {
@@ -50,13 +55,13 @@ export function horse(o) {
     if (Math.hypot(Math.abs(x) - .086, y - 1.945, z + 1.083) < .026) c = L(c, 0x1a1210, .7); const k = 1 + v * .14 + v2 * .09; return c.map(q => q * k);
   };
   const carne = (x, y, z, n) => Math.abs(y - labio(z)) < .0045 && z < -1.25 && Math.abs(n[1]) > .7 && Math.abs(x) < .034 ? H(0x9a4c48) : 0;
-  add('queixo', queixo, (x, y, z, n) => carne(x, y, z, n) || coat(x, y, z, n).map(q => q * .9), 230, only(16), { h: .0055, bh: .012, facet: .55, keep: 1 });
+  add('queixo', queixo, (x, y, z, n) => carne(x, y, z, n) || coat(x, y, z, n).map(q => q * .9), 230, only(16), { h: .0055, bh: .012, facet: .1, keep: 1 });
   add('dentes', U(0, box(0, 1.651, -1.412, .021, .013, .007, .003), box(0, 1.655, -1.4, .026, .01, .008, .003)), 0xe2d6b4, 60, W0c, { h: .0035, bh: .008, keep: 1 }); add('dentesb', box(0, 1.65, -1.404, .02, .011, .007, .003), 0xd8caa4, 40, only(16), { h: .0035, bh: .008, keep: 1 });
-  add('corpo', body, (x, y, z, n) => carne(x, y, z, n) || coat(x, y, z, n), o.spot ? 4100 : 4400, (x, y, z) => headW(x, y, z) || bodyW(x, y, z), { h: .0105, bh: .03, facet: .78, jit: .11, crisp: !!o.spot });
+  add('corpo', body, (x, y, z, n) => carne(x, y, z, n) || coat(x, y, z, n), o.spot ? 4100 : 4400, (x, y, z) => orW(x, y, z) || headW(x, y, z) || bodyW(x, y, z), { h: .0105, bh: .03, facet: .1, jit: .02, crisp: !!o.spot });
   add('olhos', mir(ball(.0835, 1.945, -1.083, .0185)), (x, y, z) => Math.hypot(y - 1.953, z + 1.092) < .0032 ? 0xcfc8bc : 0x140c08, 120, only(2), { h: .004, bh: .01, facet: 0, jit: 0, keep: 1 });
   for (const [n, x, z] of [['fr', .132, -.562], ['tr', .14, .556]]) add('casco' + n, mir((X, Y, Z) => { const t = clamp(Y / .09, 0, 1), c = z - .016 * (1 - t); return Math.max((Math.hypot(X - x, (Z - c) * .92) - mix(.06, .046, t)) * .9, -Y, Y - .088); }), (X, Y, Z) => { const w = o.sock?.some(s => s[0] === Math.sign(X) && !!s[1] === Z < 0); return L(w ? 0x9a8a7c : 0x4a4446, 0x2a2628, noise(X * 20, Y * 60, Z * 20) * .5 + st(.012, 0, Y) * .3); }, 130, (X, Y, Z) => [[(z < 0 ? X > 0 ? 6 : 9 : X > 0 ? 12 : 15), 1]], { h: .006, keep: 1 });
   const hc = (x, y, z) => { const q = noise(x * 60, y * 10, z * 60); return L(o.mane, o.mane2, q * q * 1.4); };
-  add('crina', mane, hc, 1500, nW, { h: .0075, facet: .5 }); add('cauda', tail, hc, 800, (x, y, z) => { const t = st(.735, .83, z); return [[0, 1 - t], [3, t]]; }, { h: .009, facet: .5 });
+  add('crina', mane, hc, 1500, crinaW, { h: .0075, facet: .15 }); add('cauda', tail, hc, 800, (x, y, z) => { const t = st(.735, .83, z), a = st(1.24, 1.02, y), b = st(.98, .74, y); return [[0, 1 - t], [3, t * (1 - a)], [20, t * a * (1 - b)], [21, t * a * b]].filter(w => w[1] > .004); }, { h: .009, facet: .15 });
   // manta
   const zb = [-.335, .335], yb = 1.075, edge = (x, y, z) => Math.min(y - yb, z - zb[0], zb[1] - z);
   const cr0 = (c, v = .22) => (x, y, z) => H(c).map(q => q * (1 + (noise(x * 90, y * 90, z * 90) - .5) * v)), band = (n, c, q, t, a = .0265) => add(n, and(.002, off(trunk, a), q), cr0(c), t, W0, { h: .0075, bh: .03, keep: 1 }), E = (x, y, z) => -edge(x, y, z);
@@ -85,7 +90,7 @@ export function horse(o) {
   const rp = [[bit[0] + .006, bit[1] - .02, bit[2] + .01], [.105, 1.56, -1.21], [.135, 1.455, -1.03], snap(trunk, .2, 1.43, -.84, .013), snap(trunk, .2, 1.45, -.68, .012), snap(trunk, .18, 1.52, -.54, .012), snap(trunk, .12, 1.6, -.44, .014), [.03, 1.625, -.32], [.016, 1.6, -.245]];
   const cr = []; for (let i = 0; i < rp.length - 1; i++) { const P = k => rp[clamp(k, 0, rp.length - 1)]; for (let s = 0; s < 3; s++) { const t = s / 3; let q = [0, 1, 2].map(a => .5 * (2 * P(i)[a] + (P(i + 1)[a] - P(i - 1)[a]) * t + (2 * P(i - 1)[a] - 5 * P(i)[a] + 4 * P(i + 1)[a] - P(i + 2)[a]) * t * t + (3 * P(i)[a] - P(i - 1)[a] - 3 * P(i + 1)[a] + P(i + 2)[a]) * t * t * t)); if (trunk(...q) < .01) q = snap(trunk, ...q, .012); cr.push([...q, .0078]); } } cr.push([...rp.at(-1), .0078]);
   add('redea', mir(chain(cr, .001)), leath(0x5a321e, .12), 420, (x, y, z) => { const h = st(-.98, -1.28, z), w = neckW(x, Math.max(y, 1.38 + (-z - .52) * .5), z), s = st(-.42, -.3, z); return [[0, w[0] * (1 - h) * (1 - s) + s], [1, (w[1] + w[2]) * (1 - h) * (1 - s)], [2, h]].filter(q => q[1] > .004); }, { h: .005, bh: .014, keep: 1, facet: .2 });
-  return G;
+  for (const g of G) { g.k = SUP.find(([r]) => r.test(g.n))?.[1] ?? 0; g.jit = Math.min(g.jit ?? .02, .02); } return G;
 }
 const ROS = snap(trunk, .2, 1.36, -.2, .05);
 export const COATS = {
