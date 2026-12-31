@@ -13,7 +13,7 @@ class Malha { // triângulos soltos: cada face tem uma cor chapada
 }
 const mistura = (P, t) => { t = clamp(t, 0, .9999) * (P.length - 1); const i = t | 0, f = t - i; return [0, 1, 2].map(n => lerp(P[i][n], P[i + 1][n], f)); };
 export class Maquete {
-  constructor(W) {
+  constructor(W, foto = false) {
     this.W = W; this.n = 0; const s = this.S = new THREE.Scene(), r = this.r = rng(4711); s.background = new THREE.Color(0x3a1c10); s.fog = new THREE.Fog(0x4a2413, 7600, 11800);
     s.scale.x = LX; const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), cola = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }), agua = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -70, emissive: 0x0c2a34 });
     s.add(this.terreno().mesh(mat)); const e = new Malha(), a = new Malha(), o = new Malha();
@@ -21,6 +21,7 @@ export class Maquete {
     for (const l of LAKES) { const R = l.r * 1.9; for (let i = 0; i < 14; i++) { const p = q => { const A = q / 14 * TAU, x = l.x + Math.cos(A) * R, z = l.z + Math.sin(A) * R; return [x, this.y(x, z) + 5, z]; }; a.tri([l.x, this.y(l.x, l.z) + 6, l.z], p(i + 1), p(i), lin(0x3f93a6), .95 + r() * .1); } }
     this.rochas(o); this.verde(o); this.lugares(o); s.add(e.mesh(cola, false), a.mesh(agua, false), o.mesh(mat));
     const sol = this.sol = new THREE.DirectionalLight(0xffd9a4, 3.1), c = sol.shadow.camera; sol.position.set(-3900, 3300, 1900); sol.castShadow = true; Object.assign(c, { left: -5600, right: 5600, top: 3600, bottom: -3600, near: 100, far: 12000 }); sol.shadow.mapSize.set(4096, 4096); sol.shadow.bias = -.0006; sol.shadow.normalBias = 4; sol.shadow.autoUpdate = false; sol.shadow.needsUpdate = true; s.add(sol, new THREE.HemisphereLight(0xffe6c4, 0xa85c34, 1.35));
+    if (foto) { s.scale.x = 1; s.fog = null; s.children.at(-1).intensity = 2.3; sol.position.set(-3600, 4600, 3000); }
     this.cam = new THREE.PerspectiveCamera(32, 1.78, 40, 14000); this.v = new THREE.Vector3();
   }
   bruto(x, z) { // altura do mundo dentro do mapa; fora dele, serras cada vez mais altas
@@ -72,6 +73,15 @@ export class Maquete {
     const r = this.r, livre = (x, z) => !TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < 190) && !RANCHES.some(t => Math.hypot(x - t.x, z - t.z) < 95) && roadDist(x, z) > 30 && !this.W.mesaList.some(q => q.in && Math.hypot(x - q.x, z - q.z) < q.R * 1.7), V = [0x5f8a34, 0x79a03e, 0x4a7430, 0x93a848].map(lin);
     for (let i = 0; i < 2600; i++) { const l = r.pick(RIVER), k = 1 + (r() * (l.length - 1) | 0), t = r(), g = 44 + r() ** 2 * 120, a = r() * TAU, x = lerp(l[k - 1].x, l[k].x, t) + Math.cos(a) * g, z = lerp(l[k - 1].z, l[k].z, t) + Math.sin(a) * g; if (riverDist(x, z) > 44 && noise(x / 210 + 3, z / 210) > .42 && livre(x, z)) this.copa(m, x, z, 9 + r() * 13, r.pick(V)); }
     for (let i = 0; i < 900; i++) { const x = r.range(-1950, 1950), z = r.range(-1950, 1950); if (!livre(x, z) || riverDist(x, z) < 70) continue; if (i % 2) this.copa(m, x, z, 5 + r() * 6, lin(0x9a8a44)); else { const y = this.y(x, z) - 3, h = 26 + r() * 20, c = lin(0x4f7a3a), a = r() * TAU, u = Math.cos(a) * 9, w = -Math.sin(a) * 9; this.caixa(m, x, y, z, a, 6, h, 6, c); for (const g of [-1, 1]) { const o = h * (.35 + r() * .2); this.caixa(m, x + u * g * .7, y + o, z + w * g * .7, a, 11, 4.500, 4.500, c, .95); this.caixa(m, x + u * g * 1.25, y + o, z + w * g * 1.25, a, 4.500, h * .36, 4.500, c, 1.05); } } }
+  }
+  // fotografia da maquete, de cima e um pouco inclinada, para o mapa de papel. Cada ponto sobe junto com o chão que tem embaixo,
+  // assim o chão bate com as coordenadas do mapa e só as casas, árvores e rochas aparecem em pé
+  retratar(R, n, lado) {
+    const th = .5, cs = Math.cos(th), sn = Math.sin(th), tg = Math.tan(th), L = HALF, o = new THREE.OrthographicCamera(-L, L, L * cs, -L * cs, 10, 16000), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = n * lado;
+    this.S.traverse(m => { const p = m.geometry?.attributes.position; if (!p) return; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + this.y(p.getX(i), p.getZ(i)) * tg); });
+    o.position.set(0, 7000 * cs, 7000 * sn); o.lookAt(0, 0, 0); o.updateMatrixWorld(); R.setPixelRatio(1); R.setSize(lado, lado, false);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { o.setViewOffset(n * lado, n * lado, i * lado, j * lado, lado, lado); R.clear(); R.render(this.S, o); x.drawImage(R.domElement, i * lado, j * lado, lado, lado); }
+    return c;
   }
   // u: 0 = mapa inteiro, 1 = chegando ao lugar onde a pessoa nasce
   mover(u, t, eu, aspecto) {

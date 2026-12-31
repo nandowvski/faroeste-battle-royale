@@ -76,16 +76,8 @@ function foto(id) {
 }
 const esperaFoto = []; const prever = (id, c) => { if (!pronto) return esperaFoto.push([id, c]); const f = foto(id); c.getContext('2d').clearRect(0, 0, c.width, c.height); c.getContext('2d').drawImage(f, 0, 0, c.width, c.height); };
 
-// ---------- fotografia aérea do mundo, base dos mapas ----------
-function aerea(px, casas) { // câmera inclinada; a imagem é esticada para o chão bater com as coordenadas do mapa
-  const vis = [], G_ = W.group, th = .56, cs = Math.cos(th), sn = Math.sin(th), o = new THREE.OrthographicCamera(-2000, 2000, 2000 * cs, -2000 * cs, 10, 12000), fogo = [S.fog.near, S.fog.far], mats = [];
-  G_.traverse(m => { if (m.isMesh) { vis.push([m, m.visible]); m.visible = true; } }); const off = m => { if (m) m.visible = false; };
-  for (const c of W.chunks) off(c.far); for (const q of W.sites) { off(q.far); off(q.inn); off(q.sg); } off(W.clouds); off(W.grass); off(W.peb); const ceu = S.children.filter(m => m !== G_ && !m.isLight).map(m => [m, m.visible]); ceu.forEach(([m]) => { m.visible = false; });
-  for (const q of W.sites) if (!q.arena) { const y = W.height(q.x, q.z), m = q.near.matrix; mats.push(q.near); m.makeTranslation(q.x, y, q.z).multiply(M4.makeScale(casas, casas * 1.15, casas)).multiply(new THREE.Matrix4().makeTranslation(-q.x, -y, -q.z)); q.near.matrixWorldNeedsUpdate = true; q.near.frustumCulled = false; }
-  luz(LUZ.dia); S.fog.near = 1e6; S.fog.far = 2e6; const D = new THREE.Vector3(-1, .82, .35).normalize(), sc = L.sun.shadow.camera; L.sun.castShadow = true; L.sun.shadow.mapSize.set(4096, 4096); L.sun.shadow.map?.dispose(); L.sun.shadow.map = null; Object.assign(sc, { left: -2300, right: 2300, top: 2300, bottom: -2300, far: 9000 }); sc.updateProjectionMatrix(); L.sun.target.position.set(0, 0, 0); L.sun.position.copy(D).multiplyScalar(4000); L.sun.shadow.normalBias = 1; L.sun.target.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
-  o.position.set(0, 6000 * cs, 6000 * sn); o.lookAt(0, 0, 0); o.updateMatrixWorld(); R.setPixelRatio(1); R.setSize(px, px, false); R.setClearColor(0xc98f52, 1); R.clear(); R.render(S, o); const c = document.createElement('canvas'); c.width = c.height = px; c.getContext('2d').drawImage(cv, 0, 0, px, px);
-  for (const [m, v] of vis) m.visible = v; ceu.forEach(([m, v]) => { m.visible = v; }); for (const m of mats) { m.matrix.identity(); m.matrixWorldNeedsUpdate = true; m.frustumCulled = true; } [S.fog.near, S.fog.far] = fogo; sc.far = 420; sombraQ = ''; qualidade(); return c;
-}
+// ---------- base do mapa de papel: a mesma maquete da abertura, vista de cima ----------
+function fotoMapa() { const m = new Maquete(W, true), c = m.retratar(R, 2, 1536); m.soltar(); R.shadowMap.needsUpdate = true; return c; }
 
 // ---------- mapa que abre a partida ----------
 const ab = document.createElement('div'); ab.id = 'abertura'; ab.hidden = true; const rt = document.createElement('div'); rt.id = 'retomar'; rt.hidden = true; rt.textContent = 'CLIQUE PARA JOGAR'; document.body.append(ab, rt);
@@ -107,7 +99,7 @@ function comecar(cfg, rd = null) {
 }
 function encerrar() { if (!jogo) return; jg.destruir(); jogo.destruir(); jogo = jg = null; hud.show(false); if (maq) fechaAbertura(); ab.hidden = true; rt.hidden = true; fx.zone(null, cam.position, false, 1); }
 async function terminar(r) {
-  const rd = rede; encerrar(); soltar(); audio.musica('menu'); let p = { xp: 0, moedas: 0 }; menu.resultado({ ...r, ...p }); if (r.vale) try { p = await account.premiar({ colocacao: r.posicao, abates: r.abates, modo: r.modo, jogadores: r.jogadores, segundos: r.tempo, comBot: r.comBot }); if (menu.tela() === 'resultado') menu.resultado({ ...r, ...p }); } catch (e) { menu.toast(e.message); }
+  const rd = rede; encerrar(); soltar(); audio.musica('menu'); let p = { xp: 0, moedas: 0 }; menu.resultado({ ...r, ...p }); if (r.vale) try { p = await account.premiar({ colocacao: r.posicao, abates: r.abates, modo: r.modo, jogadores: r.jogadores, segundos: r.tempo, comBot: r.comBot, proprios: r.proprios }); if (menu.tela() === 'resultado') menu.resultado({ ...r, ...p }); } catch (e) { menu.toast(e.message); }
   if (rd && !rd.morta) { if (rd.host) { rd.sair(); } else rd.sair(); rede = null; menu.sala(null); }
 }
 // Em tela cheia o Chrome e o Edge entregam Ctrl+W ao jogo; fora dela, fechariam a aba ao agachar andando.
@@ -149,7 +141,7 @@ function passo(dt) {
 }
 (async () => {
   menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; await loadAssets(MODEL_FILES, './assets/', () => menu.loading('Selando os cavalos', .02 + ++n / MODEL_FILES.length * .28));
-  for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); await document.fonts?.load('30px Bevan').catch(() => 0); papel = new Papel(W, aerea); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); await R.compileAsync?.(S, cam).catch(() => 0); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
+  for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); await document.fonts?.load('30px Bevan').catch(() => 0); papel = new Papel(W, fotoMapa()); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); await R.compileAsync?.(S, cam).catch(() => 0); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
   if (TESTE) { globalThis.J = { comecar, encerrar, menu, account, audio, R, get med() { return med; }, zera() { med = { n: 0, cpu: 0, max: 0 }; }, passo, prontoo: 1 }; }
 })().catch(e => { console.error(e); menu.loading('Não deu para carregar o jogo. Recarregue a página.', .5); });
 requestAnimationFrame(quadro);
