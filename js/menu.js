@@ -1,0 +1,339 @@
+// Menus: login, principal, jogar, amigos, loja, configurações, pausa, resultado, carregando.
+import { account, catalogo } from './account.js';
+import { settings, saveSettings, DEF, PRESETS } from './settings.js';
+import { VERSION, HATS, REVOLVERS, GEAR, PACKS, CHARS, RAR, RARC, levelOf } from './data.js';
+import { ic } from './icons.js';
+import { desenharMira } from './hud.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const logo = (cls = '') => `<div class="logo ${cls}" aria-label="Faroeste Battle Royale"><svg viewBox="0 0 240 128">
+<g fill="none" stroke="#c89a5c" stroke-width="1.5"><path d="M50 18h56M134 18h56M30 114h76M134 114h76"/></g>
+<path fill="#e6c48e" d="M120 2l4.700 12.500 13.300.600-10.400 8.300 3.600 12.800L120 28.900l-11.200 7.300 3.600-12.800L102 15.100l13.300-.600z"/>
+<path fill="#c89a5c" d="M120 107l2 5 5.500.300-4.300 3.400 1.500 5.300-4.700-3-4.700 3 1.500-5.300-4.300-3.400 5.500-.300z"/>
+<text x="120" y="80" text-anchor="middle" class="l1" textLength="230" lengthAdjust="spacingAndGlyphs">FAROESTE</text>
+<text x="120" y="102" text-anchor="middle" class="l2" textLength="188" lengthAdjust="spacing">BATTLE ROYALE</text></svg></div>`;
+const moeda = '<i class="moeda">★</i>';
+const filete = '<div class="filete"><span>★</span></div>';
+const TEC = { frente: 'Andar para frente', tras: 'Andar para trás', esq: 'Andar para a esquerda', dir: 'Andar para a direita', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar / pegar', recarregar: 'Recarregar', cavalo: 'Chamar / montar cavalo', espora: 'Esporas', camera: '1ª / 3ª pessoa', arma1: 'Arma 1', arma2: 'Arma 2', arma3: 'Arma 3', dinamite: 'Dinamite', cantil: 'Cantil', bandagem: 'Bandagem', mapa: 'Mapa', placar: 'Placar' };
+const nomeTecla = c => ({ Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl dir.', AltLeft: 'Alt', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', CapsLock: 'Caps', Enter: 'Enter', Backquote: "'" })[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num ');
+
+export function initMenu(hooks = {}) {
+  const ui = document.getElementById('ui');
+  const som = n => hooks.som?.(n);
+  ui.innerHTML = '<div class="tela"></div><div class="camada modal" hidden></div><div class="camada carreg" hidden></div><div class="aviso-t"></div>';
+  const [raiz, modalEl, carregEl, toastEl] = ui.children;
+  let atual = null, anterior = 'menu', abaLoja = 'destaques', abaCfg = 'conta', selItem = null, capturando = null, abriuEm = 0, sala = null, ultRes = null, toastT = 0, pedindo = false;
+  let listaAmigos = null, modoLogin = 'entrar', dentro = false;
+  const op = { modo: 'solo', jogadores: 40, bots: 'completar', online: false };
+  const $ = s => raiz.querySelector(s), $$ = s => [...raiz.querySelectorAll(s)];
+
+  function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 3200); }
+  async function tentar(f, ok) {
+    if (pedindo) return false; pedindo = true; ui.classList.add('ocupado');
+    try { await f(); if (ok) toast(ok); return true; }
+    catch (e) { som('erro'); toast(e?.message || 'Algo deu errado.'); return false; }
+    finally { pedindo = false; ui.classList.remove('ocupado'); }
+  }
+  function confirmar(titulo, texto, sim = 'Confirmar', nao = 'Cancelar') {
+    return new Promise(res => {
+      const antes = document.activeElement;
+      modalEl.innerHTML = `<div class="caixa painel">${filete}<h2>${esc(titulo)}</h2><p>${esc(texto)}</p><div class="linha"><button class="bt" data-r="0">${esc(nao)}</button><button class="bt ouro" data-r="1">${esc(sim)}</button></div></div>`;
+      modalEl.hidden = false;
+      modalEl.fechar = r => { modalEl.hidden = true; modalEl.fechar = null; antes?.focus?.(); res(r); };
+      modalEl.querySelectorAll('button').forEach(b => b.onclick = () => { som('clique'); modalEl.fechar?.(b.dataset.r === '1'); });
+      modalEl.querySelector('[data-r="1"]').focus();
+    });
+  }
+
+  // ---------- moldura ----------
+  const versao = `PC <u>•</u> ${VERSION}`;
+  const lado = nome => `<div class="canto">${logo()}${nome ? `<div class="secao">${nome}</div>` : ''}<div class="versao">${versao}</div></div>`;
+  const dicas = (...l) => l.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
+  const painel = (cls, titulo, sub, extra, corpo, rodape) => `${lado(titulo)}<section class="painel grande ${cls}">
+    <header><div><h1>${titulo}</h1><p>${sub}</p></div><div class="topo">${extra}<button class="bt voltar" data-a="voltar">${ic('voltar')}Voltar</button></div></header>
+    <div class="corpo">${corpo}</div><footer><div class="dicas">${dicas(['ESC', 'Voltar'])}</div><div class="acoes">${rodape}</div></footer></section>`;
+
+  // ---------- telas ----------
+  const campo = (nome, rotulo, ico, tipo, dica, auto) => `<label class="campo"><span>${rotulo}</span><div class="caixa-in">${ic(ico)}<input name="${nome}" type="${tipo}" placeholder="${dica}" autocomplete="${auto}" spellcheck="false" maxlength="${tipo === 'password' ? 72 : 120}">${tipo === 'password' ? `<button type="button" class="olho" data-a="olho" aria-label="Mostrar senha">${ic('olho')}</button>` : ''}</div></label>`;
+  const T = {
+    login() {
+      const m = modoLogin, titulo = { entrar: 'LOGIN', criar: 'CRIAR CONTA', esqueci: 'RECUPERAR', nova: 'NOVA SENHA' }[m];
+      const sub = { entrar: 'Bem-vindo de volta, forasteiro.', criar: 'Chegue mais, forasteiro.', esqueci: 'Enviamos um link para o e-mail da conta.', nova: 'Escolha sua nova senha.' }[m];
+      const campos = (m === 'entrar' || m === 'criar' ? campo('login', 'LOGIN', 'pessoa', 'text', m === 'criar' ? 'Escolha um login' : 'Digite seu login', 'username') : '')
+        + (m === 'criar' ? campo('email', 'E-MAIL', 'email', 'email', 'Digite seu e-mail', 'email') : '')
+        + (m === 'esqueci' ? campo('quem', 'LOGIN OU E-MAIL', 'pessoa', 'text', 'Seu login ou e-mail', 'username') : '')
+        + (m !== 'esqueci' ? campo('senha', m === 'nova' ? 'NOVA SENHA' : 'SENHA', 'cadeado', 'password', m === 'entrar' ? 'Digite sua senha' : 'Pelo menos 6 caracteres', m === 'entrar' ? 'current-password' : 'new-password') : '');
+      const bt = { entrar: 'ENTRAR', criar: 'CRIAR CONTA', esqueci: 'ENVIAR LINK', nova: 'SALVAR SENHA' }[m];
+      return `${lado('PC')}<form class="painel login" novalidate>${filete}<h1>${titulo}</h1><p class="sub">${sub}</p>${campos}
+        ${m === 'entrar' ? '<div class="esq"><button type="button" class="link" data-a="ml" data-v="esqueci">Esqueci a senha</button></div>' : ''}
+        <p class="erro" role="alert"></p><button class="bt ouro enorme">${bt} ${ic('ir')}</button><div class="filete"><span>◇</span></div>
+        ${m === 'entrar' ? '<p class="troca">Ainda não tem uma conta? <button type="button" class="link forte" data-a="ml" data-v="criar">Criar conta</button></p><p class="troca"><button type="button" class="link fraco" data-a="convidado">Jogar sem conta</button></p>'
+          : '<p class="troca"><button type="button" class="link forte" data-a="ml" data-v="entrar">Voltar ao login</button></p>'}
+        <div class="filete fraco"><span>◇</span></div><p class="versao">${versao}</p></form>
+        <div class="dicas solta">${dicas(['ENTER', 'Confirmar'], ...(m === 'entrar' ? [] : [['ESC', 'Voltar']]))}</div><div class="assina">FAROESTE • BATTLE ROYALE</div>`;
+    },
+    menu() {
+      const p = account.profile, l = levelOf(p.xp);
+      const item = (a, i, t) => `<button class="m-item" data-a="${a}">${ic(i)}<span>${t}</span></button>`;
+      return `${lado('')}<nav class="principal">${item('jogar', 'jogar', 'JOGAR')}${item('configuracoes', 'config', 'CONFIGURAÇÕES')}${item('amigos', 'amigos', 'AMIGOS')}${item('loja', 'loja', 'LOJA')}${item('sair', 'sair', 'SAIR')}</nav>
+        <div class="perfil"><div class="avatar">${ic('chapeu')}</div><div><b>${esc(p.nick)}</b><span>Nv. ${l.lv}${account.convidado ? ' · sem conta' : ''}</span><div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div><button class="engr" data-a="configuracoes" aria-label="Configurações">${ic('config')}</button></div>
+        <div class="dicas solta">${dicas(['ENTER', 'Selecionar'], ['↑↓', 'Navegar'])}</div><div class="assina">FAROESTE • BATTLE ROYALE</div>`;
+    },
+    jogar() {
+      const on = op.online;
+      const cartao = (v, i, t, d, tag) => `<button class="cartao ${on === v ? 'sel' : ''}" data-a="online" data-v="${v ? 1 : ''}">${ic(i, 'grande')}<div><b>${t}</b><p>${d}</p></div><em>${tag}</em>${ic('seta')}</button>`;
+      const seg = (a, l, v) => `<div class="seg">${l.map(([k, t]) => `<button class="${k === v ? 'sel' : ''}" data-a="${a}" data-v="${k}">${t}</button>`).join('')}</div>`;
+      const dono = !sala || sala.anfitriao, trava = sala && !sala.anfitriao;
+      let topo = '';
+      if (sala) topo = `<h3>CÓDIGO DA SALA</h3><div class="codigo">${ic('chave')}<b>${esc(sala.codigo)}</b><button class="bt" data-a="copiar">${ic('copiar')}Copiar</button></div>
+        <h3>JOGADORES NA SALA (${sala.jogadores?.length || 0})</h3><ul class="na-sala">${(sala.jogadores || []).map(j => `<li>${ic('pessoa')}<span>${esc(j.nome)}</span><em>${[j.voce && 'você', j.anfitriao && 'anfitrião'].filter(Boolean).join(' · ')}</em></li>`).join('')}</ul>`;
+      else if (on) topo = `<h3>SALA</h3><form class="entrar-sala"><input name="codigo" placeholder="FARO-XXXXX" maxlength="10" spellcheck="false" autocomplete="off"><button class="bt ouro-b">Entrar com código</button></form><p class="nota">Ou crie uma sala e compartilhe o código com seus amigos.</p>`;
+      const corpo = `<div class="col-e">${cartao(false, 'alvo', 'JOGAR SOLO', 'Jogue agora mesmo, sem sala.', 'SOLO')}${cartao(true, 'amigos', 'JOGAR ONLINE', 'Jogue com amigos em uma sala.', 'ONLINE')}
+        <div class="dupla"><button class="cartao mini" data-a="criar">${ic('mais')}<div><b>CRIAR SALA</b><p>Sala privada com código.</p></div></button><button class="cartao mini" data-a="amigos">${ic('maisAmigo')}<div><b>CONVIDAR AMIGOS</b><p>Chame quem está online.</p></div></button></div></div>
+        <div class="col-d ${trava ? 'trava' : ''} ${sala ? 'compacta' : ''}">${topo}<h3>MODO DE EQUIPE</h3>${seg('modo', [['solo', 'Solo'], ['dupla', 'Duplas'], ['esquadrao', 'Esquadrão']], op.modo)}
+        <h3>JOGADORES</h3>${seg('jog', [[50, '50'], [40, '40'], [30, '30']], op.jogadores)}<h3>QUEM JOGA</h3>
+        <div class="opcoes">${[['completar', 'Completar com bots', 'Vagas livres viram bots.'], ['amigos', 'Só com amigos', 'Sem bots, só quem está na sala.'], ['explorar', 'Explorar o mapa sozinho', 'Passeio livre, sem combate nem prêmio.']].map(([k, t, d]) => `<button class="opcao ${op.bots === k ? 'sel' : ''}" data-a="bots" data-v="${k}"><i></i><b>${t}</b><span>${d}</span></button>`).join('')}</div></div>`;
+      const rod = sala ? `<button class="bt" data-a="sairSala">Sair da sala</button>${dono ? '<button class="bt ouro" data-a="iniciar">Começar partida</button>' : '<button class="bt ouro" disabled>Aguardando o anfitrião</button>'}`
+        : `<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="${on ? 'criar' : 'agora'}">${on ? 'Criar sala' : 'Jogar agora'}</button>`;
+      return painel('t-jogar', 'JOGAR', 'Escolha como quer entrar na batalha.', '', corpo, rod);
+    },
+    amigos() {
+      const l = listaAmigos, amigos = l?.filter(a => a.aceita) || [], pedidos = l?.filter(a => !a.aceita && a.recebido) || [], enviados = l?.filter(a => !a.aceita && !a.recebido) || [];
+      const nav = `<nav class="abas">${[['jogar', 'espadas', 'JOGAR'], ['amigos', 'amigos', 'AMIGOS'], ['configuracoes', 'config', 'CONFIGURAÇÕES']].map(([a, i, t]) => `<button class="${a === 'amigos' ? 'sel' : ''}" data-a="${a}">${ic(i)}${t}</button>`).join('')}<button class="bt rodape-aba" data-a="atualizar">Atualizar lista</button></nav>`;
+      if (!account.user) return painel('t-amigos', 'AMIGOS', 'Veja quem está online e convide para a sala.', '', `${nav.replace(/<button class="bt rodape-aba".*?<\/button>/, '')}<div class="vazio">${ic('amigos', 'grande')}<p>Para ter amigos e receber convites, entre com uma conta.</p><button class="bt ouro" data-a="paraLogin">Entrar ou criar conta</button></div>`, '<button class="bt" data-a="voltar">Fechar</button>');
+      const linha = a => { const s = account.online(a.id); return `<li class="${s ? '' : 'off'}"><div class="avatar">${ic('chapeu')}<i></i></div><div class="quem"><b>${esc(a.nick)}</b><span><u></u>${s ? 'Online • ' + esc(s) : 'Offline'}</span></div><em>${ic('escudo')}Nv. ${a.nivel}</em><button class="bt ouro-b" data-a="convidar" data-v="${a.id}" ${s && s !== 'Em partida' ? '' : 'disabled'}>${s === 'Em partida' ? 'Em partida' : ic('maisAmigo') + 'Convidar'}</button><button class="x" data-a="remover" data-v="${a.id}" aria-label="Remover amigo" title="Remover">${ic('x')}</button></li>`; };
+      const n = amigos.filter(a => account.online(a.id)).length;
+      const corpo = `${nav}<div class="lista"><h3>AMIGOS</h3><ul>${l === null ? '<li class="info">Carregando…</li>' : amigos.map(linha).join('') || '<li class="info">Você ainda não tem amigos aqui. Adicione pelo nick.</li>'}</ul></div>
+        <div class="lat"><h3>ADICIONAR AMIGO</h3><p class="nota">Digite o nick da pessoa para enviar um pedido. O seu é <b>${esc(account.profile.nick)}</b>.</p><form class="add"><input name="nick" placeholder="Nick do jogador" maxlength="16" spellcheck="false" autocomplete="off"><button class="bt ouro">${ic('maisAmigo')}Adicionar amigo</button></form>
+        <h3>PEDIDOS</h3><ul class="pedidos">${pedidos.map(a => `<li><div class="avatar p">${ic('chapeu')}</div><b>${esc(a.nick)}<span>quer ser seu amigo</span></b><button class="redondo" data-a="aceitar" data-v="${a.id}" aria-label="Aceitar">${ic('ok')}</button><button class="redondo" data-a="recusar" data-v="${a.id}" aria-label="Recusar">${ic('x')}</button></li>`).join('')}${enviados.map(a => `<li><div class="avatar p">${ic('chapeu')}</div><b>${esc(a.nick)}<span>pedido enviado</span></b><button class="redondo" data-a="remover" data-v="${a.id}" aria-label="Cancelar pedido">${ic('x')}</button></li>`).join('') || (pedidos.length ? '' : '<li class="info">Nenhum pedido.</li>')}</ul></div>`;
+      return painel('t-amigos', 'AMIGOS', 'Veja quem está online e convide para a sala.', `<div class="status"><h3>STATUS GERAL</h3><span><u></u>${n} online</span><small>${amigos.length} amigo${amigos.length === 1 ? '' : 's'}</small></div>`, corpo,
+        `<button class="bt" data-a="voltar">Fechar</button><button class="bt ouro" data-a="convidarTodos" ${n ? '' : 'disabled'}>Convidar todos online</button>`);
+    },
+    loja() {
+      const p = account.profile, lv = levelOf(p.xp).lv;
+      const ids = { destaques: ['hat:cowboy', 'hat:xerife', 'rev:peacemaker', 'rev:dourado', 'gear:bandoleira', 'gear:coldre'], chapeus: Object.keys(HATS).map(k => 'hat:' + k), revolveres: Object.keys(REVOLVERS).map(k => 'rev:' + k), acessorios: Object.keys(GEAR).filter(k => GEAR[k].price).map(k => 'gear:' + k), pacotes: Object.keys(PACKS).map(k => 'pack:' + k) }[abaLoja];
+      if (!ids.includes(selItem)) selItem = ids[0];
+      const buff = (id, it) => it.txt || (id === 'rev:cano_longo' ? 'O revólver de todo forasteiro' : 'Só visual');
+      const acao = id => { const it = catalogo(id); if (account.tem(id)) return id.startsWith('pack:') ? { t: 'Comprado', off: 1 } : { t: account.equipado(id) ? (id === 'rev:cano_longo' ? 'Equipado' : 'Equipado ✓') : 'Equipar', a: 'equipar', off: id === 'rev:cano_longo' && account.equipado(id) }; if (lv < it.level) return { lock: it.level, off: 1 }; return { t: moeda + it.price.toLocaleString('pt-BR'), a: 'comprar', off: p.moedas < it.price }; };
+      const card = id => { const it = catalogo(id), ac = acao(id); return `<div class="item ${id === selItem ? 'sel' : ''}" data-a="sel" data-v="${id}" tabindex="0" role="button">${account.equipado(id) ? '<span class="selo">EQUIPADO</span>' : ''}<canvas data-p="${id}" width="300" height="190"></canvas><b>${it.name}</b><i style="color:${RARC[it.rar || 0]}">${RAR[it.rar || 0]}</i><small>${buff(id, it)}</small>
+        ${ac.lock ? `<div class="trancado">${ic('cadeado')}Nv. ${ac.lock}<span>${moeda}${it.price.toLocaleString('pt-BR')}</span></div>` : `<button class="preco" data-a="${ac.a || 'nada'}" data-v="${id}" ${ac.off ? 'disabled' : ''}>${ac.t}</button>`}</div>`; };
+      const nav = `<nav class="abas">${[['destaques', 'estrela', 'DESTAQUES'], ['chapeus', 'chapeu', 'CHAPÉUS'], ['revolveres', 'revolver', 'REVÓLVERES'], ['acessorios', 'cinto', 'ACESSÓRIOS'], ['pacotes', 'presente', 'PACOTES']].map(([k, i, t]) => `<button class="${k === abaLoja ? 'sel' : ''}" data-a="abaLoja" data-v="${k}">${ic(i)}${t}</button>`).join('')}<div class="nota-caixa">Moedas e experiência se ganham jogando. Os bônus são pequenos.</div></nav>`;
+      const a = acao(selItem);
+      return painel('t-loja', 'LOJA', 'Equipe-se para a fronteira.', `<div class="moedas">${moeda}${p.moedas.toLocaleString('pt-BR')}</div><div class="nivel">Nv. ${lv}</div>`, `${nav}<div class="grade">${ids.map(card).join('')}</div>`,
+        `<button class="bt" data-a="voltar">Cancelar</button><button class="bt ouro" data-a="${a.a || 'nada'}" data-v="${selItem}" ${a.off || !a.a ? 'disabled' : ''}>${a.a === 'equipar' ? 'Equipar selecionado' : a.a ? 'Comprar selecionado' : a.lock ? `Requer nível ${a.lock}` : 'Comprar selecionado'}</button>`);
+    },
+    configuracoes() {
+      const g = settings.graficos, p = account.profile;
+      const barra = (k, t, min, max, passo, fmt = 'pct') => { const [a, b] = k.split('.'), v = settings[a][b]; return `<label class="op"><span>${t}</span><input type="range" data-k="${k}" data-f="${fmt}" min="${min}" max="${max}" step="${passo}" value="${v}"><output>${formato(v, fmt)}</output></label>`; };
+      const marcar = (k, t) => { const [a, b] = k.split('.'); return `<label class="op"><span>${t}</span><input type="checkbox" data-k="${k}" ${settings[a][b] ? 'checked' : ''}><output></output></label>`; };
+      const esc_ = (k, t, l) => { const [a, b] = k.split('.'); return `<div class="op"><span>${t}</span><div class="seg">${l.map(([v, n]) => `<button class="${settings[a][b] === v ? 'sel' : ''}" data-a="opc" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; };
+      const abas = {
+        conta: () => `<div class="conta-topo"><div><h3>NICK</h3><form class="nick"><input name="nick" value="${esc(p.nick)}" maxlength="16" spellcheck="false" autocomplete="off"><button class="bt ouro-b">Trocar nick</button></form></div>
+          <div><h3>CONTA</h3><p class="nota">${account.convidado ? 'Jogando sem conta: o progresso fica só neste navegador.' : 'Login: <b>' + esc(p.login) + '</b>'}</p><button class="bt" data-a="sair">${account.convidado ? 'Entrar ou criar conta' : 'Sair da conta'}</button></div></div>
+          <h3>PERSONAGEM</h3><div class="pers">${Object.entries(CHARS).map(([k, c]) => `<button class="${p.personagem === k ? 'sel' : ''}" data-a="pers" data-v="${k}"><canvas data-p="char:${k}" width="220" height="300"></canvas><b>${c.name}</b></button>`).join('')}</div>`,
+        mira: () => `<div class="duas"><div>${esc_('mira.estilo', 'Estilo', [['cruz', 'Cruz'], ['cruz_t', 'Cruz T'], ['circulo', 'Círculo'], ['ponto', 'Ponto']])}
+          <div class="op"><span>Cor</span><div class="cores">${['#ffffff', '#5dff5d', '#ffe14a', '#ff4a3a', '#4ad8ff', '#ff6ae0'].map(c => `<button class="${settings.mira.cor === c ? 'sel' : ''}" style="--c:${c}" data-a="opc" data-k="mira.cor" data-v="${c}" aria-label="Cor ${c}"></button>`).join('')}<input type="color" data-k="mira.cor" value="${settings.mira.cor}"></div></div>
+          ${barra('mira.tamanho', 'Tamanho', 2, 24, 1, 'n')}${barra('mira.abertura', 'Abertura', 0, 20, 1, 'n')}${barra('mira.espessura', 'Espessura', 1, 6, 1, 'n')}${barra('mira.opacidade', 'Opacidade', .2, 1, .05)}${marcar('mira.ponto', 'Ponto no centro')}${marcar('mira.contorno', 'Contorno')}</div>
+          <div class="previa"><canvas class="p-mira" width="260" height="260"></canvas><span>Prévia ao vivo</span></div></div>`,
+        audio: () => barra('audio.geral', 'Volume geral', 0, 1, .05) + barra('audio.musica', 'Música', 0, 1, .05) + barra('audio.efeitos', 'Efeitos sonoros', 0, 1, .05) + barra('audio.tiros', 'Tiros', 0, 1, .05) + barra('audio.ambiente', 'Ambiente (vento e pássaros)', 0, 1, .05),
+        teclas: () => { const usos = {}; for (const c of Object.values(settings.teclas)) usos[c] = (usos[c] || 0) + 1; return `<p class="nota">Clique e aperte a nova tecla (ESC cancela). Atirar e mirar ficam no mouse.</p><div class="teclas">${Object.entries(TEC).map(([k, t]) => `<div class="${usos[settings.teclas[k]] > 1 ? 'conflito' : ''}"><span>${t}</span><button data-a="tecla" data-v="${k}">${nomeTecla(settings.teclas[k])}</button></div>`).join('')}</div>`; },
+        hud: () => barra('hud.escala', 'Tamanho do HUD', .7, 1.4, .05) + marcar('hud.minimapa', 'Minimapa') + marcar('hud.bussola', 'Bússola') + marcar('hud.buffs', 'Bônus ativos') + marcar('hud.dano', 'Direção do dano') + marcar('hud.fps', 'Contador de FPS') + marcar('hud.dicas', 'Dicas de ação'),
+        graficos: () => `${esc_('graficos.qualidade', 'Qualidade', [['alto', 'Alto'], ['medio', 'Médio'], ['baixo', 'Baixo']])}${barra('graficos.escala', 'Resolução', .5, 1, .05)}${barra('graficos.distancia', 'Distância de visão', .5, 1.5, .1)}${esc_('graficos.sombras', 'Sombras', [['alta', 'Altas'], ['media', 'Médias'], ['off', 'Desligadas']])}
+          ${barra('graficos.limiteFps', 'Limite de FPS', 0, 360, 10, 'fps')}${barra('graficos.fov', 'Campo de visão', 60, 100, 1, 'graus')}${barra('graficos.sens', 'Sensibilidade do mouse', .2, 3, .05, 'x')}${barra('graficos.sensMira', 'Sensibilidade ao mirar', .2, 2, .05, 'x')}${marcar('graficos.inverterY', 'Inverter eixo vertical')}`,
+      };
+      const lista = [['conta', 'pessoa', 'CONTA'], ['mira', 'alvo', 'MIRA'], ['audio', 'raio', 'ÁUDIO'], ['teclas', 'copiar', 'TECLAS'], ['hud', 'sala', 'HUD'], ['graficos', 'config', 'GRÁFICOS']].filter(a => !dentro || a[0] !== 'conta');
+      if (dentro && abaCfg === 'conta') abaCfg = 'mira';
+      return painel('t-cfg', 'CONFIGURAÇÕES', 'Deixe o jogo do seu jeito.', '', `<nav class="abas">${lista.map(([k, i, t]) => `<button class="${k === abaCfg ? 'sel' : ''}" data-a="abaCfg" data-v="${k}">${ic(i)}${t}</button>`).join('')}</nav><div class="conteudo">${abas[abaCfg]()}</div>`,
+        `${['mira', 'audio', 'teclas', 'hud', 'graficos'].includes(abaCfg) ? '<button class="bt" data-a="padrao">Restaurar padrão</button>' : ''}<button class="bt ouro" data-a="voltar">Pronto</button>`);
+    },
+    pausa: () => `<div class="painel pausa">${filete}<h1>PAUSA</h1><button class="m-item" data-a="retomar">${ic('jogar')}<span>VOLTAR AO JOGO</span></button><button class="m-item" data-a="configuracoes">${ic('config')}<span>CONFIGURAÇÕES</span></button><button class="m-item" data-a="abandonar">${ic('sair')}<span>SAIR DA PARTIDA</span></button><p class="versao">${versao}</p></div>`,
+    resultado() {
+      const r = ultRes || {}, l = levelOf(account.profile.xp);
+      const n = (t, v) => `<div><span>${t}</span><b>${v}</b></div>`;
+      return `${lado('RESULTADO')}<div class="painel resultado">${filete}<h1>${r.venceu ? 'VITÓRIA!' : 'FIM DE PARTIDA'}</h1><p class="sub">${r.venceu ? 'O último de pé na fronteira.' : `Você ficou em ${r.posicao ?? '-'}º lugar.`}</p>
+        <div class="numeros">${n('POSIÇÃO', r.posicao != null ? r.posicao + 'º' : '-')}${n('ABATES', r.abates ?? 0)}${n('DANO', Math.round(r.dano || 0))}${n('TEMPO', r.tempo != null ? `${Math.floor(r.tempo / 60)}:${String(Math.floor(r.tempo % 60)).padStart(2, '0')}` : '-')}</div>
+        <div class="premio"><span>+${r.xp || 0} XP</span><span>${moeda}+${r.moedas || 0}</span></div><div class="nivel-b"><b>Nv. ${r.nivelDepois ?? l.lv}${r.nivelDepois > r.nivelAntes ? ' · subiu de nível!' : ''}</b><div class="xp"><i style="width:${l.xp / l.need * 100}%"></i></div></div>
+        <div class="linha"><button class="bt" data-a="abandonar">Menu principal</button><button class="bt ouro" data-a="denovo">Jogar de novo</button></div></div>`;
+    },
+  };
+  const formato = (v, f) => f === 'pct' ? Math.round(v * 100) + '%' : f === 'fps' ? (+v ? v + ' FPS' : 'Sem limite') : f === 'graus' ? v + '°' : f === 'x' ? (+v).toFixed(2) + 'x' : String(v);
+
+  // ---------- render ----------
+  function render(manterFoco) {
+    if (!atual) return;
+    const f = document.activeElement, chave = manterFoco && raiz.contains(f) ? [f.dataset.a, f.dataset.v ?? '', f.dataset.k ?? '', f.name ?? ''] : null;
+    const rol = $('.corpo .conteudo, .corpo .grade')?.scrollTop;
+    const valores = manterFoco ? $$('input[name]').map(i => [i.name, i.value]) : [];
+    raiz.innerHTML = T[atual](); raiz.dataset.tela = atual;
+    for (const [n, v] of valores) { const i = $(`input[name="${n}"]`); if (i) i.value = v; }
+    if (rol) $('.corpo .conteudo, .corpo .grade').scrollTop = rol;
+    for (const c of $$('canvas[data-p]')) hooks.prever?.(c.dataset.p, c);
+    const pm = $('.p-mira'); if (pm) previaMira(pm);
+    let alvo = chave && $$('button,input,[tabindex]').find(e => (e.dataset.a || '') === (chave[0] || '') && (e.dataset.v ?? '') === chave[1] && (e.dataset.k ?? '') === chave[2] && (e.name ?? '') === chave[3] && !e.disabled);
+    alvo ||= atual === 'login' ? $('input') : atual === 'menu' || atual === 'pausa' ? $('.m-item') : $('.bt.ouro:not([disabled])') || $('.voltar');
+    alvo?.focus({ preventScroll: true });
+  }
+  function previaMira(c) {
+    const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, '#7ea6cf'); g.addColorStop(.55, '#d9a873'); g.addColorStop(.56, '#c98f55'); g.addColorStop(1, '#8c5a34');
+    x.fillStyle = g; x.fillRect(0, 0, 260, 260); desenharMira(x, 130, 130, settings.mira, 0);
+  }
+
+  function show(tela) {
+    if (tela !== 'login' && tela !== 'resultado' && tela !== 'pausa' && !dentro && !account.logado) tela = 'login';
+    if (atual !== tela) { anterior = atual || 'menu'; abriuEm = performance.now(); }
+    atual = tela; capturando = null;
+    if (tela !== 'pausa' && tela !== 'configuracoes' && tela !== 'resultado') dentro = false;
+    document.body.classList.add('menus'); document.body.classList.toggle('painel-aberto', !['menu', 'pausa'].includes(tela));
+    account.status(sala ? 'Na sala' : dentro ? 'Em partida' : 'No menu');
+    render(false); if (tela === 'amigos') carregarAmigos(); hooks.tela?.(tela);
+  }
+  function hide() { atual = null; dentro = false; raiz.innerHTML = ''; modalEl.fechar?.(false); document.body.classList.remove('menus', 'painel-aberto'); document.activeElement?.blur?.(); account.status('Em partida'); }
+  const ir = t => { show(t); };
+  function voltar() {
+    if (atual === 'login') { if (modoLogin !== 'entrar') { modoLogin = 'entrar'; render(); } return; }
+    if (atual === 'pausa') { if (performance.now() - abriuEm > 250) retomar(); return; }
+    if (atual === 'configuracoes' && dentro) return ir('pausa');
+    if (atual === 'menu') return;
+    if (atual === 'resultado') return abandonar();
+    ir(atual !== 'jogar' && anterior === 'jogar' ? 'jogar' : 'menu');
+  }
+  const retomar = () => { hide(); hooks.voltarAoJogo?.(); };
+  const abandonar = () => { dentro = false; atual = null; hooks.sairDaPartida?.(); show('menu'); };
+
+  async function carregarAmigos() {
+    if (!account.user) return;
+    try { listaAmigos = await account.amigos(); } catch (e) { listaAmigos = []; toast(e.message); }
+    if (atual === 'amigos') render(true);
+  }
+  function mostraSala(e) { sala = e || null; if (sala) op.online = true; account.status(sala ? 'Na sala' : atual ? 'No menu' : 'Em partida'); if (atual === 'jogar') render(true); }
+  async function criarSala() {
+    if (sala) return sala.codigo;
+    op.online = true;
+    const codigo = await hooks.criarSala?.({ ...op });
+    if (!codigo) throw new Error('Não foi possível criar a sala.');
+    if (!sala) mostraSala({ codigo, anfitriao: true, jogadores: [{ nome: account.profile.nick, voce: true, anfitriao: true }] });
+    return codigo;
+  }
+  async function convidar(ids) {
+    await tentar(async () => { const c = await criarSala(); for (const id of ids) await account.enviarConvite(id, c); }, ids.length > 1 ? 'Convites enviados.' : 'Convite enviado.');
+  }
+  async function entrarCodigo(codigo) {
+    let c = String(codigo).trim().toUpperCase(); if (/^[A-Z0-9]{5}$/.test(c)) c = 'FARO-' + c;
+    if (!/^FARO-[A-Z0-9]{5}$/.test(c)) { som('erro'); return toast('O código tem o formato FARO-XXXXX.'); }
+    await tentar(async () => { op.online = true; await hooks.entrarSala?.(c); if (!sala) mostraSala({ codigo: c, anfitriao: false, jogadores: [] }); });
+  }
+  async function sairConta() {
+    if (!await confirmar('Sair', account.convidado ? 'Voltar para a tela de login? Seu progresso sem conta continua neste navegador.' : 'Deseja sair da sua conta?', 'Sair')) return;
+    if (sala) { hooks.sairSala?.(); sala = null; }
+    await tentar(() => account.sair()); listaAmigos = null; modoLogin = 'entrar'; show('login');
+  }
+
+  const A = {
+    voltar, jogar: () => ir('jogar'), configuracoes: () => ir('configuracoes'), amigos: () => ir('amigos'), loja: () => ir('loja'), sair: sairConta, paraLogin: sairConta, retomar,
+    abandonar: async () => { if (atual === 'pausa' && !await confirmar('Sair da partida', 'Você vai abandonar esta partida.', 'Sair')) return; abandonar(); },
+    denovo: () => { hide(); hooks.jogar?.({ ...op }); },
+    ml: v => { modoLogin = v; render(); }, olho: (v, b) => { const i = b.parentElement.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; i.focus(); },
+    convidado: () => { account.entrarConvidado(); show('menu'); },
+    online: v => { op.online = !!v; if (!v && sala) { hooks.sairSala?.(); sala = null; } render(true); },
+    modo: v => { op.modo = v; render(true); }, jog: v => { op.jogadores = +v; render(true); }, bots: v => { op.bots = v; render(true); },
+    agora: () => { const o = { ...op }; hide(); hooks.jogar?.(o); },
+    criar: () => tentar(async () => { await criarSala(); if (atual !== 'jogar') ir('jogar'); else render(); }),
+    iniciar: () => hooks.iniciarSala?.(), sairSala: () => { hooks.sairSala?.(); sala = null; account.status('No menu'); render(); },
+    copiar: () => tentar(async () => { await navigator.clipboard.writeText(sala.codigo); }, 'Código copiado.'),
+    atualizar: () => { listaAmigos = null; render(true); carregarAmigos(); },
+    convidar: id => convidar([id]), convidarTodos: () => convidar(listaAmigos.filter(a => a.aceita && account.online(a.id) && account.online(a.id) !== 'Em partida').map(a => a.id)),
+    aceitar: async id => { await tentar(() => account.responder(id, true), 'Agora vocês são amigos.'); carregarAmigos(); },
+    recusar: async id => { await tentar(() => account.responder(id, false)); carregarAmigos(); },
+    remover: async id => { const a = listaAmigos.find(a => a.id === id); if (!await confirmar(a.aceita ? 'Remover amigo' : 'Cancelar pedido', a.nick, a.aceita ? 'Remover' : 'Cancelar pedido', 'Voltar')) return; await tentar(() => account.remover(id)); carregarAmigos(); },
+    abaLoja: v => { abaLoja = v; selItem = null; render(true); },
+    sel: v => { if (selItem !== v) { selItem = v; render(true); } },
+    comprar: async id => { const it = catalogo(id); selItem = id; if (!await confirmar('Comprar item', `${it.name} por ${it.price} moedas?`, 'Comprar')) return; if (await tentar(() => account.comprar(id), 'Comprado!')) som('compra'); render(true); },
+    equipar: async id => { selItem = id; await tentar(() => account.equipar(id)); render(true); },
+    abaCfg: v => { abaCfg = v; render(true); },
+    opc: (v, b) => { aplicar(b.dataset.k, v); render(true); },
+    pers: async v => { await tentar(() => account.personagem(v)); render(true); },
+    padrao: () => { const g = abaCfg === 'teclas' ? 'teclas' : abaCfg; Object.assign(settings[g], DEF[g]); saveSettings(); render(true); toast('Padrão restaurado.'); },
+    tecla: (v, b) => { capturando = v; b.textContent = 'Aperte…'; b.classList.add('ouvindo'); },
+  };
+  function aplicar(k, v) {
+    const [a, b] = k.split('.'); settings[a][b] = typeof DEF[a][b] === 'number' ? +v : v;
+    if (k === 'graficos.qualidade') Object.assign(settings.graficos, PRESETS[v]);
+    saveSettings();
+  }
+
+  ui.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled || capturando) return;
+    som('clique'); A[b.dataset.a]?.(b.dataset.v, b);
+  });
+  ui.addEventListener('mouseover', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled || b.contains(e.relatedTarget)) return;
+    som('hover'); if (b.classList.contains('m-item')) b.focus({ preventScroll: true });
+  });
+  ui.addEventListener('input', e => {
+    const i = e.target; if (!i.dataset.k) return;
+    aplicar(i.dataset.k, i.type === 'checkbox' ? i.checked : i.value);
+    if (i.type === 'range') i.parentElement.querySelector('output').textContent = formato(i.value, i.dataset.f);
+    const pm = $('.p-mira'); if (pm) previaMira(pm);
+  });
+  ui.addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target, v = n => f.elements[n]?.value ?? '';
+    som('clique');
+    if (f.classList.contains('entrar-sala')) return entrarCodigo(v('codigo'));
+    if (f.classList.contains('add')) { if (!v('nick').trim()) return; let r; if (await tentar(async () => { r = await account.pedirAmizade(v('nick')); })) { toast(r === 'aceito' ? 'Agora vocês são amigos.' : 'Pedido enviado.'); f.reset(); carregarAmigos(); } return; }
+    if (f.classList.contains('nick')) { if (await tentar(() => account.trocarNick(v('nick')), 'Nick atualizado.')) render(true); return; }
+    // login
+    const erro = f.querySelector('.erro'), m = modoLogin, bt = f.querySelector('.enorme'); erro.textContent = '';
+    if ((m === 'entrar' && (!v('login').trim() || !v('senha'))) || (m === 'esqueci' && !v('quem').trim())) { som('erro'); erro.textContent = 'Preencha os campos.'; return; }
+    bt.disabled = true;
+    try {
+      if (m === 'entrar') { await account.entrar(v('login'), v('senha')); show('menu'); }
+      else if (m === 'criar') { await account.criar(v('login'), v('email'), v('senha')); show('menu'); toast('Conta criada. Boa sorte, forasteiro!'); }
+      else if (m === 'esqueci') { await account.esqueci(v('quem')); toast('Se a conta existir, o link foi enviado.'); modoLogin = 'entrar'; render(); }
+      else { if (v('senha').length < 6) throw new Error('A senha precisa de pelo menos 6 caracteres.'); await account.novaSenha(v('senha')); toast('Senha trocada.'); modoLogin = 'entrar'; show('menu'); }
+    } catch (x) { som('erro'); erro.textContent = x.message; bt.disabled = false; }
+  });
+
+  addEventListener('keydown', e => {
+    if (!carregEl.hidden) return;
+    if (capturando) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const k = capturando; capturando = null;
+      if (e.code !== 'Escape') { settings.teclas[k] = e.code; saveSettings(); const outra = Object.keys(TEC).find(o => o !== k && settings.teclas[o] === e.code); if (outra) { som('erro'); toast(`${nomeTecla(e.code)} também é usada em "${TEC[outra]}".`); } }
+      render(); $(`[data-a="tecla"][data-v="${k}"]`)?.focus(); return;
+    }
+    if (!modalEl.hidden) { if (e.code === 'Escape') { e.preventDefault(); modalEl.fechar?.(false); } else if (/^Arrow/.test(e.code)) { e.preventDefault(); const b = [...modalEl.querySelectorAll('button')]; b[(b.indexOf(document.activeElement) + 1) % b.length].focus(); } return; }
+    if (!atual) return;
+    if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) voltar(); return; }
+    const f = document.activeElement, campoF = f?.tagName === 'INPUT' ? f.type : null;
+    if (f?.classList.contains('item') && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); (f.querySelector('.preco:not([disabled])'))?.click(); return; }
+    const vert = e.code === 'ArrowDown' ? 1 : e.code === 'ArrowUp' ? -1 : 0, hor = e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0;
+    if (!vert && !hor) return;
+    if (hor && campoF && campoF !== 'checkbox') return;
+    e.preventDefault();
+    const l = $$('button,input,[tabindex]').filter(x => !x.disabled && x.offsetParent && !x.classList.contains('olho')); if (!l.length) return;
+    const n = l[(l.indexOf(f) + (vert || hor) + l.length) % l.length]; n.focus(); som('hover');
+    if (n.classList.contains('item')) A.sel(n.dataset.v);
+  }, true);
+
+  account.on((a, tipo) => {
+    if (tipo === 'recuperar') { modoLogin = 'nova'; show('login'); }
+    else if (tipo === 'presenca') { if (atual === 'amigos') render(true); }
+    else if (atual === 'menu' || atual === 'loja' || atual === 'resultado') render(true);
+  });
+  account.onConvite(async c => {
+    if (!atual || dentro || !modalEl.hidden) return toast(`${c.nick} convidou você: ${c.codigo}`);
+    if (await confirmar('Convite de sala', `${c.nick} convidou você para a sala ${c.codigo}.`, 'Entrar', 'Recusar')) { if (sala) { hooks.sairSala?.(); sala = null; } ir('jogar'); entrarCodigo(c.codigo); }
+  });
+  account.ready.then(() => { if (account.recuperando) { modoLogin = 'nova'; show('login'); } else if (!atual || atual === 'login') show(account.logado ? 'menu' : 'login'); });
+
+  return {
+    show, hide, tela: () => atual, toast, sala: mostraSala,
+    loading(texto, p = 0) {
+      if (texto == null || p >= 1) { carregEl.hidden = true; return; }
+      if (carregEl.hidden) { carregEl.innerHTML = `${logo('grande')}<p></p><div class="xp"><i></i></div>`; carregEl.hidden = false; }
+      carregEl.querySelector('p').textContent = texto; carregEl.querySelector('i').style.width = Math.round(Math.max(0, p) * 100) + '%';
+    },
+    resultado(r) { ultRes = r; dentro = false; atual = null; show('resultado'); },
+    pausa(b) { if (b) { if (atual === 'pausa' || (dentro && atual === 'configuracoes')) return; dentro = true; show('pausa'); } else if (dentro) hide(); },
+  };
+}

@@ -1,0 +1,160 @@
+// Conta, perfil, loja, amigos, presença e convites. Sem conta, o perfil fica só neste navegador.
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { HATS, REVOLVERS, GEAR, PACKS, CHARS, levelOf } from './data.js';
+
+const client = globalThis.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY) ?? null;
+const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const gravar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const NOVO = () => ({ nick: 'Forasteiro', login: '', xp: 0, moedas: 0, personagem: 'cowboy', chapeu: null, revolver: 'cano_longo', coldre: false, bandoleira: false, itens: [] });
+const ouvintes = { muda: new Set(), convite: new Set() };
+const online = new Map(); let canalPresenca = null, canalConvites = null, meuStatus = 'No menu', ultimoPremio = 0;
+const emitir = tipo => ouvintes.muda.forEach(f => f(account, tipo));
+const falha = m => { throw new Error(m); };
+
+export const catalogo = id => { const [t, k] = id.split(':'); return ({ hat: HATS, rev: REVOLVERS, gear: GEAR, pack: PACKS })[t]?.[k] ?? null; };
+
+async function rpc(nome, args) {
+  const { data, error } = await client.rpc(nome, args);
+  if (error) falha(error.code === 'P0001' ? error.message : 'Não foi possível falar com o servidor.');
+  return data;
+}
+async function funcao(corpo) {
+  if (!client) falha('Servidor indisponível.');
+  const { data, error } = await client.functions.invoke('conta', { body: corpo });
+  if (error) falha('Não foi possível falar com o servidor.');
+  if (data.erro) falha(data.erro);
+  return data;
+}
+function desligar() {
+  if (canalPresenca) client.removeChannel(canalPresenca);
+  if (canalConvites) client.removeChannel(canalConvites);
+  canalPresenca = canalConvites = null; online.clear();
+}
+function ligar(id) {
+  desligar();
+  canalPresenca = client.channel('online', { config: { presence: { key: id } } });
+  canalPresenca.on('presence', { event: 'sync' }, () => {
+    online.clear();
+    for (const [k, v] of Object.entries(canalPresenca.presenceState())) online.set(k, v.at(-1)?.s ?? 'No menu');
+    emitir('presenca');
+  }).subscribe(st => { if (st === 'SUBSCRIBED') canalPresenca?.track({ s: meuStatus }); });
+  canalConvites = client.channel('convites:' + id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'convites', filter: `para=eq.${id}` },
+    p => ouvintes.convite.forEach(f => f({ de: p.new.de, nick: p.new.nick, codigo: p.new.codigo }))).subscribe();
+}
+async function carregar(user) {
+  const { data } = await client.from('perfis').select('*').eq('id', user.id).maybeSingle();
+  if (!data) { await client.auth.signOut(); return false; }
+  account.user = user; account.profile = data; account.convidado = false; ligar(user.id); emitir('conta'); return true;
+}
+async function usarSessao(sessao) {
+  if (!sessao) falha('Conta criada. Entre com seu login e senha.');
+  const { data, error } = await client.auth.setSession(sessao);
+  if (error || !await carregar(data.user)) falha('Não foi possível entrar.');
+  gravar('faroeste.semconta', null);
+}
+const guardar = () => { gravar('faroeste.convidado', account.profile); emitir('perfil'); };
+const aplicar = p => { account.profile = p; emitir('perfil'); return p; };
+
+export const account = {
+  client, user: null, profile: NOVO(), convidado: false, recuperando: false, ready: null,
+  get logado() { return !!this.user || this.convidado; },
+  on(cb) { ouvintes.muda.add(cb); return () => ouvintes.muda.delete(cb); },
+
+  async entrar(login, senha) { await usarSessao((await funcao({ acao: 'entrar', login, senha })).sessao); },
+  async criar(login, email, senha) { await usarSessao((await funcao({ acao: 'criar', login, email, senha })).sessao); },
+  async esqueci(quem) {
+    if (!client) falha('Servidor indisponível.');
+    const volta = location.origin + location.pathname;
+    if (quem.includes('@')) await client.auth.resetPasswordForEmail(quem.trim(), { redirectTo: volta });
+    else await funcao({ acao: 'esqueci', login: quem, volta });
+  },
+  async novaSenha(senha) {
+    const { error } = await client.auth.updateUser({ password: senha });
+    if (error) falha('Não foi possível trocar a senha.');
+    this.recuperando = false;
+  },
+  entrarConvidado() {
+    this.user = null; this.convidado = true; this.profile = { ...NOVO(), ...ler('faroeste.convidado') };
+    gravar('faroeste.semconta', 1); emitir('conta');
+  },
+  async sair() {
+    desligar(); gravar('faroeste.semconta', null);
+    if (this.user) await client.auth.signOut({ scope: 'local' });
+    this.user = null; this.convidado = false; this.profile = NOVO(); emitir('conta');
+  },
+
+  async trocarNick(n) {
+    n = String(n).trim();
+    if (!/^[A-Za-zÀ-ÿ0-9_ .-]{3,16}$/.test(n)) falha('Use de 3 a 16 letras, números, espaço, _ . ou -');
+    if (this.user) return aplicar(await rpc('trocar_nick', { p_nick: n }));
+    this.profile.nick = n; guardar();
+  },
+  tem(id) { return id === 'rev:cano_longo' || this.profile.itens.includes(id); },
+  equipado(id) {
+    const [t, k] = id.split(':'), p = this.profile;
+    return t === 'hat' ? p.chapeu === k : t === 'rev' ? p.revolver === k : id === 'gear:coldre' ? p.coldre : id === 'gear:bandoleira' ? p.bandoleira : false;
+  },
+  async comprar(id) {
+    if (this.user) return aplicar(await rpc('comprar', { p_id: id }));
+    const it = catalogo(id), p = this.profile;
+    if (!it?.price) falha('Item inexistente.');
+    if (this.tem(id)) falha('Você já tem este item.');
+    if (levelOf(p.xp).lv < it.level) falha(`Nível ${it.level} necessário.`);
+    if (p.moedas < it.price) falha('Moedas insuficientes.');
+    p.moedas -= it.price; p.itens = [...new Set([...p.itens, id, ...(it.items || [])])]; guardar();
+  },
+  async equipar(id) {
+    if (this.user) return aplicar(await rpc('equipar', { p_id: id }));
+    const [t, k] = id.split(':'), p = this.profile;
+    if (!this.tem(id)) falha('Você não tem este item.');
+    if (t === 'hat') p.chapeu = p.chapeu === k ? null : k;
+    else if (t === 'rev') p.revolver = p.revolver === k ? 'cano_longo' : k;
+    else if (k === 'coldre' || k === 'bandoleira') p[k] = !p[k];
+    guardar();
+  },
+  async personagem(id) {
+    if (!CHARS[id]) falha('Personagem inexistente.');
+    if (this.user) return aplicar(await rpc('escolher_personagem', { p_personagem: id }));
+    this.profile.personagem = id; guardar();
+  },
+  // Prêmio de fim de partida. Com conta, o servidor calcula e limita; sem conta, a mesma conta roda aqui.
+  async premiar({ colocacao, abates, modo, jogadores, segundos }) {
+    if (this.user) {
+      const r = await rpc('premiar', { p_colocacao: colocacao | 0, p_abates: abates | 0, p_modo: modo, p_jogadores: jogadores | 0, p_segundos: segundos | 0 });
+      aplicar(r.perfil); return r;
+    }
+    const p = this.profile, antes = levelOf(p.xp).lv, agora = Date.now();
+    let xp = 0, moedas = 0;
+    if (jogadores >= 30 && segundos >= 30 && agora - ultimoPremio >= 90000) {
+      const a = Math.min(Math.max(abates | 0, 0), 25), c = colocacao;
+      xp = Math.min(30 + a * 25 + Math.min(segundos / 10 | 0, 90) + (c === 1 ? 200 : c <= 3 ? 120 : c <= 10 ? 60 : 0), 500);
+      moedas = Math.min(10 + a * 8 + (c === 1 ? 100 : c <= 3 ? 50 : c <= 10 ? 25 : 0), 200);
+      ultimoPremio = agora; p.xp += xp; p.moedas += moedas; guardar();
+    }
+    return { xp, moedas, nivelAntes: antes, nivelDepois: levelOf(p.xp).lv };
+  },
+
+  async amigos() {
+    if (!this.user) return [];
+    return (await rpc('amigos')).map(a => ({ ...a, nivel: levelOf(a.xp).lv, online: online.has(a.id), status: online.get(a.id) ?? 'Offline' }));
+  },
+  pedirAmizade(nick) { if (!this.user) falha('Entre na sua conta.'); return rpc('pedir_amizade', { p_nick: nick }); },
+  responder(id, aceita) { return rpc('responder_amizade', { p_id: id, p_aceita: !!aceita }); },
+  remover(id) { return rpc('remover_amigo', { p_id: id }); },
+  online: id => online.get(id) ?? null,
+  status(s) { if (s === meuStatus) return; meuStatus = s; canalPresenca?.track({ s }); },
+  enviarConvite(id, codigo) { if (!this.user) falha('Entre na sua conta.'); return rpc('convidar', { p_id: id, p_codigo: codigo }); },
+  onConvite(cb) { ouvintes.convite.add(cb); return () => ouvintes.convite.delete(cb); },
+};
+
+client?.auth.onAuthStateChange(ev => {
+  if (ev === 'PASSWORD_RECOVERY') { account.recuperando = true; setTimeout(() => emitir('recuperar')); }
+  if (ev === 'SIGNED_OUT' && account.user) setTimeout(() => { desligar(); account.user = null; account.profile = NOVO(); emitir('conta'); });
+});
+account.ready = (async () => {
+  try {
+    const s = client && (await client.auth.getSession()).data.session;
+    if (s && await carregar(s.user)) return;
+  } catch {}
+  if (ler('faroeste.semconta')) account.entrarConvidado();
+})();

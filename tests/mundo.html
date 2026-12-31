@@ -1,0 +1,11 @@
+<!DOCTYPE html><body style="margin:0"><canvas id="c"></canvas><script type="module">
+import { THREE } from '../js/geo.js'; import { World, TOWNS, ARENA } from '../js/world.js';
+const Q = new URLSearchParams(location.search), R = new THREE.WebGLRenderer({ canvas: c, antialias: true }); R.setSize(1400, 780); const S = new THREE.Scene(); S.fog = new THREE.Fog(0xcdbfc4, 300, 1500);
+S.add(new THREE.HemisphereLight(0xffe8d0, 0xc08860, 1.6)); const sun = new THREE.DirectionalLight(0xffdca8, 2.9); S.add(sun, sun.target); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 }); sun.shadow.normalBias = .08; sun.shadow.bias = -.0004;
+const t0 = performance.now(), W = new World(S); for (const [m] of W.generate()) {} console.log('gen ms', Math.round(performance.now() - t0));
+const t = TOWNS[+(Q.get('t') || 0)], v = Q.get('v') || 'rua'; const P = { rua: [-62, 3.2, 1.5, 40, 3, -2], alto: [-130, 60, 110, 0, 0, 0], saloon: null, arena: null }[v];
+const cam = new THREE.PerspectiveCamera(62, 1400 / 780, .1, 3600);
+if (v === 'mapa') { document.body.innerHTML = ''; document.body.append(W.map); document.title = 'ok'; }
+else { if (v === 'saloon') { const b = W.builds.find(b => b.w === 15); cam.position.set(b.x - 6.6, b.y + 1.9, b.z + 5.6); cam.lookAt(b.x + 3, b.y + 1, b.z - 3); } else if (v === 'arena') { cam.position.set(-8, 3, ARENA.z + 15); cam.lookAt(0, 1.4, ARENA.z); } else if (v === 'rio') { cam.position.set(-330, W.height(-330, 60) + 22, 60); cam.lookAt(-190, W.height(-190, 120), 170); } else { cam.position.set(t.x + P[0], t.y + P[1], t.z + P[2]); cam.lookAt(t.x + P[3], t.y + P[4], t.z + P[5]); }
+W.update(cam.position); const d = new THREE.Vector3(); cam.getWorldDirection(d); const f = cam.position.clone().addScaledVector(d, 35); sun.target.position.copy(f); sun.position.copy(f).add(new THREE.Vector3(-70, 110, 60)); R.render(S, cam); console.log(JSON.stringify(R.info.render)); document.title = 'ok'; }
+</script></body>

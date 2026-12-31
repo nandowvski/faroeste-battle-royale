@@ -1,0 +1,8 @@
+<!DOCTYPE html><script type="module">
+// Confere pegada, mira e comprimento dos modelos esculpidos contra os antigos.
+import { loadAssets, merge } from '../js/assets.js'; import { weaponGeo, revolverGeo, winchesterGeo, rifleGeo } from '../js/models.js'; import { REVOLVERS } from '../js/data.js';
+await loadAssets(['itens.bin', 'cavalos.bin'], '../assets/'); const L = [...Object.keys(REVOLVERS).map(k => ['rev_' + k, revolverGeo(k)]), ['winchester', winchesterGeo(0)], ['rifle', rifleGeo(0)]];
+const B = g => { g.computeBoundingBox(); const b = g.boundingBox; return [b.min.z, b.max.z, b.min.y, b.max.x].map(v => +v.toFixed(3)).join(' '); }, S = g => { const P = g.attributes.position; let m = 0, z0 = g.boundingBox.min.z; for (let i = 0; i < P.count; i++) if (P.getZ(i) < z0 + .035) m = Math.max(m, P.getY(i)); return m.toFixed(4); };
+for (const [k, o] of L) for (const l of ['', '_1']) { const n = merge([{ m: k + l }]); const a = B(n), b = B(o); console.log(k + l, '| zmin zmax ymin xmax novo', a, '| antigo', b, '| topo da mira', S(n), 'antigo', S(o)); }
+document.title = 'ok';
+</script>

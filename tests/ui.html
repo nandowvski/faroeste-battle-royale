@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><link rel="stylesheet" href="../css/ui.css"></head>
+<body><canvas id="jogo"></canvas><div id="veu"></div><div id="hud" hidden></div><div id="ui"></div>
+<script src="../vendor/supabase.js"></script>
+<script type="module">
+// Teste da interface com hooks e estado falsos. ?t=login|criar|menu|jogar|sala|amigos|loja|conta|mira|teclas|graficos|pausa|resultado|carregando|hud|mapa
+import { initMenu } from '../js/menu.js'; import { initHud } from '../js/hud.js'; import { account } from '../js/account.js'; import { settings } from '../js/settings.js';
+const t = new URLSearchParams(location.search).get('t') || 'login';
+const img = new Image(); img.src = './_fundo.png'; await img.decode().catch(() => {});
+jogo.width = innerWidth; jogo.height = innerHeight; if (img.width) jogo.getContext('2d').drawImage(img, 0, 0, innerWidth, innerHeight);
+window.chamadas = [];
+const log = (...a) => chamadas.push(a);
+const prever = (id, c) => { const x = c.getContext('2d'); x.fillStyle = '#c89a5c'; x.font = '24px sans-serif'; x.textAlign = 'center'; x.fillText(id, c.width / 2, c.height / 2); };
+const menu = initMenu({ prever, jogar: o => log('jogar', o), criarSala: async o => { log('criarSala', o); return 'FARO-8X4K2'; }, entrarSala: async c => log('entrarSala', c), sairSala: () => log('sairSala'), iniciarSala: () => log('iniciar'), voltarAoJogo: () => log('voltar'), sairDaPartida: () => log('sair') });
+const hud = initHud(settings);
+Object.assign(window, { menu, hud, account });
+await account.ready;
+if (t !== 'login' && t !== 'criar' && !account.user) { account.entrarConvidado(); Object.assign(account.profile, { nick: 'Jogador', xp: 3000, moedas: 1250, itens: ['hat:cowboy'], chapeu: 'cowboy' }); }
+if (t === 'login' || t === 'criar') { if (account.logado) await account.sair(); menu.show('login'); if (t === 'criar') document.querySelector('[data-v="criar"]').click(); }
+else if (['menu', 'jogar', 'loja'].includes(t)) menu.show(t);
+else if (t === 'sala') { menu.show('jogar'); menu.sala({ codigo: 'FARO-8X4K2', anfitriao: true, jogadores: [{ nome: 'Jogador', voce: true, anfitriao: true }, { nome: 'Teste 2' }] }); }
+else if (t === 'amigos') { account.user = { id: 'x' }; account.amigos = async () => [{ id: 'a', nick: 'Exemplo_Um', nivel: 7, aceita: true }, { id: 'b', nick: 'Exemplo_Dois', nivel: 3, aceita: true }, { id: 'c', nick: 'Exemplo_Tres', nivel: 2, aceita: false, recebido: true }]; account.online = id => id === 'a' ? 'No menu' : null; menu.show('amigos'); }
+else if (['conta', 'mira', 'teclas', 'graficos'].includes(t)) { menu.show('configuracoes'); document.querySelector(`[data-a="abaCfg"][data-v="${t}"]`).click(); }
+else if (t === 'pausa') menu.pausa(true);
+else if (t === 'resultado') menu.resultado({ venceu: false, posicao: 4, abates: 3, dano: 412, xp: 180, moedas: 59, nivelAntes: 10, nivelDepois: 11, tempo: 431 });
+else if (t === 'carregando') menu.loading('Montando o povoado…', .6);
+else {
+  const { THREE } = await import('../js/geo.js'), { World, TOWNS } = await import('../js/world.js');
+  const W = new World(new THREE.Scene()); for (const _ of W.generate()) {} if (!W.map) W.mapImage();
+  const c = TOWNS[0];
+  const s = { hp: 78, maxHp: 100, stam: .7, vivos: 47, abates: 2, slots: [{ tipo: 'arma', id: 'revolver', nome: 'Revólver', icone: 'revolver', municao: 6, reserva: 36, ativo: true }, { tipo: 'arma', id: 'winchester', nome: 'Winchester', icone: 'winchester', municao: 8, reserva: 20 }, { tipo: 'bandagem', id: 'bandagem', qtd: 2 }, { tipo: 'cantil', id: 'cantil', qtd: 3 }, { tipo: 'dinamite', id: 'dinamite', qtd: 1 }, null], buffs: [{ icone: 'raio', nome: 'Coldre de Couro', txt: '+5% de saque' }], yaw: .4, x: c.x, z: c.z, mapCanvas: W.map, mapSize: 4000, zona: { x: 100, z: 0, r: 1500, nx: 300, nz: 100, nr: 800, tempo: 80 }, marcas: [{ x: c.x + 60, z: c.z + 40, tipo: 'cavalo', nome: 'Cavalo' }], equipe: [], acao: { nome: 'Bebendo...', p: .6, seg: 1.8 }, dica: { tecla: 'E', txt: 'Pegar Winchester' }, mira: { abre: .2, visivel: true }, cam: '3ª PESSOA', montado: null, fps: 212, duelo: null, telando: null };
+  menu.hide(); hud.show(true); hud.update(s); window.s = s;
+  hud.killfeed('Zé Pólvora', 'Cascavel', 'revolver'); hud.killfeed('Jogador', 'Coiote', 'winchester', true); hud.dano(1.6); hud.acerto(true, 65, innerWidth / 2 + 90, innerHeight / 2 - 20);
+  if (t === 'mapa') { hud.mapa(true); hud.update(s); }
+}
+setTimeout(() => document.title = 'ok', 500);
+</script></body></html>
