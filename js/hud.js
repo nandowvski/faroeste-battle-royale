@@ -167,7 +167,7 @@ export function initHud(settings) {
 
     let ativo = null;
     for (let i = 0; i < 7; i++) {
-      const sl = s.slots?.[i], e = slots[i]; arte(e, sl); const ag = e.lastChild; ver(ag, sl?.cheio !== undefined); if (sl?.cheio !== undefined) { est(ag.firstChild, 'width', Math.round(sl.cheio * 100) + '%'); est(ag.firstChild, 'background', sl.cheio < .34 ? '#e0683a' : '#58b9d6'); }
+      const sl = s.slots?.[i], e = slots[i]; ver(e, s.slots?.length); arte(e, sl); const ag = e.lastChild; ver(ag, sl?.cheio !== undefined); if (sl?.cheio !== undefined) { est(ag.firstChild, 'width', Math.round(sl.cheio * 100) + '%'); est(ag.firstChild, 'background', sl.cheio < .34 ? '#e0683a' : '#58b9d6'); }
       const q = sl?.qtd ?? sl?.municao; txt(e.q, sl && q != null ? String(q) : '');
       if (e._on !== !!sl?.ativo) e.classList.toggle('on', e._on = !!sl?.ativo);
       if (sl?.ativo) ativo = sl;
