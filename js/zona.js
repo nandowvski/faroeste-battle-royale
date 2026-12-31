@@ -5,7 +5,9 @@ export const duracao = n => n <= 30 ? 1080 : n <= 40 ? 1380 : 1740;
 export class Zona {
   constructor(W, seed, T) {
     this.T = T; const r = rng(seed ^ 0x51a7); this.c = [{ x: 0, z: 0, r: RAIO[0] }];
-    for (let i = 1; i < RAIO.length; i++) { const p = this.c[i - 1]; let b = { x: p.x, z: p.z }; for (let k = 0; k < 60; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * Math.max(0, Math.min(p.r, 1900) - RAIO[i]) * (i === 1 ? .32 : .8), x = clamp(p.x + Math.cos(a) * d, -1650, 1650), z = clamp(p.z + Math.sin(a) * d, -1650, 1650); if (i < 4 || W.clear(x, z, Math.min(30, RAIO[i] * .2))) { b = { x, z }; break; } } this.c.push({ ...b, r: RAIO[i] }); }
+    // o ponto final é sorteado no mapa inteiro e cada círculo cabe dentro do anterior, sempre contendo esse ponto
+    let F = { x: 0, z: 0 }; for (let k = 0; k < 80; k++) { const x = (r() * 2 - 1) * 1350, z = (r() * 2 - 1) * 1350; if (W.clear(x, z, 30)) { F = { x, z }; break; } }
+    for (let i = 1; i < RAIO.length; i++) { const p = this.c[i - 1], R = RAIO[i], max = i === 1 ? 850 : p.r - R, dx = F.x - p.x, dz = F.z - p.z, D = Math.hypot(dx, dz) || 1, m = Math.min(D, max); let b = { x: p.x + dx / D * m, z: p.z + dz / D * m }; for (let k = 0; k < 60 && i < 7; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * R * .72, x = F.x + Math.cos(a) * d, z = F.z + Math.sin(a) * d; if (Math.hypot(x - p.x, z - p.z) <= max) { b = { x, z }; break; } } this.c.push({ ...b, r: R }); }
     let t = 0; this.f = ESPERA.map((e, i) => { const a = t; t += e * T; const b = t; t += ENCOLHE[i] * T; return [a, b, t]; });
   }
   em(t) {

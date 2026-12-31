@@ -1,7 +1,7 @@
 // Ponto de partida: carrega o mundo, cuida da tela, do menu, da partida e do laço de quadros.
 import { THREE, QL } from './geo.js';
 import { World, TOWNS, ARENA } from './world.js';
-import { lights, setup, CHARMAT } from './render.js';
+import { lights, setup, CHARMAT, sunU } from './render.js';
 import { loadAssets } from './assets.js';
 import { MODEL_FILES, itemGeo, jaqGeo, weaponGeo, hatGeo } from './models.js';
 import { Rig, HorseRig } from './anim.js';
@@ -33,7 +33,7 @@ const C = h => new THREE.Color(h), LUZ = {
   tarde: { top: C(0x5b86b8), mid: C(0xf2b878), low: C(0xffc98a), fog: C(0xe8b384), sol: C(0xffb066), si: 4.1, hi: 1.45, hc: C(0xe8cfc0), dir: new THREE.Vector3(-62, 34, 58).normalize(), n: 120, f: 2300, nuv: C(0xb07a5c) },
   chuva: { top: C(0x142a1a), mid: C(0x2b5230), low: C(0x5f9348), fog: C(0x44753c), sol: C(0xb8e88a), si: .9, hi: 1.25, hc: C(0x8fcf7a), dir: new THREE.Vector3(-70, 105, 75).normalize(), n: 12, f: 420, nuv: C(0x0c1c10) },
 }, sd = new THREE.Vector3();
-function luz(a, b = null, k = 0) { const m = (x, y) => b ? lerp(x, y, k) : x, c = (alvo, n) => { alvo.copy(a[n]); if (b) alvo.lerp(b[n], k); }; c(W.skyU.top.value, 'top'); c(W.skyU.mid.value, 'mid'); c(W.skyU.low.value, 'low'); c(S.fog.color, 'fog'); c(L.sun.color, 'sol'); c(L.hemi.color, 'hc'); c(W.cloudMat.emissive, 'nuv'); c(W.cloudMat.color, k > .02 ? 'fog' : 'nuv'); if (k <= .02) W.cloudMat.color.setHex(0xffffff); L.sun.intensity = m(a.si, b?.si); L.hemi.intensity = m(a.hi, b?.hi); sd.copy(a.dir); S.fog.near = m(a.n, b?.n); S.fog.far = m(a.f, b?.f) * clamp(G.distancia, .5, 1.3); LF.sun.color.copy(L.sun.color); LF.hemi.color.copy(L.hemi.color); LF.sun.intensity = L.sun.intensity * .8; LF.hemi.intensity = L.hemi.intensity; }
+function luz(a, b = null, k = 0) { const m = (x, y) => b ? lerp(x, y, k) : x, c = (alvo, n) => { alvo.copy(a[n]); if (b) alvo.lerp(b[n], k); }; c(W.skyU.top.value, 'top'); c(W.skyU.mid.value, 'mid'); c(W.skyU.low.value, 'low'); c(S.fog.color, 'fog'); c(L.sun.color, 'sol'); c(L.hemi.color, 'hc'); c(W.cloudMat.emissive, 'nuv'); c(W.cloudMat.color, k > .02 ? 'fog' : 'nuv'); if (k <= .02) W.cloudMat.color.setHex(0xffffff); L.sun.intensity = m(a.si, b?.si); L.hemi.intensity = m(a.hi, b?.hi); sd.copy(a.dir); sunU.value.copy(a.dir); S.fog.near = m(a.n, b?.n); S.fog.far = m(a.f, b?.f) * clamp(G.distancia, .5, 1.3); LF.sun.color.copy(L.sun.color); LF.hemi.color.copy(L.hemi.color); LF.sun.intensity = L.sun.intensity * .8; LF.hemi.intensity = L.hemi.intensity; }
 
 // ---------- qualidade ----------
 let sombraQ = '';
