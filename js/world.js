@@ -131,7 +131,7 @@ export class World {
     (this.lampL ||= []).push(...s.lamps); s.cols.forEach(c => this.addCol(c)); s.loot.forEach(l => { l.site = this.sites.length; this.loot.push(l); });
     (this.vidroL ||= []).push(...s.vidros);
     s.builds.forEach((b, i) => { b.loot = s.loot.slice(b.loot0, s.builds[i + 1]?.loot0); b.site = this.sites.length; this.builds.push(b); });
-    { const D = new Map(); for (const q of s.pecas) { const k = q.b >= 0 ? 'b' + q.b : Math.floor(q.x / 24) + ',' + Math.floor(q.z / 24); let g = D.get(k); if (!g) D.set(k, g = { L: [], alc: q.b >= 0 ? 30 : 75 }); g.L.push(q); } for (const g of D.values()) { const c = i => { const v = g.L.map(q => q['xyz'[i]]); return (Math.min(...v) + Math.max(...v)) / 2; }; g.x = c(0); g.y = c(1); g.z = c(2); g.r = Math.max(...g.L.map(q => Math.hypot(q.x - g.x, q.z - g.z))); (this.moveisL ||= []).push(g); } }
+    { const D = new Map(); for (const q of s.pecas) { const k = q.b >= 0 ? 'b' + q.b : (q.alc || '') + ':' + Math.floor(q.x / 24) + ',' + Math.floor(q.z / 24); let g = D.get(k); if (!g) D.set(k, g = { L: [], alc: q.alc || (q.b >= 0 ? 30 : 75) }); g.L.push(q); } for (const g of D.values()) { const c = i => { const v = g.L.map(q => q['xyz'[i]]); return (Math.min(...v) + Math.max(...v)) / 2; }; g.x = c(0); g.y = c(1); g.z = c(2); g.r = Math.max(...g.L.map(q => Math.hypot(q.x - g.x, q.z - g.z))); (this.moveisL ||= []).push(g); } }
     this.sites.push({ x, z, r, near, far, inn, sg });
   }
   // vitrais acesos e feixes de sol, sem receber luz; só aparecem de perto
@@ -161,7 +161,7 @@ export class World {
         const tot = row.reduce((a, n) => a + (LEN[n] || 10) + 6, 0); let x = -tot / 2; const rua = q => { for (const o of [20, 14, -31, -15.1, 34, 40.6, -5]) if (Math.abs(q - o) < 2.3) q = o + (q < o ? -2.3 : 2.3); return [q, -6.9]; }; if (!side) t.postes = [rua(x - 1.2)];
         for (const n of row) { const w = (LEN[n] || 10); const D = n === 'igreja' ? 8.5 : n === 'estabulo' ? 7 : n === 'saloon' ? 6.5 : n === 'hospital' ? 5.5 : 4.5; const cx = x + w / 2 + 2, z = 11 + D; s.at(side ? -cx : cx, 0, side ? z : -z, side ? 2 : 0, () => this.put(s, n));
           const e = side ? -(x + w + 4) : x + w + 4, ez = side ? 13 : -13; const q = r(); if (q < .3) s.barrel(e, ez); else if (q < .6) { s.crate(e, ez, .9); s.crate(e + .1, ez + (side ? 1 : -1), .75); } else s.hay(e, ez);
-          x += w + 6; if (!side) t.postes.push(rua(x - 1)); }
+          x += w + 6; if (!side) t.postes.push(rua(x - 1)); else { const q = -(x - 1); if (Math.abs(q + 22) > 4 && Math.abs(q - 64) > 4) s.lampiaoRua(q, 7.1, Math.PI / 2); } }
       });
       t.postes = t.postes.map(([x, z]) => { const p = s.w(x, 0, z); return [p[0], p[2]]; });
       const W = (x, z) => { const p = s.w(x, 0, z); this.water.push([p[0], p[2]]); };
@@ -246,14 +246,14 @@ export class World {
           diffuseColor.a=clamp(smoothstep(-.02,.28,vF)*mix(.62,.95,max(funda,fr)),0.,1.); }\n#include <opaque_fragment>`); };
     this.riverMesh(mat); for (const l of LAKES) { const g = new THREE.RingGeometry(.01, l.r * 1.13, 40, 12).rotateX(-Math.PI / 2), p = g.attributes.position, F = []; for (let i = 0; i < p.count; i++) F.push(l.level - this.height(l.x + p.getX(i), l.z + p.getZ(i))); g.setAttribute('fundo', new THREE.Float32BufferAttribute(F, 1)); const m = new THREE.Mesh(g, mat); m.position.set(l.x, l.level, l.z); this.group.add(m); } }
   sky() { // céu pintado: três faixas de cor, sol com halo e nuvens que andam, iluminadas do lado do sol
-    this.skyU = { top: { value: new THREE.Color(0x3f8fd2) }, mid: { value: new THREE.Color(0x8cc3e6) }, low: { value: new THREE.Color(0xd6c4bf) }, sol: SOL, solc: SOLC, t: TEMPO, det: DET, nuv: { value: new THREE.Color(0x8d96a8) }, fecha: { value: 0 }, brilho: { value: 1 }, raio: { value: 0 } };
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d; uniform vec3 top,mid,low,sol,solc,nuv; uniform float t,fecha,brilho,raio; uniform sampler2D det;
+    this.skyU = { top: { value: new THREE.Color(0x3f8fd2) }, mid: { value: new THREE.Color(0x8cc3e6) }, low: { value: new THREE.Color(0xd6c4bf) }, sol: SOL, solc: SOLC, t: TEMPO, det: DET, nuv: { value: new THREE.Color(0x8d96a8) }, fecha: { value: 0 }, brilho: { value: 1 }, raio: { value: 0 }, po: { value: 0 }, poC: { value: new THREE.Color(0xd9a673) } };
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d; uniform vec3 top,mid,low,sol,solc,nuv,poC; uniform float po; uniform float t,fecha,brilho,raio; uniform sampler2D det;
       float N(vec2 p){ return texture2D(det,p).g*.50+texture2D(det,p*2.3+vec2(t*.0007,.3)).g*.27+texture2D(det,p*5.7+.6).g*.15+texture2D(det,p*13.1).g*.08; }
       void main(){ vec3 v=normalize(d); float h=v.y, s=max(dot(v,sol),0.); vec3 c=mix(low,mid,smoothstep(-.02,.15,h)); c=mix(c,top,smoothstep(.08,.62,h)); float claro=1.-fecha;
         c+=solc*(pow(s,5.)*.13+pow(s,40.)*.30)*claro*(1.-h*.35); c+=solc*(smoothstep(.99955,.99972,s)*26.+pow(s,900.)*2.2)*claro*brilho;
         if(h>.015){ vec2 p=v.xz/(h+.16); vec2 q=p*.052+vec2(t*.00042,t*.00016); float n=N(q), m=texture2D(det,q*.31+.17).g, lim=mix(.285,.10,fecha)-(m-.27)*.30, a=smoothstep(lim,lim+.085,n)*smoothstep(.015,.14,h);
           if(a>.003){ vec2 L=normalize(sol.xz)*.013; float n2=N(q+L), luz=clamp(.55+(n-n2)*8.,0.,1.), gordo=smoothstep(lim,lim+.20,n); vec3 k=mix(nuv,vec3(1.18,1.10,1.0)*mix(vec3(1.),vec3(.12,.23,.12),fecha),luz*(1.-gordo*.30)); k+=vec3(.55,.95,.55)*raio*(.3+luz); k+=solc*pow(s,10.)*(1.-gordo)*1.3*claro; k=mix(k,c,smoothstep(.22,.02,h)*.75); c=mix(c,k,a*.94); } }
-        c+=vec3(.10,.18,.10)*raio; gl_FragColor=vec4(min(c,vec3(24.)),1.);
+        c+=vec3(.10,.18,.10)*raio; { float al=texture2D(det,vec2(atan(v.z,v.x)*.32-t*.004,h*.9)).g; float k=po*smoothstep(.10+po*.62,-.02,h-(al-.27)*.25*po); c=mix(c,poC*(1.+pow(s,8.)*.9)+solc*pow(s,24.)*.5,clamp(k,0.,1.)); } gl_FragColor=vec4(min(c,vec3(24.)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));

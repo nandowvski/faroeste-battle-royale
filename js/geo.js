@@ -116,7 +116,7 @@ export function detail(size = 512, aniso = 8) {
 }
 export const QL = { lamps: 6 };
 // ---------- texturas pintadas (tools/texturas.py): inclinação em RG, claridade em B, uma camada por superfície ----------
-export const TEX = { value: null }, SOL = { value: new THREE.Vector3(0, 1, 0) }, SOLC = { value: new THREE.Color(1, .8, .5) }, TEMPO = { value: 0 };
+export const TEX = { value: null }, SOL = { value: new THREE.Vector3(0, 1, 0) }, SOLC = { value: new THREE.Color(1, .8, .5) }, TEMPO = { value: 0 }, VENTO = { value: new THREE.Vector4(.938, .346, .3, 0) };
 export const K = { liso: 0, telha: 1 / 16, pedra: 2 / 16, terra: 3 / 16, palha: 4 / 16, couro: 5 / 16, pano: 6 / 16, metal: 7 / 16, rocha: 8 / 16, cacto: 9 / 16, folha: 10 / 16, areia: 11 / 16, cimento: 12 / 16, tijolo: 13 / 16, verniz: 14 / 16, papel: 15 / 16, madeira: 1 };
 export const COR = { value: null };
 // duas pilhas de texturas: n<i> (inclinação em RG, claridade em B) e c<i> (cor em relação à média da foto)
@@ -156,7 +156,9 @@ const CHAO = `
   if(gr>.01){ vec3 Tg=pega(P*.36,2.); float k=smoothstep(.0,.35,gr*1.35-(1.-Tg.b)*.35); c=mix(c,tom(diffuseColor.rgb*vec3(.96,.92,.70),1.),k); q=mix(q,(Tg.rg*2.-1.)*1.1,k); }
   NB=vec3(q.x,0.,q.y)*(1.-steep);
   if(steep>.01){ tri3(vWP,wn0,.12,3.); c=mix(c,tom(diffuseColor.rgb*vec3(1.0,.92,.86),1.05),steep); }
-  c*=1.-.52*sp.b*(.8+.4*n2); diffuseColor.rgb=c;`;
+  c*=1.-.52*sp.b*(.8+.4*n2);
+  { float al=dot(P,vento.xy), ac=dot(P,vec2(-vento.y,vento.x)), on=texture2D(det,vec2(al*.006-vento.w*.003,ac*.02)).g-.27, ds=distance(vWP,cameraPosition); float a1=texture2D(det,vec2((al-vento.w*.95)*.026,ac*.21+on*.7)).g, a2=texture2D(det,vec2((al-vento.w*1.3)*.062+.3,ac*.55+on*1.3)).g, fio=smoothstep(.28,.50,a1*.6+a2*.4)*vento.z*(1.-steep)*smoothstep(130.,30.,ds); c=mix(c,vec3(.86,.57,.31),min(.5,fio*.62)); NB*=1.-fio*.6; }
+  diffuseColor.rgb=c;`;
 const COISA = `
   int id=int(vE.z*16.+.5); vec3 wn0=normalize(vWN); vec3 c=diffuseColor.rgb; float sujo=texture2D(det, vWP.xz*.07+vWP.yy*.05).g;
   if(id==16||id==14){ c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.70); float tem=step(.001,abs(vE.w)); vec2 uv; if(tem>.5) uv=vQ*vec2(.40,.80)+vE.w*vec2(7.3,3.9); else uv=vec2(vWP.y,dot(vWP.xz,vec2(-wn0.z,wn0.x)))*vec2(.40,.80);
@@ -193,9 +195,9 @@ export const LUZES = `
   #endif`;
 function paint(m, terrain) {
   m.onBeforeCompile = s => {
-    s.uniforms.det = DET; s.uniforms.splat = SPLAT; s.uniforms.lamps = LAMPS; s.uniforms.tex = TEX; s.uniforms.cor = COR; Object.assign(s.uniforms, CUBO); nevoa(s); giU(s);
+    s.uniforms.det = DET; s.uniforms.splat = SPLAT; s.uniforms.vento = VENTO; s.uniforms.lamps = LAMPS; s.uniforms.tex = TEX; s.uniforms.cor = COR; Object.assign(s.uniforms, CUBO); nevoa(s); giU(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${terrain ? '' : 'attribute vec4 aE; attribute vec2 aQ; varying vec4 vE; varying vec2 vQ;'} varying vec3 vWP; varying vec3 vWN;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n ${terrain ? '' : 'vE=aE; vQ=aQ*.01;'} vWP=(modelMatrix*${terrain ? '' : '\n#ifdef USE_INSTANCING\ninstanceMatrix*\n#endif\n'}vec4(position,1.)).xyz; vWN=normal;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LN ${QL.lamps}\nuniform sampler2D det; uniform sampler2D splat; uniform vec4 lamps[6]; ${terrain ? '' : 'varying vec4 vE; varying vec2 vQ;'} varying vec3 vWP; varying vec3 vWN; ${FERRO} ${REFLEXO} ${GI}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LN ${QL.lamps}\nuniform sampler2D det; uniform sampler2D splat; uniform vec4 vento; uniform vec4 lamps[6]; ${terrain ? '' : 'varying vec4 vE; varying vec2 vQ;'} varying vec3 vWP; varying vec3 vWN; ${FERRO} ${REFLEXO} ${GI}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (terrain ? CHAO : COISA)).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RELEVO)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(RG,.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=MT;')
       .replace('#include <lights_fragment_end>', LUZES + '\n#include <lights_fragment_end>');

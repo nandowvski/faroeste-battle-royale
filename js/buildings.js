@@ -27,7 +27,7 @@ export class Site {
   solid(x, y, z, sx, sy, sz, c, g = this.g, skip = '') { g.box(x, y, z, sx, sy, sz, c, skip); this.col(x, y, z, sx, sy, sz); if (g === this.g && sx * sy * sz > 1.2) this.far.box(x, y, z, sx, sy, sz, c, 'y'); }
   spot(x, y, z, rare = 0, tall = 0) { const p = this.w(x, y, z); this.loot.push({ x: p[0], y: p[1], z: p[2], rare, tall }); }
   // móvel ou objeto realista (js/moveis.js): r gira, e escala, fora = aparece de longe
-  p(n, x, y, z, r = 0, e = 1, o = {}) { const P = this.w(x, y, z); this.pecas.push({ n, m: monta(P[0], P[1], P[2], this.o.k * Math.PI / 2 + r, e, o.rx, o.rz), b: o.fora ? -1 : this.builds.length - 1, x: P[0], y: P[1], z: P[2] }); return this; }
+  p(n, x, y, z, r = 0, e = 1, o = {}) { const P = this.w(x, y, z); this.pecas.push({ n, m: monta(P[0], P[1], P[2], this.o.k * Math.PI / 2 + r, e, o.rx, o.rz), b: o.fora ? -1 : this.builds.length - 1, alc: o.alc, x: P[0], y: P[1], z: P[2] }); return this; }
   sign(i, x, y, z, w, h) { this.signs.push({ i, m: this.g.m.clone(), x, y, z, w, h }); }
 
   // parede reta de verdade: miolo grosso, tábuas em relevo por fora, forro por dentro. axis 'x' ou 'z', em (fixo), de a até b, com aberturas [u0,u1,y0,y1]

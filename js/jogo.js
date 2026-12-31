@@ -1,5 +1,6 @@
 // Regras da partida. O anfitrião decide dano, loot, cavalos, bots e vencedor; cada jogador simula o próprio boneco.
 // pedir(): intenção (vai ao anfitrião). avisar(): fato consumado (vai a todos). Sozinho, tudo roda aqui mesmo.
+import { Clima } from './areia.js';
 import { THREE } from './geo.js';
 import { ARENA, HALF, SIZE, TOWNS } from './world.js';
 import { rota, coberto, livreProximo } from './rota.js';
@@ -35,7 +36,7 @@ export class Jogo {
   // cfg: {modo, jogadores, bots:'completar'|'amigos'|'explorar', seed, humanos:[{peer,nome,char,hat,skin,gear}], eu: peer}
   constructor(amb, cfg, rede = null) {
     Object.assign(this, { W: amb.W, S: amb.S, fx: amb.fx, audio: amb.audio, cfg, rede }); this.host = !rede || rede.host; this.r = rng(cfg.seed); this.t = -8; this.T = duracao(cfg.jogadores); this.atores = []; this.cavalos = []; this.loot = new Map(); this.din = []; this.fim = null; this.ouv = {}; this.dif = DIFS[cfg.dif] || DIFS.medio; this.tamEq = TIME[cfg.modo] || 1; this.explorar = cfg.bots === 'explorar'; this.lid = 0; this.som3 = 0; this.malhas = [];
-    this.zona = this.explorar ? null : new Zona(this.W, cfg.seed, this.T); this.z = this.zona?.em(0) || null; this.montar(); this.bots = this.host ? new Bots(this) : null; this.eu = this.atores.find(a => a.peer === cfg.eu); this.aves = new Aves(this);
+    this.zona = this.explorar ? null : new Zona(this.W, cfg.seed, this.T); this.z = this.zona?.em(0) || null; this.clima = new Clima(cfg.seed, this.T, this.zona); this.montar(); this.bots = this.host ? new Bots(this) : null; this.eu = this.atores.find(a => a.peer === cfg.eu); this.aves = new Aves(this);
   }
   // ---------- preparação (igual para todos, pela semente) ----------
   montar() {
@@ -87,7 +88,7 @@ export class Jogo {
   base(a) { return a.cav !== null ? a.y + RIDE_Y : a.y; }
   olho(a) { return this.base(a) + (a.st === 'caido' ? .45 : 1.62 - a.cr * .42); }
   // até quantos metros se enxerga uma pessoa a partir de a; os bots não veem além disto
-  visao(a) { return Infinity; }
+  visao(a) { return this.clima.visao(Math.max(0, this.t), a.x, a.z) * .62; }
   // ---------- tiro ----------
   raio(a, ox, oy, oz, dx, dy, dz, max) {
     let d = this.W.ray(ox, oy, oz, dx, dy, dz, max), alvo = null, cabeca = false, cavalo = null, parte = 0; const esf = (x, y, z, r) => { const fx = ox - x, fy = oy - y, fz = oz - z, b = fx * dx + fy * dy + fz * dz, c = fx * fx + fy * fy + fz * fz - r * r, q = b * b - c; if (q < 0) return -1; const t = -b - Math.sqrt(q); return t > 0 ? t : -1; };

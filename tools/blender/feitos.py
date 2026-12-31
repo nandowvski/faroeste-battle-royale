@@ -5,6 +5,7 @@ FONTE = os.environ.get('FONTES', '/tmp/w'); G = None; TX = None; R = random.Rand
 MATS = {}  # nome -> (textura Poly Haven ou None, cor linear, aspereza, metal, metros por ladrilho, opções)
 def plano(cor, asp, met=0, ru=.0): return (None, cor, asp, met, 1, {'ru': ru})
 D = {'verniz': ('rosewood_veneer1', (.155, .052, .022), .30, 0, .9, {}), 'verniz2': ('rosewood_veneer1', (.27, .125, .055), .38, 0, .9, {}), 'madeira': ('rough_wood', (.25, .15, .085), .82, 0, 1.1, {}), 'pinho': ('rough_wood', (.42, .28, .16), .8, 0, 1.1, {}), 'marfim': plano((.72, .66, .52), .28), 'preto': plano((.018, .016, .015), .22), 'latao': ('rust_coarse_01', (.62, .40, .14), .30, .9, .6, {'k': .35}), 'ferro': ('rust_coarse_01', (.10, .095, .09), .55, .8, .6, {'k': .6}),
+     'tronco': ('rough_wood', (.185, .130, .088), .88, 0, 1.6, {}), 'cruzeta': ('rough_wood', (.150, .098, .062), .84, 0, 1.2, {}), 'agua': plano((.34, .62, .56), .06), 'zinco': ('rust_coarse_01', (.36, .36, .35), .55, .75, .8, {'k': .3}),
      'feltro': ('hessian_230', (.035, .16, .07), .95, 0, .35, {}), 'linho': ('rough_linen', (.70, .64, .53), .95, 0, .5, {}), 'manta': ('hessian_230', (.32, .07, .05), .95, 0, .5, {}), 'manta2': ('hessian_230', (.10, .17, .26), .95, 0, .5, {}), 'couro': ('brown_leather', (.17, .07, .03), .5, 0, .6, {}), 'cortina': ('floral_jacquard', (.30, .035, .04), .8, 0, .7, {}), 'saco': ('hessian_230', (.52, .40, .24), .96, 0, .45, {}), 'vidro': plano((.50, .55, .52), .07, .0), 'ambar': plano((.22, .075, .012), .08), 'verde': plano((.03, .12, .04), .08), 'uisque': plano((.42, .16, .02), .06), 'cera': plano((.80, .74, .58), .45), 'papel': plano((.72, .60, .40), .9), 'louca': plano((.78, .76, .70), .2), 'cal': ('white_plaster_rough_02', (.62, .56, .46), .92, 0, 1.4, {}), 'espelho': plano((.75, .76, .76), .05, 1), 'chama': (None, (1., .62, .22), .5, 0, 1, {'brilho': 1.}), 'pedra': ('rustic_stone_wall_02', (.36, .27, .19), .9, 0, 1.2, {})}
 def camada(n):
     if n in MATS: return MATS[n]
@@ -186,7 +187,33 @@ def cama_banco_cela():
     for k in range(3):
         z = .28 + k * .32; [c(x, -.03, z - .03, .05, .08, .03, 'verniz', .008) for x in (-.42, .42)]; p.cano([(-.02, -.035, z + .03), (.62, -.035, z + .035)], .010, 'ferro', 8); p.cano([(.02, -.035, z + .012), (.50, -.035, z + .016)], .008, 'ferro', 8); c(-.05, -.035, z + .015, .26, .035, .06, 'ferro', .01); c(-.34, -.035, z - .015, .36, .034, .075, 'verniz2', .016, (0, .16, 0)); c(.22, -.035, z + .022, .28, .038, .04, 'verniz2', .012); c(-.10, -.035, z - .04, .13, .012, .035, 'ferro', .006)
     p.fim(); p = Peca('sino'); p.torno(0, 0, 0, [(.30, 0), (.27, .05), (.20, .18), (.17, .32), (.12, .40), (.03, .43), (.03, .47), (0, .47), ], 'latao', 24); p.torno(0, 0, 0, [(.285, .0), (.255, .05), (.19, .18), (.16, .31), (0, .38)], 'ferro', 20); p.torno(0, 0, -.06, [(0, 0), (.04, .03), (.03, .07), (.008, .1), (.008, .35)], 'ferro', 10); p.fim()
+def postes():  # poste de luz: tronco rachado pelo sol, travessa parafusada, isoladores de vidro em pinos de ferro e braço de lampião
+    H = 8.82; p = Peca('poste_tronco'); t = bmesh.new(); S = 22; N = 26; r = random.Random(5); fase = [r.random() * 6.28 for _ in range(6)]
+    raio = lambda z, a: (.172 - .058 * z / H) * (1 + .035 * math.sin(a * 3 + fase[0] + z * .5) + .022 * math.sin(a * 5 + fase[1] - z * .8) + .02 * math.sin(z * 2.1 + fase[2])) - (.016 if math.sin(a * 2 + fase[3] + z * .22) > .93 else 0); torto = lambda z: (.05 * math.sin(z * .42 + .3), .035 * math.sin(z * .33 + 2))
+    A = [[t.verts.new((torto(H * i / N)[0] + raio(H * i / N, a) * math.cos(a), torto(H * i / N)[1] + raio(H * i / N, a) * math.sin(a), H * i / N)) for a in [2 * math.pi * k / S for k in range(S)]] for i in range(N + 1)]
+    for a, b in zip(A, A[1:]):
+        for k in range(S): t.faces.new((a[k], a[(k + 1) % S], b[(k + 1) % S], b[k]))
+    t.normal_update(); p.poe(t, 'tronco', None, lambda c, n: (math.atan2(c.y, c.x) / 6.2832 * .8, c.z / 2.4)); p.torno(*torto(H), H - .02, [(.125, -.05), (.128, .0), (.06, .075), (0, .09)], 'zinco', 18)
+    for z in (1.05, 1.13, 5.9): p.torno(*torto(z), z, [(.171 - .058 * z / H, 0), (.180 - .058 * z / H, .004), (.180 - .058 * z / H, .036), (.171 - .058 * z / H, .04)], 'ferro', 20)
+    x, y = torto(2.3); p.caixa(x, y - .166, 2.3, .15, .008, .10, 'zinco', .003); [p.torno(x + a, y - .169, 2.3 + b, [(.006, 0), (.006, .004), (0, .005)], 'latao', 8, (math.pi / 2, 0, 0)) for a in (-.06, .06) for b in (-.035, .035)]
+    for i in range(9): z = 2.9 + i * .5; s = 1 if i & 1 else -1; x, y = torto(z); q = .16 - .05 * z / H; p.cano([(x + s * (q - .05), y, z), (x + s * (q + .16), y, z), (x + s * (q + .175), y, z + .012), (x + s * (q + .175), y, z + .04)], .011, 'ferro', 7)
+    p.fim(); X, Y = torto(8.2)
+    ISO = [(.046, 0), (.052, .008), (.053, .045), (.040, .058), (.042, .072), (.048, .094), (.044, .108), (.032, .118), (.030, .130), (.034, .142), (.040, .156), (.034, .178), (.018, .19), (0, .194)]
+    def iso(p, x, y, z, e=1.0): p.torno(x, y, z - .15, [(.016, 0), (.016, .05), (.028, .055), (.028, .066), (.012, .07), (.012, .25)], 'ferro', 9); p.torno(x, y, z, [(a * e, b * e) for a, b in ISO], 'agua', 16); p.torno(x, y, z + .125 * e, [(.033 * e, -.006), (.038 * e, 0), (.033 * e, .006)], 'ferro', 12)
+    p = Peca('poste_topo'); y0 = Y - .155  # z = 0 é a ponta do poste
+    p.caixa(X * .5, y0, -.62, 2.42, .115, .135, 'cruzeta', .014, None, 2); p.caixa(X * .5, y0, -1.42, 1.5, .10, .12, 'cruzeta', .013, None, 2)
+    for s in (-1, 1):
+        for u in (.95, .5): iso(p, s * u, -.13, -.44)
+        iso(p, s * .62, -.13, -1.25, .9); p.cano([(s * .68, y0 - .066, -.66), (s * .1, y0 - .07, -1.12)], .013, 'ferro', 6); p.cano([(s * .45, y0 - .06, -1.45), (s * .08, y0 - .06, -1.78)], .012, 'ferro', 6)
+        for u in (.95, .5): p.torno(s * u, y0 - .058, -.62, [(.015, 0), (.015, .012), (.007, .014), (.007, .02)], 'ferro', 6, (math.pi / 2, 0, 0))
+    for z in (-.62, -1.42): p.torno(X * .5, y0 - .056, z, [(.034, 0), (.034, .006), (.017, .008), (.017, .024), (.008, .026), (0, .045)], 'ferro', 8, (math.pi / 2, 0, 0)); p.caixa(X, Y + .125, z, .09, .008, .09, 'ferro', .002)
+    iso(p, 0, 0, .09, 1.1); p.cano([(.62, -.13, -1.12), (.45, -.2, -1.0), (.12, -.17, -.9), (.10, -.14, -2.2), (.10, -.145, -3.4)], .009, 'preto', 6); p.fim()
+    p = Peca('braco_rua')  # braço de ferro com voluta; nasce no poste (x = 0) e vai para +x
+    p.cano([(.06, 0, 0), (.3, 0, .16), (.62, 0, .24), (.9, 0, .2), (1.0, 0, .1), (1.0, 0, .02)], .019, 'ferro', 9); p.cano([(.06, 0, -.34), (.28, 0, -.18), (.48, 0, .02), (.6, 0, .22)], .014, 'ferro', 8)
+    p.cano([(.30 + (.125 - i * .0052) * math.cos(i * .42 + 1.2), 0, -.0 + (.125 - i * .0052) * math.sin(i * .42 + 1.2)) for i in range(20)], .009, 'ferro', 6)
+    for z in (0, -.34): p.caixa(.05, 0, z, .03, .10, .10, 'ferro', .004); p.torno(0, 0, z, [(.176 - .03, -.02), (.176 - .024, -.016), (.176 - .024, .016), (.176 - .03, .02)], 'ferro', 18)
+    p.torno(1.0, 0, -.12, [(.20, 0), (.205, .004), (.15, .06), (.07, .105), (.035, .12), (.03, .15), (0, .155)], 'zinco', 22); p.torno(1.0, 0, -.12, [(.192, .002), (.14, .056), (.06, .10), (0, .11)], 'marfim', 22); p.fim()
 def tudo(g, tx, so):
     global G, TX; G = g; TX = tx
-    for k, f_ in (('piano', piano), ('bar', bar), ('miudezas', miudezas), ('vaivem', porta_vaivem), ('resto', cama_banco_cela)):
+    for k, f_ in (('piano', piano), ('bar', bar), ('miudezas', miudezas), ('vaivem', porta_vaivem), ('resto', cama_banco_cela), ('postes', postes)):
         if not so or k in so: f_()

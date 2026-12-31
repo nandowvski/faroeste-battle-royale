@@ -11,7 +11,7 @@ L = {
  'mesa': ('painted_wooden_table', 600, {'cor': (.18, .092, .044), 'e': .82}), 'mesa_p': ('wooden_table_02', 196, {'cor': (.16, .08, .04)}), 'aparador': ('small_wooden_table_01', 1000, {'cor': (.17, .09, .045), 'e': 1.3}), 'registradora': ('CashRegister_01', 2600, {'cor': (.34, .21, .09), 'metal': .75}),
  'cama': ('old_bed_frame', 3000, {}), 'balanco': ('Rockingchair_01', 2200, {}), 'lampiao': ('Lantern_01', 1400, {}), 'lampiao2': ('wooden_lantern_01', 1700, {}), 'lamp_oleo': ('vintage_oil_lamp', 1800, {}), 'lustre': ('lantern_chandelier_01', 2200, {}),
  'garrafa1': ('wine_bottles_01', 420, {'so': ['wine_bottles_01_alsace']}), 'garrafa2': ('wine_bottles_01', 420, {'so': ['wine_bottles_01_bordeaux']}), 'garrafa3': ('wine_bottles_01', 420, {'so': ['wine_bottles_01_burgundy']}), 'garrafa4': ('wine_bottles_01', 420, {'so': ['wine_bottles_01_champagne']}),
- 'taca': ('brass_goblets', 420, {'so': ['brass_goblet_01']}), 'relogio': ('mantel_clock_01', 1500, {}), 'relogio_pe': ('vintage_grandfather_clock_01', 2800, {}), 'quadro1': ('fancy_picture_frame_01', 900, {}), 'quadro2': ('fancy_picture_frame_02', 2200, {}), 'espelho': ('ornate_mirror_01', 1600, {}), 'touro': ('bull_head', 2400, {}),
+ 'taca': ('brass_goblets', 420, {'so': ['brass_goblet_01']}), 'relogio': ('mantel_clock_01', 1500, {}), 'relogio_pe': ('vintage_grandfather_clock_01', 2800, {}), 'quadro1': ('fancy_picture_frame_01', 900, {}), 'quadro2': ('fancy_picture_frame_02', 1700, {'dupla': 1}), 'espelho': ('ornate_mirror_01', 1300, {'dupla': 1}), 'touro': ('bull_head', 2400, {}),
  'estante': ('wooden_bookshelf_worn', 2000, {}), 'cristaleira': ('vintage_cabinet_01', 4200, {}), 'armario': ('painted_wooden_cabinet', 1800, {}), 'gaveteiro': ('vintage_wooden_drawer_01', 1800, {}), 'livros': ('book_encyclopedia_set_01', 1800, {}),
  'barril': ('wine_barrel_01', 1700, {}), 'barril2': ('wooden_barrels_01', 1300, {'so': ['wooden_barrels_01_barrel01']}), 'bau_p': ('wooden_crate_01', 1500, {}), 'caixote': ('wooden_crate_02', 1300, {}), 'balde': ('wooden_bucket_01', 1000, {}), 'tina': ('wooden_bucket_02', 1300, {}),
  'vaso': ('ceramic_vase_01', 500, {}), 'jarro': ('jug_01', 700, {}), 'castical': ('brass_candleholders', 700, {'so': ['brass_candleholder_01']}), 'castical3': ('brass_candleholders', 1700, {'so': ['brass_candleholder_02']}), 'castical5': ('brass_candleholders', 2600, {'so': ['brass_candleholder_03']}),
@@ -32,7 +32,7 @@ def camada(chave, cor, nor, arm, op):
     i = len(CAM); q = lambda a, m='RGB': Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('uint8'), m)
     # a: cor em RGB. b: relevo x, relevo y, sombra de canto. c: aspereza, metal, brilho próprio
     q(cor).save(f'{OUT}/moveis/a{i}.webp', quality=80, method=6); q(np.stack([nor[..., 0], nor[..., 1], arm[..., 0]], -1)).save(f'{OUT}/moveis/b{i}.webp', quality=80, method=6); q(np.stack([arm[..., 1], met, op.get('brilho', np.zeros_like(met))], -1)).save(f'{OUT}/moveis/c{i}.webp', quality=70, method=6)
-    CAM.append({'k': chave, 'v': 1 if op.get('v') or chave in ('feito:vidro', 'feito:ambar', 'feito:verde') else 0}); return i
+    CAM.append({'k': chave, 'v': 1 if op.get('v') or chave in ('feito:vidro', 'feito:ambar', 'feito:verde', 'feito:agua') else 0}); return i
 def mat_camada(m, op, nome):
     nt = m.node_tree; bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); W = {}
     def acha(s, prof=0):
@@ -77,6 +77,7 @@ def modelo(nome, mod, tri, op):
     o = junta(obs); me = o.data; t = sum(len(p.vertices) - 2 for p in me.polygons)
     if t > tri * 1.05: b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5); b.to_mesh(me); b.free(); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = tri / t; d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d'); me = o.data
     P = np.empty(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', P); P = P.reshape(-1, 3); lo, hi = P.min(0), P.max(0); P -= [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]]; P *= op.get('e', 1); me.vertices.foreach_set('co', P.ravel()); me.update()
+    if op.get('dupla'): b = bmesh.new(); b.from_mesh(me); r = bmesh.ops.duplicate(b, geom=b.verts[:] + b.edges[:] + b.faces[:]); bmesh.ops.reverse_faces(b, faces=[f for f in r['geom'] if isinstance(f, bmesh.types.BMFace)]); b.to_mesh(me); b.free()
     grava(nome, me, [mat_camada(m, op, nome) for m in me.materials])
 if __name__ == '__main__':
     for k, (mod, tri, op) in L.items():

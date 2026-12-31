@@ -179,9 +179,12 @@ Object.assign(Site.prototype, {
   },
 
   // ---------- poste de luz: tronco afinado, travessa com isoladores de vidro e, na cidade, um lampião ----------
-  poste(yaw, h, lampada) {
-    const g = this.g, c = [0x6e5038, 0x7a5a40, 0x64472f][this.r() * 3 | 0]; for (const G of [g, this.far]) { G.push(0, 0, 0, 0, yaw); if (G === g) { G.suave = 1; G.loft([{ p: [0, -.6, 0], rx: .2, col: c }, { p: [0, .4, 0], rx: .185, col: c }, { p: [0, h, 0], rx: .12, col: c }], 9); G.suave = 0; } else G.box(0, h / 2, 0, .28, h, .28, c); G.box(0, h - .62, .13, 2.3, .15, .13, 0x7a5a40); if (G === g) { for (const s of [-1, 1]) { G.push(s * .42, h - .95, .14, 0, 0, s * .92); G.box(0, 0, 0, .9, .05, .03, FERRO); G.pop(); G.box(s * .95, h - .5, .13, .035, .14, .035, FERRO); this.isolador(s * .95, h - .44, .13); G.box(s * .5, h - .5, .13, .035, .14, .035, FERRO); this.isolador(s * .5, h - .44, .13); } this.isolador(0, h + .02, 0, 1, .1); for (let i = 0; i < 7; i++) G.box((i & 1 ? 1 : -1) * .2, 2.8 + i * .55, 0, .26, .035, .035, FERRO); } else { G.kind = 0; for (const s of [-.95, 0, .95]) G.box(s, s ? h - .36 : h + .1, s ? .13 : 0, .15, .18, .15, CRISTAL); G.kind = 1; } G.pop(); }
+  poste(yaw, h, lampada) { // miolo simples para longe; de perto entram o tronco, a travessa e o braço de verdade (js/moveis.js)
+    const g = this.g, c = 0x5c432f, Q = { fora: 1, alc: 150 }; for (const G of [g, this.far]) { G.push(0, 0, 0, 0, yaw); if (G === g) { G.suave = 1; G.loft([{ p: [0, -.6, 0], rx: .135, col: c }, { p: [0, h - .05, 0], rx: .08, col: c }], 9); G.suave = 0; } else G.box(0, h / 2, 0, .28, h, .28, c); G.box(.02, h - .62, .15, 2.3, .09, .07, 0x4c3626); G.box(.02, h - 1.42, .15, 1.4, .08, .06, 0x4c3626); G.kind = 0; for (const s of [-.95, -.5, 0, .5, .95]) G.box(s, s ? h - .34 : h + .17, s ? .13 : 0, G === g ? .04 : .13, .14, G === g ? .04 : .13, 0x5f9c8e); G.kind = 1; G.pop(); }
+    this.p('poste_tronco', 0, -.6, 0, yaw, 1, Q); this.p('poste_topo', 0, h, 0, yaw, 1, Q);
     g.kind = K.terra; g.suave = 1; g.loft([{ p: [0, -.25, 0], rx: .75, col: 0xb98a55 }, { p: [0, .1, 0], rx: .3, col: 0xb07f4c }], 9); g.suave = 0; g.kind = 1; this.col(0, h / 2, 0, .34, h, .34);
-    if (lampada) { const x = Math.cos(yaw + lampada) * 1, z = -Math.sin(yaw + lampada) * 1; this.viga(0, 5, 0, x, 5.35, z, .06, FERRO, g); this.lantern(x, 5, z); g.box(x, 5.22, z, .03, .3, .03, FERRO); g.kind = K.metal; g.loft([{ p: [x, 5.12, z], rx: .3, col: FERRO }, { p: [x, 5.3, z], rx: .06, col: FERRO }], 10); g.kind = 1; }
+    if (lampada) { const a = yaw + lampada, x = Math.cos(a), z = -Math.sin(a); this.p('braco_rua', 0, 5, 0, a, 1, Q); this.lantern(x, 4.86, z); }
   },
+  // lampião de rua, de ferro, na calçada das cidades
+  lampiaoRua(x, z, r = 0) { this.p('poste_rua', x, 0, z, r, 1, { fora: 1, alc: 120 }); for (const G of [this.g, this.far]) { G.kind = K.metal; G.box(x, 1.6, z, .05, 3.2, .05, FERRO); G.kind = 1; } this.col(x, 1.6, z, .26, 3.2, .26); this.lamps.push([...this.w(x, 3.5, z), 8]); },
 });
