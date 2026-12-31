@@ -7,7 +7,7 @@ import { SIZE } from './world.js';
 import { Duelo } from './duelo.js';
 import { ACT, frente, nomeItem, raro, angN, RIDE_Y } from './jogo.js';
 import { clamp, damp, dampAng, TAU } from './util.js';
-const V = new THREE.Vector3(), nomeTecla = c => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'SHIFT').replace('ControlLeft', 'CTRL').replace('Space', 'ESPAÇO');
+const V = new THREE.Vector3(), nomeTecla = c => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'SHIFT').replace('ControlLeft', 'CTRL').replace('ControlRight', 'CTRL').replace('Space', 'ESPAÇO');
 const NOVO = () => ({ armas: [{ id: 'revolver', p: 6 }, null, null], sel: 0, res: { rev: 24, rifle: 0, win: 0 }, band: 1, din: 0, gole: 3, cantil: true });
 export class Jogador {
   constructor(j, amb) { // amb: {cam, F (cena das mãos), papel, hud, audio, fx, settings, W, fim(r), abertura}

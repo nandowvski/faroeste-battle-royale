@@ -14,8 +14,18 @@ const logo = (cls = '') => `<div class="logo ${cls}" aria-label="Faroeste Battle
 <text x="120" y="102" text-anchor="middle" class="l2" textLength="188" lengthAdjust="spacing">BATTLE ROYALE</text></svg><span class="beta">BETA</span></div>`;
 const moeda = '<i class="moeda">★</i>';
 const filete = '<div class="filete"><span>★</span></div>';
+// Teclado ABNT2: [código, largura em unidades]
+const FILAS = [
+  [['Escape', 1], ['Backquote', 1], ...[...'1234567890'].map(n => ['Digit' + n, 1]), ['Minus', 1], ['Equal', 1], ['Backspace', 1]],
+  [['Tab', 1.5], ...[...'QWERTYUIOP'].map(l => ['Key' + l, 1]), ['BracketLeft', 1], ['BracketRight', 1], ['Enter', 1.5]],
+  [['CapsLock', 1.8], ...[...'ASDFGHJKL'].map(l => ['Key' + l, 1]), ['Semicolon', 1], ['Quote', 1], ['Backslash', 1], ['', 1.2]],
+  [['ShiftLeft', 1.3], ['IntlBackslash', 1], ...[...'ZXCVBNM'].map(l => ['Key' + l, 1]), ['Comma', 1], ['Period', 1], ['Slash', 1], ['IntlRo', 1], ['ShiftRight', 1.7]],
+  [['ControlLeft', 1.5], ['', 1.1], ['AltLeft', 1.2], ['Space', 5.2], ['AltRight', 1.2], ['ControlRight', 1.3], ['ArrowLeft', .875], ['ArrowUp', .875], ['ArrowDown', .875], ['ArrowRight', .875]],
+];
+const CURTO = { frente: 'Frente', tras: 'Trás', esq: 'Esq.', dir: 'Dir.', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar', recarregar: 'Recar.', cavalo: 'Cavalo', espora: 'Espora', camera: 'Câm.', arma1: 'Arma 1', arma2: 'Arma 2', arma3: 'Arma 3', dinamite: 'Dinam', cantil: 'Cantil', bandagem: 'Band.', mapa: 'Mapa' };
+const PROIBIDA = c => !c || c === 'Escape' || /^F\d|^Meta|^OS|^ContextMenu|^PrintScreen|^Audio|^Media|^Browser/.test(c);
 const TEC = { frente: 'Andar para frente', tras: 'Andar para trás', esq: 'Andar para a esquerda', dir: 'Andar para a direita', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar / pegar', recarregar: 'Recarregar', cavalo: 'Chamar / montar cavalo', espora: 'Esporas', camera: '1ª / 3ª pessoa', arma1: 'Arma 1', arma2: 'Arma 2', arma3: 'Arma 3', dinamite: 'Dinamite', cantil: 'Cantil', bandagem: 'Bandagem', mapa: 'Mapa' };
-const nomeTecla = c => ({ Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl dir.', AltLeft: 'Alt', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', CapsLock: 'Caps', Enter: 'Enter', Backquote: "'" })[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num ');
+const nomeTecla = c => ({ Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl dir.', AltLeft: 'Alt', AltRight: 'Alt Gr', Backspace: '←', Minus: '-', Equal: '=', BracketLeft: '´', BracketRight: '[', Backslash: ']', Semicolon: 'Ç', Quote: '~', Comma: ',', Period: '.', Slash: ';', IntlRo: '/', IntlBackslash: '\\', Escape: 'Esc', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', CapsLock: 'Caps', Enter: 'Enter', Backquote: "'" })[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num ');
 
 export function initMenu(hooks = {}) {
   const ui = document.getElementById('ui');
@@ -136,11 +146,16 @@ export function initMenu(hooks = {}) {
           ${barra('mira.tamanho', 'Tamanho', 2, 24, 1, 'n')}${barra('mira.abertura', 'Abertura', 0, 20, 1, 'n')}${barra('mira.espessura', 'Espessura', 1, 6, 1, 'n')}${barra('mira.opacidade', 'Opacidade', .2, 1, .05)}${marcar('mira.ponto', 'Ponto no centro')}${marcar('mira.contorno', 'Contorno')}</div>
           <div class="previa"><canvas class="p-mira" width="260" height="260"></canvas><span>Prévia ao vivo</span></div></div>`,
         audio: () => barra('audio.geral', 'Volume geral', 0, 1, .05) + barra('audio.musica', 'Música', 0, 1, .05) + barra('audio.efeitos', 'Efeitos sonoros', 0, 1, .05) + barra('audio.tiros', 'Tiros', 0, 1, .05) + barra('audio.ambiente', 'Ambiente (vento e pássaros)', 0, 1, .05),
-        teclas: () => { const usos = {}; for (const c of Object.values(settings.teclas)) usos[c] = (usos[c] || 0) + 1; return `<p class="nota">Clique e aperte a nova tecla (ESC cancela). Atirar e mirar ficam no mouse.</p><div class="teclas">${Object.entries(TEC).map(([k, t]) => `<div class="${usos[settings.teclas[k]] > 1 ? 'conflito' : ''}"><span>${t}</span><button data-a="tecla" data-v="${k}">${nomeTecla(settings.teclas[k])}</button></div>`).join('')}</div>`; },
+        teclas: () => {
+          const dono = {}; for (const k in TEC) (dono[settings.teclas[k]] ||= []).push(k); const c = capturando;
+          return `<p class="nota guia">${c ? `<b>${TEC[c]}:</b> aperte a nova tecla ou clique nela no desenho. ESC cancela.` : 'Clique numa ação ou numa tecla dourada para trocar. Aperte qualquer tecla para ver onde ela fica.'}</p>
+          <div class="teclado ${c ? 'pedindo' : ''}"><div class="fileiras">${FILAS.map(f => `<div>${f.map(([k, w]) => { const d = dono[k] || []; return `<button style="flex:${w} 1 0" class="${d.length ? 'usada' : ''} ${c && d.includes(c) ? 'ouvindo' : ''}" ${k ? `data-a="noTeclado" data-v="${k}" title="${nomeTecla(k)}${d.length ? ': ' + d.map(x => TEC[x]).join(' e ') : ''}"` : ''} ${!k || k === 'Escape' ? 'disabled' : ''}><b>${k ? nomeTecla(k).replace(' dir.', '') : ''}</b>${d.length ? `<small>${CURTO[d[0]]}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div>
+          <div class="rato"><svg viewBox="0 0 60 92"><path class="fundo" d="M30 2C13 2 4 13 4 30v30c0 18 10 30 26 30s26-12 26-30V30C56 13 47 2 30 2Z"/><path d="M4 36h52M30 2v34"/><rect x="26" y="12" width="8" height="15" rx="4"/></svg><p><b>Esquerdo</b> Atirar</p><p><b>Direito</b> Mirar</p><p><b>Roda</b> Trocar arma</p></div></div>
+          <div class="teclas">${Object.entries(TEC).map(([k, t]) => `<div class="${dono[settings.teclas[k]].length > 1 ? 'conflito' : ''}"><span>${t}</span><button class="${c === k ? 'ouvindo' : ''}" data-a="tecla" data-v="${k}">${c === k ? 'Aperte…' : nomeTecla(settings.teclas[k])}</button></div>`).join('')}</div>`; },
         hud: () => barra('hud.escala', 'Tamanho do HUD', .7, 1.4, .05) + marcar('hud.minimapa', 'Minimapa') + marcar('hud.bussola', 'Bússola') + marcar('hud.buffs', 'Bônus ativos') + marcar('hud.dano', 'Direção do dano') + marcar('hud.fps', 'Contador de FPS') + marcar('hud.dicas', 'Dicas de ação'),
         camera: () => `<h3>1ª PESSOA</h3>${barra('camera.fov1', 'Campo de visão (FOV)', 60, 110, 1, 'graus')}${barra('camera.maos1', 'Distância das mãos e da arma', -10, 15, 1, 'cm')}<h3>3ª PESSOA</h3>${barra('camera.fov3', 'Campo de visão (FOV)', 60, 110, 1, 'graus')}${barra('camera.dist3', 'Distância da câmera', 2, 7, .1, 'm')}<p class="nota">Em 3ª pessoa o personagem fica sempre no centro da tela.</p>`,
         graficos: () => `${esc_('graficos.qualidade', 'Qualidade', [['alto', 'Alto'], ['medio', 'Médio'], ['baixo', 'Baixo']])}${barra('graficos.escala', 'Resolução', .5, 1, .05)}${barra('graficos.distancia', 'Distância de visão', .5, 1.5, .1)}${esc_('graficos.sombras', 'Sombras', [['alta', 'Altas'], ['media', 'Médias'], ['off', 'Desligadas']])}
-          ${barra('graficos.limiteFps', 'Limite de FPS', 0, 400, 1, 'fps')}${barra('graficos.sens', 'Sensibilidade do mouse', .2, 3, .05, 'x')}${barra('graficos.sensMira', 'Sensibilidade ao mirar', .2, 2, .05, 'x')}${marcar('graficos.inverterY', 'Inverter eixo vertical')}`,
+          ${barra('graficos.limiteFps', 'Limite de FPS', 0, 400, 1, 'fps')}${barra('graficos.sens', 'Sensibilidade do mouse', .2, 3, .05, 'x')}${barra('graficos.sensMira', 'Sensibilidade ao mirar', .2, 2, .05, 'x')}${marcar('graficos.telaCheia', 'Tela cheia na partida')}${marcar('graficos.inverterY', 'Inverter eixo vertical')}`,
       };
       const lista = [['conta', 'pessoa', 'CONTA'], ['mira', 'alvo', 'MIRA'], ['audio', 'raio', 'ÁUDIO'], ['teclas', 'copiar', 'TECLAS'], ['hud', 'sala', 'HUD'], ['camera', 'olho', 'CÂMERA'], ['graficos', 'config', 'GRÁFICOS']].filter(a => !dentro || a[0] !== 'conta');
       if (dentro && abaCfg === 'conta') abaCfg = 'mira';
@@ -254,7 +269,8 @@ export function initMenu(hooks = {}) {
     opc: (v, b) => { aplicar(b.dataset.k, v); render(true); },
     pers: async v => { await tentar(() => account.personagem(v)); render(true); },
     padrao: () => { const g = abaCfg === 'teclas' ? 'teclas' : abaCfg; Object.assign(settings[g], DEF[g]); saveSettings(); render(true); toast('Padrão restaurado.'); },
-    tecla: (v, b) => { capturando = v; b.textContent = 'Aperte…'; b.classList.add('ouvindo'); },
+    tecla: v => { capturando = v; render(true); },
+    noTeclado: v => { if (capturando) return prender(v); const k = Object.keys(TEC).find(k => settings.teclas[k] === v); if (k) { capturando = k; render(true); } },
   };
   function aplicar(k, v) {
     const [a, b] = k.split('.'); settings[a][b] = typeof DEF[a][b] === 'number' ? +v : v;
@@ -263,7 +279,7 @@ export function initMenu(hooks = {}) {
   }
 
   ui.addEventListener('click', e => {
-    const b = e.target.closest('[data-a]'); if (!b || b.disabled || capturando) return;
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled) { if (capturando) { capturando = null; render(true); } return; } if (capturando && !['tecla', 'noTeclado'].includes(b.dataset.a)) capturando = null;
     som('clique'); A[b.dataset.a]?.(b.dataset.v, b);
   });
   ui.addEventListener('mouseover', e => {
@@ -294,13 +310,20 @@ export function initMenu(hooks = {}) {
     } catch (x) { som('erro'); erro.textContent = x.message; bt.disabled = false; }
   });
 
+  // Põe a tecla na ação escolhida; se ela já era de outra ação, as duas trocam de lugar.
+  function prender(c) {
+    const k = capturando, T = settings.teclas; if (PROIBIDA(c)) { som('erro'); return toast('Essa tecla não pode ser usada.'); }
+    capturando = null; const outra = Object.keys(TEC).find(o => o !== k && T[o] === c), velha = T[k]; T[k] = c; if (outra) T[outra] = velha;
+    saveSettings(); render(true); if (outra) toast(`"${TEC[outra]}" passou para ${nomeTecla(velha)}.`);
+  }
+  const acende = (e, on) => { if (atual === 'configuracoes' && abaCfg === 'teclas') $(`.teclado [data-v="${e.code}"]`)?.classList.toggle('apertada', on); };
+  addEventListener('keyup', e => acende(e, false), true);
   addEventListener('keydown', e => {
     if (!carregEl.hidden) return;
+    acende(e, true); if (!capturando && modalEl.hidden && atual === 'configuracoes' && abaCfg === 'teclas' && !/^(Escape|Tab|Enter|Space|Arrow.*|F\d+)$/.test(e.code)) e.preventDefault();
     if (capturando) {
       e.preventDefault(); e.stopImmediatePropagation();
-      const k = capturando; capturando = null;
-      if (e.code !== 'Escape') { settings.teclas[k] = e.code; saveSettings(); const outra = Object.keys(TEC).find(o => o !== k && settings.teclas[o] === e.code); if (outra) { som('erro'); toast(`${nomeTecla(e.code)} também é usada em "${TEC[outra]}".`); } }
-      render(); $(`[data-a="tecla"][data-v="${k}"]`)?.focus(); return;
+      if (e.code === 'Escape') { capturando = null; render(true); } else if (!e.repeat) prender(e.code); return;
     }
     if (!modalEl.hidden) { if (e.code === 'Escape') { e.preventDefault(); modalEl.fechar?.(false); } else if (/^Arrow/.test(e.code)) { e.preventDefault(); const b = [...modalEl.querySelectorAll('button')]; b[(b.indexOf(document.activeElement) + 1) % b.length].focus(); } return; }
     if (!atual) return;

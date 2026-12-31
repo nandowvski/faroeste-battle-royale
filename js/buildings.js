@@ -209,11 +209,14 @@ export class Site {
   well() { const g = this.g; g.loft([{ p: [0, 0, 0], rx: 1.1, col: 0xa08a72 }, { p: [0, .9, 0], rx: 1, col: 0x927c66 }], 10, false); g.cyl(0, .45, 0, .95, .95, .15, 0x6f9fb0, 10); for (const s of [-1, 1]) g.box(s, 1.5, 0, .14, 1.6, .14, 0x775338); g.box(0, 2.1, 0, 2, .12, .12, 0x775338); g.loft([{ p: [0, 2.3, 0], rx: 1.6, col: ROOF }, { p: [0, 3, 0], rx: .1, col: ROOF }], 4); this.col(0, .45, 0, 2, .9, 2); }
   wagon() { const g = this.g; g.box(0, 1, 0, 3.4, .12, 1.5, 0x8a5a38); for (const s of [-.75, .75]) for (const y of [1.2, 1.5]) g.box(0, y, s, 3.4, .24, .07, 0x945c3c); for (const s of [-1.7, 1.7]) g.box(s, 1.35, 0, .07, .6, 1.5, 0x945c3c); g.box(2.8, .8, 0, 2.2, .1, .1, 0x775338); for (const x of [-1.1, 1.1]) for (const s of [-.95, .95]) { for (let i = 0; i < 12; i++) { g.push(x, .6, s, 0, 0, i * Math.PI / 6); g.box(0, .58, 0, .34, .1, .09, 0x5e3820); if (i < 6) g.box(0, 0, 0, .06, 1.1, .05, 0x775338); g.pop(); } } this.col(0, .85, 0, 3.4, 1.7, 1.9); }
   galpao() { // galpão do duelo de segunda chance
-    const w = 22, d = 36, h = 7, F = 0; for (let i = 0; i < 60; i++) this.g.box(0, .01, -d / 2 + .3 + i * .6, w, .02, .56, i % 2 ? 0xc89858 : 0xc08f50, 'y'); this.col(0, -.5, 0, w, 1, d);
-    const op = []; for (let u = -14; u <= 14; u += 7) op.push([u - .8, u + .8, 4, 5.4, TRIM]); this.wall('z', w / 2, -d / 2, d / 2, F, h, op, WOOD, -1); this.wall('z', -w / 2, -d / 2, d / 2, F, h, op, WOOD, 1); this.wall('x', d / 2, -w / 2, w / 2, F, h, [], WOOD, -1); this.wall('x', -d / 2, -w / 2, w / 2, F, h, [], WOOD, 1); this.gable(w, d, h, 3.4);
-    for (let i = -2; i <= 2; i++) { this.g.box(0, h - .1, i * 7, w, .3, .3, 0x745038); this.lantern(0, h - .7, i * 7); for (const s of [-w / 2 + .2, w / 2 - .2]) this.g.box(s, h / 2, i * 7, .3, h, .3, 0x745038); }
-    for (const [x, z, s] of [[-6, 6, 1.1], [-4.9, 6.2, .9], [6, -6, 1.1], [5, -6.3, .9], [-7, -8, 1.2], [7, 8, 1.2], [4, 3, 1], [-4, -3, 1], [0, 11.5, 1], [0, -11.5, 1]]) this.crate(x, z, s); this.crate(-6, 6, .8, 1.1); this.crate(6, -6, .8, 1.1);
-    for (const [x, z] of [[8, 1], [-8, -1], [8.8, 1.4], [-8.7, -1.5], [2, -8.5], [-2, 8.5]]) this.barrel(x, z); this.hay(-9, 14); this.hay(-9, 14, .75); this.hay(9, -14); this.hay(8, -15); this.wagonAt(7, 15);
+    const w = 14, d = 22, h = 4.6, F = 0; for (let i = 0; i < 37; i++) this.g.box(0, .01, -d / 2 + .3 + i * .594, w, .02, .56, i % 2 ? 0xc89858 : 0xc08f50, 'y'); this.col(0, -.5, 0, w, 1, d);
+    const op = [-7, 0, 7].map(u => [u - .7, u + .7, 2.6, 3.7, TRIM]); this.wall('z', w / 2, -d / 2, d / 2, F, h, op, WOOD, -1); this.wall('z', -w / 2, -d / 2, d / 2, F, h, op, WOOD, 1); this.wall('x', d / 2, -w / 2, w / 2, F, h, [], WOOD, -1); this.wall('x', -d / 2, -w / 2, w / 2, F, h, [], WOOD, 1); this.gable(w, d, h, 2.4);
+    for (const z of [-10.6, -3.6, 3.6, 10.6]) { this.g.box(0, h - .1, z, w, .28, .28, 0x745038); if (Math.abs(z) < 9) this.lantern(0, h - .6, z); for (const s of [-w / 2 + .2, w / 2 - .2]) this.g.box(s, h / 2, z, .28, h, .28, 0x745038); }
+    // metade do galpão espelhada na outra: os dois lados têm a mesma cobertura
+    for (const s of [1, -1]) {
+      for (const [x, z, t, y] of [[-2.9, 2.7, 1.5], [3.3, 5, 1.6], [-5.8, 6.6, 1.7], [-5.8, 6.6, 1.2, 1.7], [-4.2, 7.1, 1.35], [5.9, 1.3, 1.5], [1.4, 9.7, 1.6]]) this.crate(x * s, z * s, t, y || 0);
+      this.barrel(4.8 * s, 5.3 * s); this.barrel(6.2 * s, 2.6 * s); this.barrel(-1.7 * s, 2.9 * s); this.hay(5.9 * s, 9.9 * s); this.hay(5.9 * s, 9.9 * s, .75); this.hay(4.6 * s, 10.2 * s);
+    }
   }
   wagonAt(x, z) { this.at(x, 0, z, 0, () => this.wagon()); }
 }

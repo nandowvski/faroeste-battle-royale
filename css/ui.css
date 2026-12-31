@@ -230,6 +230,26 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .cores button{width:1.3rem;height:1.3rem;border-radius:50%;background:var(--c);border:2px solid transparent}
 .cores button.sel{border-color:var(--ouro);box-shadow:0 0 0 2px var(--fundo) inset}
 .cores input{width:1.8rem;height:1.5rem;cursor:pointer}
+.guia b{color:var(--ouro)}
+.teclado{display:flex;gap:.8rem;margin:.1rem 0 .5rem}
+.fileiras{flex:1;min-width:0;display:grid;gap:.2rem;padding:.4rem;border:1px solid var(--borda);border-radius:.45rem;background:rgba(0,0,0,.35)}
+.fileiras>div{display:flex;gap:.2rem}
+.fileiras button{min-width:0;height:2.15rem;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;border:1px solid var(--borda2);border-bottom-width:2px;border-radius:.25rem;background:#2a221c;overflow:hidden;white-space:nowrap;padding:0;opacity:1}
+.fileiras button b{font-size:.78rem;font-weight:600;color:#b9a88f}
+.fileiras button small{font-size:.53rem;letter-spacing:-.02em;color:#2a1a0c;font-weight:700}
+.fileiras button.usada{background:linear-gradient(#e9c07c,#c98f45);border-color:#f3d59c}
+.fileiras button.usada b{color:#23150a}
+.fileiras button:disabled{opacity:.45}
+.fileiras button.apertada{background:#fff2d0;border-color:#fff;transform:translateY(1px)}
+.fileiras button.apertada b{color:#23150a}
+.pedindo .fileiras{border-color:var(--ouro)}
+.pedindo button:not(:disabled):hover{outline:2px solid #fff}
+.fileiras button.ouvindo{outline:2px solid #fff;animation:pisca .8s infinite alternate}
+@keyframes pisca{to{outline-color:transparent}}
+.rato{width:6.6rem;flex:none;text-align:center;font-size:.74rem;line-height:1.35}
+.rato svg{height:5.6rem;fill:none;stroke:var(--ouro);stroke-width:1.6}
+.rato .fundo{fill:#2a221c}
+.rato b{color:var(--ouro);font-weight:600}
 .teclas{display:grid;grid-template-columns:1fr 1fr;column-gap:1.4rem}
 .teclas div{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--borda2);min-height:2.2rem;font-size:.93rem}
 .teclas button{min-width:5rem;border:1px solid var(--borda);border-radius:.25rem;padding:.1rem .5rem;font-weight:600}
