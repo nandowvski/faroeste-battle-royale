@@ -47,7 +47,7 @@ export function mesh(f, b, h) {
 export function bounds(f, box, h = .02) { let a = [9, 9, 9], c = [-9, -9, -9]; for (let x = box[0]; x < box[3]; x += h) for (let y = box[1]; y < box[4]; y += h) for (let z = box[2]; z < box[5]; z += h) if (f(x, y, z) < h * .9) { const p = [x, y, z]; for (let i = 0; i < 3; i++) { a[i] = Math.min(a[i], p[i]); c[i] = Math.max(c[i], p[i]); } } return [...a.map(v => v - h * 1.6), ...c.map(v => v + h * 1.6)]; }
 // g: { n, f, col, tris, h, w, facet, tag }  -> triângulos com normal, cor (sRGB) e pesos
 export function bake(groups, box, lod = 1) {
-  const all = (x, y, z) => { let d = 1; for (const g of groups) { const B = g.bb; if (x < B[0] - .1 || y < B[1] - .1 || z < B[2] - .1 || x > B[3] + .1 || y > B[4] + .1 || z > B[5] + .1) continue; const q = g.f(x, y, z); if (q < d) d = q; } return d; };
+  const all = (x, y, z) => { let d = 1; for (const g of groups) { const B = g.bb; if (x < B[0] - .1 || y < B[1] - .1 || z < B[2] - .1 || x > B[3] + .1 || y > B[4] + .1 || z > B[5] + .1) continue; const q = Math.max(g.f(x, y, z), Math.hypot(Math.max(B[0] - x, 0, x - B[3]), Math.max(B[1] - y, 0, y - B[4]), Math.max(B[2] - z, 0, z - B[5]))); if (q < d) d = q; } return d; };
   for (const g of groups) { g.bb ||= bounds(g.f, g.box || box, g.bh || .02); g.m ||= mesh(g.f, g.bb, g.h || .006); }
   return groups.map((g, gi) => {
     const { P, T } = g.m; let I = T; const tgt = Math.round(g.tris * lod) * 3; if (T.length > tgt) I = MS.simplify(T, P, 3, tgt, .2, [])[0];

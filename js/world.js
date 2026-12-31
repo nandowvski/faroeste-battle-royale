@@ -1,5 +1,5 @@
 // Mundo: terreno, cidades, deserto, colisão e raios.
-import { G, MAT, THREE, lin } from './geo.js';
+import { G, MAT, TMAT, SPLAT, LAMPS, detail, THREE, lin } from './geo.js';
 import { rng, noise, fbm, smooth, lerp, clamp } from './util.js';
 import { Site, SIGNS } from './buildings.js';
 
@@ -49,8 +49,8 @@ export class World {
     this.scene = scene; this.group = new THREE.Group(); scene.add(this.group); this.cells = new Map(); this.stamp = 0; this.loot = []; this.builds = []; this.sites = []; this.water = []; this.view = 1300;
     for (const t of TOWNS) t.y = raw(t.x, t.z); for (const t of RANCHES) t.y = raw(t.x, t.z);
     for (const l of LAKES) { l.y = raw(l.x, l.z); l.level = l.y - .8; }
-    this.H = new Float32Array((N + 1) * (N + 1));
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) this.H[j * (N + 1) + i] = this.shape(i * CELL - HALF, j * CELL - HALF);
+    this.H = new Float32Array((N + 1) * (N + 1)); this.rd2 = new Float32Array((N + 1) * (N + 1));
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = i * CELL - HALF, z = j * CELL - HALF; this.rd2[j * (N + 1) + i] = riverDist(x, z); this.H[j * (N + 1) + i] = this.shape(x, z); }
   }
   shape(x, z) {
     let h = raw(x, z);
@@ -71,10 +71,10 @@ export class World {
 
   // ---------- montagem ----------
   *generate(quality) {
-    yield ['Assentando a poeira', .05]; this.buildTerrain();
+    yield ['Assentando a poeira', .05]; detail(quality === 'medio' || quality === 'baixo' ? 256 : 512, quality === 'medio' || quality === 'baixo' ? 2 : 8); yield ['Assentando a poeira', .08]; this.buildTerrain();
     for (let i = 0; i < TOWNS.length; i++) { yield ['Erguendo ' + TOWNS[i].name, .15 + i * .09]; this.town(TOWNS[i], i); }
     yield ['Levantando os ranchos', .7]; for (let i = 0; i < RANCHES.length; i++) this.ranch(RANCHES[i], i);
-    this.arena(); this.rim();
+    this.arena(); this.rim(); this.splat();
     yield ['Esculpindo as montanhas', .78]; this.mesas();
     yield ['Plantando cactos', .86]; this.props(); this.lakes(); this.sky(); this.initGrass();
     yield ['Desenhando o mapa', .94]; this.mapImage();
@@ -82,33 +82,36 @@ export class World {
   buildTerrain() {
     const per = 25, C = N / per, H = this.H, at = (i, j) => H[clamp(j, 0, N) * (N + 1) + clamp(i, 0, N)]; this.chunks = [];
     const S1 = lin(0xd9a262), S2 = lin(0xc98f52), RD = lin(0xe0b67c), R1 = lin(0xc06240), R2 = lin(0xa84e36), GR = lin(0xcfa04c), BED = lin(0xa98a5e), GN = lin(0x93a052);
-    const color = (x, z, y, ny) => {
-      const n = fbm(x / 60, z / 60, 3); let c = [0, 1, 2].map(i => lerp(S1[i], S2[i], smooth(.3, .7, n)));
-      const g = smooth(.55, .7, noise(x / 45 + 7, z / 45)); c = c.map((v, i) => lerp(v, GR[i], g * .6));
-      const rock = smooth(.93, .82, ny); if (rock > 0) { const b = Math.sin(y * .9 + n * 3) > 0 ? R1 : R2; c = c.map((v, i) => lerp(v, b[i], rock)); }
-      const rd = roadDist(x, z), w = smooth(12, 6, rd); c = c.map((v, i) => lerp(v, RD[i], w * .85));
-      for (const t of TOWNS) { const lx = t.k ? z - t.z : x - t.x, lz = t.k ? x - t.x : z - t.z; if (Math.abs(lx) < 100) { const q = smooth(10, 6, Math.abs(lz)) * smooth(100, 80, Math.abs(lx)); c = c.map((v, i) => lerp(v, RD[i], q)); } }
-      for (const l of LAKES) { const d = Math.hypot(x - l.x, z - l.z), q = smooth(l.r * 1.25, l.r * .8, d); if (q > 0) c = c.map((v, i) => lerp(v, BED[i], q)); }
-      { const rv = riverDist(x, z), q = smooth(60, 18, rv) * (.35 + noise(x / 18, z / 18) * .6); c = c.map((v, i) => lerp(v, GN[i], q)); const e = smooth(16, 9, rv); c = c.map((v, i) => lerp(v, BED[i], e)); }
-      const k = .95 + noise(x * .7, z * .7) * .1; return c.map(v => clamp(v * k, 0, 1) * 255);
-    };
+    // cor por vértice: areia clara e escura, capim dourado, terra vermelha perto das mesas, verde só no rio
+    const V = N + 1, CV = new Uint16Array(V * V * 4), NV = new Int8Array(V * V * 4), S3 = lin(0xb57440);
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const o = (j * V + i) * 4, x = i * CELL - HALF, z = j * CELL - HALF, y = H[j * V + i], nx = (at(i - 1, j) - at(i + 1, j)) / (2 * CELL), nz = (at(i, j - 1) - at(i, j + 1)) / (2 * CELL), l = 1 / Math.hypot(nx, 1, nz), ny = l;
+      NV[o] = nx * l * 127; NV[o + 1] = l * 127; NV[o + 2] = nz * l * 127;
+      const n = fbm(x / 60, z / 60, 2); let r = lerp(S1[0], S2[0], smooth(.3, .7, n)), g = lerp(S1[1], S2[1], smooth(.3, .7, n)), b = lerp(S1[2], S2[2], smooth(.3, .7, n)); const mx = (C, k) => { r = lerp(r, C[0], k); g = lerp(g, C[1], k); b = lerp(b, C[2], k); };
+      mx(GR, smooth(.52, .7, noise(x / 45 + 7, z / 45)) * .6); mx(S3, smooth(.55, .75, noise(x / 130 + 3, z / 130)) * .7); const rk = smooth(.95, .84, ny); if (rk) mx(R1, rk);
+      for (const w of LAKES) { const d = Math.hypot(x - w.x, z - w.z); if (d < w.r * 1.25) mx(BED, smooth(w.r * 1.25, w.r * .8, d)); }
+      if (this.rd2[j * V + i] < 60) { const rv = riverDist(x, z); mx(GN, smooth(60, 18, rv) * (.35 + noise(x / 18, z / 18) * .6)); mx(BED, smooth(16, 9, rv)); }
+      CV[o] = clamp(r, 0, 1) * 65535; CV[o + 1] = clamp(g, 0, 1) * 65535; CV[o + 2] = clamp(b, 0, 1) * 65535;
+    }
     const mesh = (ci, cj, st) => {
-      const n = per / st, cnt = (n * n * 2 + n * 4 * 2) * 3, P = new Float32Array(cnt * 3), Q = new Int8Array(cnt * 3), K = new Uint8Array(cnt * 3); let o = 0;
-      const tri = (a, b, c, col) => {
-        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-        const C = col || color((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3, (a[1] + b[1] + c[1]) / 3, ny); if (col) { nx = 0; ny = 1; nz = 0; }
-        for (const p of [a, b, c]) { P[o] = p[0]; P[o + 1] = p[1]; P[o + 2] = p[2]; Q[o] = nx * 127; Q[o + 1] = ny * 127; Q[o + 2] = nz * 127; K[o] = C[0]; K[o + 1] = C[1]; K[o + 2] = C[2]; o += 3; } return C;
-      };
-      const pt = (i, j) => { const I = ci * per + i * st, J = cj * per + j * st; return [I * CELL - HALF, at(I, J), J * CELL - HALF]; };
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const a = pt(i, j), b = pt(i + 1, j), c = pt(i, j + 1), d = pt(i + 1, j + 1), A = tri(a, c, b), B = tri(d, b, c), dn = p => [p[0], p[1] - 9, p[2]];
-        const sk = (p, q, C) => { tri(p, dn(p), q, C); tri(q, dn(p), dn(q), C); };
-        if (j === 0) sk(b, a, A); if (j === n - 1) sk(c, d, B); if (i === 0) sk(a, c, A); if (i === n - 1) sk(d, b, B);
-      }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 3, true)); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, MAT); m.matrixAutoUpdate = false; m.receiveShadow = true; this.group.add(m); return m;
+      const n = per / st, m1 = n + 1, base = m1 * m1, cnt = base + m1 * 4, P = new Float32Array(cnt * 3), Q = new Int8Array(cnt * 4), K = new Uint16Array(cnt * 4), I = [];
+      const vert = (k, i, j, dn) => { const gi = ci * per + i * st, gj = cj * per + j * st, o = (gj * V + gi); P[k * 3] = gi * CELL - HALF; P[k * 3 + 1] = H[o] - dn; P[k * 3 + 2] = gj * CELL - HALF; for (let q = 0; q < 4; q++) { Q[k * 4 + q] = NV[o * 4 + q]; K[k * 4 + q] = CV[o * 4 + q]; } };
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) vert(j * m1 + i, i, j, 0);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * m1 + i, b = a + 1, c = a + m1, d = c + 1; I.push(a, c, b, d, b, c); }
+      const side = (q, f, flip) => { for (let i = 0; i <= n; i++) { const [x, y] = f(i); vert(base + q * m1 + i, x, y, st > 1 ? 14 : 4); } for (let i = 0; i < n; i++) { const [x0, y0] = f(i), [x1, y1] = f(i + 1), a = y0 * m1 + x0, b = y1 * m1 + x1, c = base + q * m1 + i, d = c + 1; flip ? I.push(a, c, b, b, c, d) : I.push(a, b, c, b, d, c); } };
+      side(0, i => [i, 0], 0); side(1, i => [i, n], 1); side(2, i => [0, i], 1); side(3, i => [n, i], 0);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); g.setIndex(I); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, TMAT); m.matrixAutoUpdate = false; m.receiveShadow = true; this.group.add(m); return m;
     };
     for (let cj = 0; cj < C; cj++) for (let ci = 0; ci < C; ci++) this.chunks.push({ x: (ci + .5) * per * CELL - HALF, z: (cj + .5) * per * CELL - HALF, near: mesh(ci, cj, 1), far: mesh(ci, cj, 5) });
+  }
+  // estradas, ruas e sombra de contato das construções, pintadas numa textura só
+  splat() {
+    const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true }), P = v => (v + HALF) / SIZE * S, k = S / SIZE; x.fillStyle = '#000'; x.fillRect(0, 0, S, S); x.lineCap = x.lineJoin = 'round'; x.globalCompositeOperation = 'lighter';
+    x.filter = 'blur(1.6px)'; x.strokeStyle = '#f00'; x.lineWidth = 13 * k; for (const l of ROADS) { x.beginPath(); let f = 1; for (let i = 1; i < l.length; i++) { const n = Math.ceil(Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z) / 12); for (let q = 0; q <= n; q++) { let X = lerp(l[i - 1].x, l[i].x, q / n), Z = lerp(l[i - 1].z, l[i].z, q / n); const a = X, b = Z; for (let t = 0; t < 3; t++) { X = a - (noise(X / 90, Z / 90) - .5) * 26; Z = b - (noise(X / 90 + 50, Z / 90) - .5) * 26; } f ? x.moveTo(P(X), P(Z)) : x.lineTo(P(X), P(Z)); f = 0; } } x.stroke(); }
+    x.fillStyle = '#f00'; for (const t of TOWNS) { const w = (t.k ? 9 : 92) * 2 * k, h = (t.k ? 92 : 9) * 2 * k; x.fillRect(P(t.x) - w / 2, P(t.z) - h / 2, w, h); } for (const t of RANCHES) { x.beginPath(); x.arc(P(t.x), P(t.z), 11 * k, 0, 7); x.fill(); }
+    x.filter = 'blur(1.3px)'; x.fillStyle = '#00f'; for (const b of this.builds) { if (b.z > 3000) continue; const od = b.k & 1, w = ((od ? b.d : b.w) + 2.4) * k, d = ((od ? b.w : b.d) + 2.4) * k; x.fillRect(P(b.x) - w / 2, P(b.z) - d / 2, w, d); } x.filter = 'none'; x.globalCompositeOperation = 'source-over';
+    const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 2; SPLAT.value = t;
   }
   rim() { const g = new G(rng(2)), a = [], q = 40; for (let i = 0; i < q; i++) { const t = i / q * Math.PI * 2, m = Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))); a.push([Math.cos(t) * 1996 / m, Math.sin(t) * 1996 / m, Math.cos(t) * 3400, Math.sin(t) * 3400]); } for (let i = 0; i < q; i++) { const A = a[i], B = a[(i + 1) % q]; g.quad([A[0], 45, A[1]], [B[0], 45, B[1]], [B[2], 60, B[3]], [A[2], 60, A[3]].slice(), 0xc98f52); } const m = World.mesh(g.build(), false); m.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); this.group.add(m); }
   addCol(c) { const S = 16; for (let i = Math.floor(c.x0 / S); i <= Math.floor(c.x1 / S); i++) for (let j = Math.floor(c.z0 / S); j <= Math.floor(c.z1 / S); j++) { const k = i * 4096 + j; let a = this.cells.get(k); if (!a) this.cells.set(k, a = []); a.push(c); } }
@@ -116,7 +119,7 @@ export class World {
   finish(s, x, z, r) {
     const near = World.mesh(s.g.build()), far = World.mesh(s.far.build(), false), inn = World.mesh(s.gi.build()); this.group.add(near, far, inn);
     let sg = null; if (s.signs.length) { sg = this.signMesh(s.signs); this.group.add(sg); }
-    s.cols.forEach(c => this.addCol(c)); s.loot.forEach(l => { l.site = this.sites.length; this.loot.push(l); });
+    (this.lampL ||= []).push(...s.lamps); s.cols.forEach(c => this.addCol(c)); s.loot.forEach(l => { l.site = this.sites.length; this.loot.push(l); });
     s.builds.forEach((b, i) => { b.loot = s.loot.slice(b.loot0, s.builds[i + 1]?.loot0); b.site = this.sites.length; this.builds.push(b); });
     this.sites.push({ x, z, r, near, far, inn, sg });
   }
@@ -148,7 +151,7 @@ export class World {
       s.at(-58, 0, -24, 0, () => s.tower()); s.at(54, 0, 27, 0, () => s.windmill()); s.at(38, 0, 7.5, 0, () => s.wagon()); s.at(-46, 0, -7, 2, () => s.wagon());
       s.fence(-84, 9.5, -66, 9.5); s.fence(-84, -9.5, -66, -9.5); s.fence(72, 9.5, 88, 9.5); s.fence(72, -9.5, 88, -9.5);
       for (const x of [-34, 4, 46]) { s.barrel(x, 7.6); s.barrel(x + .8, 7.9); s.crate(x - 1.1, 7.8, .8); }
-      s.fence(-26, 9.8, -18, 9.8);
+      s.fence(-26, 9.8, -18, 9.8); s.hitch(-12, 7.7, 3); s.hitch(14, -7.7, 3); s.hitch(-31, -7.7, 3); s.logs(30, 7.4); s.logs(-52, 7.6, .2); s.logs(20, -7.2, .1); s.hay(-15.6, -7.6); s.hay(-14.6, -7.7); s.hay(-15.1, -7.65, .75); s.hay(8, 7.5); s.sacks(-5, -7.4); s.sacks(34, -7.6); s.barrel(-41, 7.4); s.crate(-42, 7.6, .9); s.crate(40.2, -7.6, .85); s.barrel(41.1, -7.4); s.barrel(41.4, -8.1);
     });
     this.finish(s, t.x, t.z, 110);
   }
@@ -166,7 +169,7 @@ export class World {
     for (let i = 0; i < 66; i++) { const a = i / 66 * TAU, q = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), d = r.range(2060, 2480) * q; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, R: r.range(80, 220), h: r.range(100, 260) }); }
     const groups = new Map();
     for (const m of list) {
-      const key = m.in ? Math.floor(m.x / 800) + ',' + Math.floor(m.z / 800) : 'edge' + Math.floor(Math.atan2(m.z, m.x) * 1.5); let g = groups.get(key); if (!g) groups.set(key, g = new G(r)); g.jit = .05;
+      const key = m.in ? Math.floor(m.x / 800) + ',' + Math.floor(m.z / 800) : 'edge' + Math.floor(Math.atan2(m.z, m.x) * 1.5); let g = groups.get(key); if (!g) groups.set(key, g = new G(r)); g.jit = .04; g.kind = .5;
       const seg = m.R > 60 ? 14 : 11, y = this.height(clamp(m.x, -1999, 1999), clamp(m.z, -1999, 1999)) - (m.in ? 5 : 30), off = Array.from({ length: seg }, () => r.range(.8, 1.15)); m.y = y;
       const ring = (k, yy, col) => ({ k, yy, col }), H = m.h, C1 = 0xc4613e, C2 = 0xb04f35, C3 = 0xd27a4e, C4 = 0x9c4430;
       const rs = [ring(1.62, 0, 0xcf7f4c), ring(1.34, H * .16, C2), ring(1.12, H * .3, C1), ring(1, H * .34, C4), ring(.97, H * .5, C1), ring(.99, H * .53, C2), ring(.93, H * .72, C3), ring(.95, H * .75, C1), ring(.88, H * .97, C3), ring(.8, H, 0xd89058)];
@@ -210,14 +213,14 @@ export class World {
   initGrass() {
     const g = new G(rng(3)), r = rng(4); for (let i = 0; i < 9; i++) { const a = r() * 6.28, l = r.range(.35, .72), t = r.range(.1, .6), X = Math.cos(a), Z = Math.sin(a), w = .035, bx = X * .12 * r(), bz = Z * .12 * r(), tip = [bx + X * l * Math.sin(t), l * Math.cos(t), bz + Z * l * Math.sin(t)]; g.tri([bx - Z * w, 0, bz + X * w], [bx + Z * w, 0, bz - X * w], tip, 0xe0b055, r.range(.85, 1.15)); }
     const b = g.build(), n = b.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-    this.grass = new THREE.InstancedMesh(b, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 2600); this.grass.frustumCulled = false; this.grass.count = 0; this.grass.receiveShadow = true; this.group.add(this.grass); const pg = new G(rng(6)); pg.jit = .1; for (let i = 0; i < 4; i++) { const a = i * 1.7, d = i * .22; pg.rock(Math.cos(a) * d, -.03, Math.sin(a) * d, .07 + i % 2 * .05, .07 + i % 2 * .04, .08, 0xb8683f, 5); } this.peb = new THREE.InstancedMesh(pg.build(), MAT, 700); this.peb.frustumCulled = false; this.peb.count = 0; this.peb.receiveShadow = true; this.group.add(this.peb); this.gp = { x: 1e9, z: 1e9 }; this.grassR = 55;
+    this.grass = new THREE.InstancedMesh(b, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 3600); this.grass.frustumCulled = false; this.grass.count = 0; this.grass.receiveShadow = true; this.group.add(this.grass); const pg = new G(rng(6)); pg.jit = .1; for (let i = 0; i < 4; i++) { const a = i * 1.7, d = i * .22; pg.rock(Math.cos(a) * d, -.03, Math.sin(a) * d, .07 + i % 2 * .05, .07 + i % 2 * .04, .08, 0xb8683f, 5); } this.peb = new THREE.InstancedMesh(pg.build(), MAT, 700); this.peb.frustumCulled = false; this.peb.count = 0; this.peb.receiveShadow = true; this.group.add(this.peb); this.gp = { x: 1e9, z: 1e9 }; this.grassR = 55;
   }
   updateGrass(p) {
     if (!this.grassR) { this.grass.count = this.peb.count = 0; return; } if (Math.hypot(p.x - this.gp.x, p.z - this.gp.z) < 7) return; this.gp = { x: p.x, z: p.z };
-    const S = 2.6, R = this.grassR, A = this.grass.instanceMatrix.array; let n = 0, pn = 0; const B = this.peb.instanceMatrix.array; const i0 = Math.round(p.x / S), j0 = Math.round(p.z / S), K = Math.ceil(R / S);
+    const S = 2, R = this.grassR, A = this.grass.instanceMatrix.array; let n = 0, pn = 0; const B = this.peb.instanceMatrix.array; const i0 = Math.round(p.x / S), j0 = Math.round(p.z / S), K = Math.ceil(R / S);
     for (let i = i0 - K; i <= i0 + K; i++) for (let j = j0 - K; j <= j0 + K; j++) {
-      const q = noise(i * 7.31, j * 5.17), d = Math.hypot(i - i0, j - j0) * S; if (d > R || n >= 2600) continue; if (q > .72 && pn < 700) { const x = i * S + (q - .85) * 9, z = j * S + (noise(i * 2.3, j * 8.1) - .5) * 4; if (z < 3000 && !this.blocked(x, z)) { const s = (q - .4) * 1.8, a = q * 90, c = Math.cos(a) * s, e = Math.sin(a) * s, o = pn++ * 16; B[o] = c; B[o + 2] = -e; B[o + 5] = s; B[o + 8] = e; B[o + 10] = c; B[o + 12] = x; B[o + 13] = this.height(x, z); B[o + 14] = z; B[o + 15] = 1; } } if (noise(i * S / 22, j * S / 22) * .9 + q * .45 < .56) continue;
-      const x = i * S + (q - .5) * 4, z = j * S + (noise(i * 3.7, j * 9.1) - .5) * 4; let bad = z > 3000 || roadDist(x, z) < 7; if (!bad) for (const t of TOWNS) { const lx = t.k ? z - t.z : x - t.x, lz = Math.abs(t.k ? x - t.x : z - t.z); if (Math.abs(lx) < 72 && (lz < 8 || (lz > 10.5 && lz < 30))) { bad = true; break; } } if (bad) continue; if (this.waterAt(x, z) > -1e8) continue;
+      const q = noise(i * 7.31, j * 5.17), d = Math.hypot(i - i0, j - j0) * S; if (d > R || n >= 3600) continue; if (q > .72 && pn < 700) { const x = i * S + (q - .85) * 9, z = j * S + (noise(i * 2.3, j * 8.1) - .5) * 4; if (z < 3000 && !this.blocked(x, z)) { const s = (q - .4) * 1.8, a = q * 90, c = Math.cos(a) * s, e = Math.sin(a) * s, o = pn++ * 16; B[o] = c; B[o + 2] = -e; B[o + 5] = s; B[o + 8] = e; B[o + 10] = c; B[o + 12] = x; B[o + 13] = this.height(x, z); B[o + 14] = z; B[o + 15] = 1; } } if (noise(i * S / 22, j * S / 22) * .9 + q * .45 < .5) continue;
+      const x = i * S + (q - .5) * 4, z = j * S + (noise(i * 3.7, j * 9.1) - .5) * 4; let bad = z > 3000 || roadDist(x, z) < 7; if (!bad) for (const t of TOWNS) { const lx = t.k ? z - t.z : x - t.x, lz = Math.abs(t.k ? x - t.x : z - t.z); if (Math.abs(lx) < 72 && lz < 6.6) { bad = true; break; } } if (bad) continue; if (this.waterAt(x, z) > -1e8) continue;
       if (this.blocked(x, z)) continue;
       const s = (.8 + q * .9) * Math.min(1, (R - d) / 12), a = q * 40, c = Math.cos(a) * s, e = Math.sin(a) * s, o = n * 16; A[o] = c; A[o + 1] = 0; A[o + 2] = -e; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = s; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = e; A[o + 9] = 0; A[o + 10] = c; A[o + 11] = 0; A[o + 12] = x; A[o + 13] = this.height(x, z) - .03; A[o + 14] = z; A[o + 15] = 1; n++;
     }
@@ -229,6 +232,7 @@ export class World {
     const V = this.view; for (const c of this.chunks) { const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)); c.near.visible = d < 400; c.far.visible = !c.near.visible && d < V + 200; }
     for (const s of this.sites) { const d = Math.hypot(p.x - s.x, p.z - s.z) - s.r; s.near.visible = d < 160; s.far.visible = !s.near.visible && d < V; s.inn.visible = d < 25 && s.near.visible; if (s.sg) s.sg.visible = d < 200; }
     for (const c of this.propCells) c.m.visible = Math.hypot(p.x - c.x, p.z - c.z) < V * .42 + 140;
+    if (this.lampL && (this.lt = (this.lt || 0) + 1) % 12 === 1) { const L = []; for (const l of this.lampL) { const d = Math.hypot(l[0] - p.x, (l[1] - p.y) * 1.5, l[2] - p.z); if (d < 60) L.push([d - l[3], l]); } L.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 6; i++) L[i] ? LAMPS.value[i].set(...L[i][1]) : LAMPS.value[i].set(0, -999, 0, 0); }
     this.updateGrass(p); this.skyG.position.set(p.x, 0, p.z); this.clouds.rotation.y += .00002;
   }
   // ---------- física ----------
