@@ -10,6 +10,7 @@ export const COATS = { baio: 'Baio', preto: 'Preto', branco: 'Branco', pampa: 'P
 const cache = new Map(), memo = (k, f) => { let g = cache.get(k); if (!g) cache.set(k, g = f()); return g; };
 const ARMS = new Set(['manga', 'dobra', 'punho', 'bracos', 'luvas']);
 export function charGeo(id, hat, jacket = '', fp = false, gear = '', lod = 0) {
+  hat = hat && hat.replace(/-\d$/, '');
   const l = lod ? '_1' : ''; return memo(`c${id}|${hat}|${jacket}|${fp}|${gear}|${lod}`, () => {
     const keep = g => { if (fp) return ARMS.has(g.g) && !(jacket && (g.g === 'manga' || g.g === 'dobra')); if (g.t === 'bandoleira' && !gear.includes('b') && id !== 'foradalei') return false; if (jacket && (g.t === 'casaco' || g.t === 'gola' || g.g === 'manga' || g.g === 'dobra')) return false; return true; };
     const P = [{ m: id + l, keep }]; if (jacket) P.push({ m: 'jq_' + jacket + l, keep: g => !fp || g.g === 'manga' }); if (hat && !fp) P.push({ m: 'hat_' + hat + l, at: [0, 1.772, .004], bone: 3 }); return merge(P);
@@ -19,7 +20,7 @@ export const horseGeo = (id, lod = 0) => memo('h' + id + lod, () => merge([{ m: 
 export const weaponName = (id, skin) => { const w = WEAPONS[id]; return w.type === 'escopeta' ? (w.rare ? 'escopeta_rara' : 'escopeta') : w.type === 'rev' ? 'rev_' + (w.skin || skin || 'cano_longo') : w.type === 'rifle' ? (w.rare ? 'rifle_raro' : skin === 'dourado' ? 'rifle_dourado' : 'rifle') : w.rare ? 'winchester_rara' : 'winchester'; };
 export const itemGeo = (id, lod = 0) => memo('i' + id + lod, () => merge([{ m: id + (lod && models.has(id + '_1') ? '_1' : '') }], false));
 export const weaponGeo = (id, skin, lod = 0) => itemGeo(weaponName(id, skin), lod);
-export const hatGeo = id => memo('ht' + id, () => merge([{ m: 'hat_' + id }], false));
+export const hatGeo = i => { const id = i.replace(/-\d$/, ''); return memo('ht' + id, () => merge([{ m: 'hat_' + id }], false)); };
 export const muzzle = { rev: [0, .057, -.36], rifle: [0, .058, -.74], winchester: [0, .06, -.74], escopeta: [0, .06, -.63] };
 export function skeleton(def) {
   const bones = def.map(([p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; }); def.forEach(([p], i) => { if (p >= 0) bones[p].add(bones[i]); });

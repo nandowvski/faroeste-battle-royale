@@ -64,6 +64,7 @@ function enquadra(c, x, giro) {
   x.clearRect(0, 0, W, H); x.save(); x.translate(W / 2, H / 2); x.rotate(giro); x.scale(k, k); x.drawImage(o, -w / 2, -h / 2); x.restore();
 }
 function foto(id) {
+  id = id.replace(/@.*/, '');
   if (fotos.has(id)) return fotos.get(id); if (!P) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); setup(r); r.shadowMap.enabled = false; const s = new THREE.Scene(), l = new THREE.DirectionalLight(0xffe2b8, 3.4), l2 = new THREE.DirectionalLight(0x9db8e8, 1); l.position.set(-2, 3, 3); l2.position.set(3, 1, -2); s.add(l, l2, new THREE.HemisphereLight(0xfff0dc, 0x9a6a44, 1.9)); P = { r, s, c: new THREE.PerspectiveCamera(24, 1, .05, 40) }; }
   const [t, k] = id.split(':'), g = new THREE.Group(), m = (geo, x = 0, y = 0, s = 1, rx = 0, ry = Math.PI / 2, rz = 0) => { const q = new THREE.Mesh(geo, CHARMAT); geo.computeBoundingBox(); const b = geo.boundingBox.getCenter(new THREE.Vector3()), o = new THREE.Group(); q.position.copy(b).negate(); o.add(q); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.position.set(x, y, 0); g.add(o); }; let w = 300, h = 190, d = 1.35;
   if (t === 'w' || t === 'i') { const [, , sk] = id.split(':'), lg = t === 'w' && !k.startsWith('rev'); m(t === 'w' ? weaponGeo(k, sk) : itemGeo(k.replace(/-\d$/, '')), 0, 0, 1, t === 'i' ? .2 : 0, t === 'i' ? .5 : Math.PI / 2, lg ? .62 : t === 'w' ? .55 : .2); w = h = 220; d = lg ? 2.3 : t === 'w' ? .95 : .72; }
@@ -96,8 +97,8 @@ function abertura() {
 }
 
 // ---------- partida ----------
-const veste = q => { const n = b => +(q[b].split('-')[1] || 0); return { gear: (q.bandoleira ? 'b' + n('bandoleira') : '') + (q.coldre ? 'c' + n('coldre') : ''), esp: q.esporas ? n('esporas') + 1 : 0 }; };
-const cara = () => { const p = account.profile; return { nome: p.nick, char: p.personagem, hat: p.chapeu || '', skin: p.revolver, rifle: p.rifle || 'padrao', jaqueta: p.jaqueta || '', ...veste(p.acess || {}) }; };
+// o que está equipado na conta entra vestido na partida, com os mesmos poderes
+const cara = () => { const p = account.profile, e = p.equip || {}, b = v => (e[v] || '').split('@')[0], n = v => +(b(v).split('-')[1] || 0), pod = {}; for (const v in e) { const o = e[v].split('@')[1]; if (o) pod[v] = 'L' + o; } return { nome: p.nick, char: p.personagem, hat: b('hat'), skin: b('rev') || 'cano_longo', rifle: b('rifle') || 'padrao', jaqueta: b('jaq'), gear: (e.bandoleira ? 'b' + n('bandoleira') : '') + (e.coldre ? 'c' + n('coldre') : ''), esp: e.esporas ? n('esporas') + 1 : 0, pod }; };
 function comecar(cfg, rd = null) {
   encerrar(); fecharMenu(); jogo = new Jogo({ W, S, fx, audio }, cfg, rd); papel.ping = null; jg = new Jogador(jogo, { cam, F, papel, hud, audio, fx, settings, W, foto, fim: terminar }); menu.hide(); hud.show(true); audio.musica('jogo'); pausado = false; chuva = 0; jogo.cam = cam.position; cam.position.set(jogo.eu.x, jogo.eu.y + 2, jogo.eu.z); travar(); enviar = 0; if (TESTE) globalThis.T = { jogo, jg, cam, R, S, F, W, settings, hud };
 }

@@ -205,7 +205,8 @@ u{text-decoration:none}
 .item canvas{flex:1;min-height:0;width:calc(100% + 1.2rem);margin:0 -.6rem .3rem;object-fit:contain;background:radial-gradient(70% 80% at 50% 45%,#6a4526,#2a1c13 70%,#1c1511)}
 .item b{font-weight:600;font-size:.98rem;line-height:1.15}
 .item i{font-style:normal;font-size:.8rem;line-height:1.2}
-.item small{font-size:.76rem;color:#c5b092;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:.25rem}
+.item small{font-size:.74rem;line-height:1.2;color:#c5b092;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin-bottom:.3rem;flex:none}
+.nota-caixa b{display:block;color:#f0d29a;margin-bottom:.2rem}
 .item.sel,.item:hover{border-color:#f0c985;box-shadow:0 0 .7rem rgba(240,190,110,.35)}
 .preco{display:flex;align-items:center;justify-content:center;gap:.4rem;border:1px solid var(--borda);border-radius:.25rem;height:1.75rem;flex:none;font-weight:600}
 .preco:hover:not(:disabled){background:rgba(217,165,92,.18);border-color:var(--ouro)}

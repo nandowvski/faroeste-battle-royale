@@ -57,7 +57,7 @@ export class World {
     for (const t of TOWNS) { const d = Math.hypot(x - t.x, z - t.z); if (d < 230) h = lerp(t.y, h, smooth(105, 230, d)); }
     for (const t of RANCHES) { const d = Math.hypot(x - t.x, z - t.z); if (d < 95) h = lerp(t.y, h, smooth(38, 95, d)); }
     for (const l of LAKES) { const d = Math.hypot(x - l.x, z - l.z); if (d < l.r * 2.4) { h = lerp(l.y, h, smooth(l.r * 1.1, l.r * 2.4, d)); h -= 1.3 * (1 - smooth(l.r * .55, l.r * 1.05, d)); } }
-    const rv = riverDist(x, z); if (rv < 24) { const fd = roadDist(x, z), w = bedRaw(x, z); h = lerp(w - lerp(.25, 1.5, smooth(8, 22, fd)), Math.max(h, w + .6), smooth(9, 24, rv)); }
+    const rv = riverDist(x, z); if (rv < 60) { const w = bedRaw(x, z); h = Math.max(h, lerp(w + .6, h, smooth(26, 60, rv))); if (rv < 24) h = lerp(w - lerp(.25, .5, smooth(8, 22, roadDist(x, z))), h, smooth(9, 24, rv)); }
     return h;
   }
   height(x, z) {
@@ -67,7 +67,7 @@ export class World {
     return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   }
   waterAt(x, z) { for (const l of LAKES) if (Math.hypot(x - l.x, z - l.z) < l.r * 1.15) return l.level; if (z < 3000 && riverDist(x, z) < 17) return bedRaw(x, z); return -1e9; }
-  nearWater(p) { for (const l of LAKES) if (Math.hypot(p.x - l.x, p.z - l.z) < l.r * 1.08) return true; if (p.z < 3000 && riverDist(p.x, p.z) < 17) return true; for (const w of this.water) if (Math.hypot(p.x - w[0], p.z - w[1]) < 2.4) return true; return false; }
+  nearWater(p, d = 2.4) { for (const l of LAKES) if (Math.hypot(p.x - l.x, p.z - l.z) < l.r * 1.08) return true; if (p.z < 3000 && riverDist(p.x, p.z) < 17) return true; for (const w of this.water) if (Math.hypot(p.x - w[0], p.z - w[1]) < d) return true; return false; }
 
   // ---------- montagem ----------
   *generate(quality) {
@@ -202,8 +202,13 @@ export class World {
     for (const t of TOWNS) for (let i = 0; i < 46; i++) { const a = r() * 6.28, d = r.range(60, 125), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; const lz = Math.abs(t.k ? x - t.x : z - t.z); if (lz < 34) continue; const y = this.height(x, z), g = bin(x, z); if (i % 5 === 0) { saguaro(g, x, y, z, r.range(.8, 1.3)); cyl(x, z, y, .3, 3.6); } else bush(g, x, y, z, r.range(.6, 1.2), r.pick([0xa8934c, 0xc49a4a, 0x8f9350])); }
     for (const b of bins.values()) { const m = World.mesh(b.g.build()); this.group.add(m); this.propCells.push({ x: b.x, z: b.z, m }); }
   }
-  riverMesh(mat) { for (const l of RIVER) { const P = [], pts = []; for (let i = 1; i < l.length; i++) { const n = Math.ceil(Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z) / 14); for (let k = 0; k < n; k++) pts.push([lerp(l[i - 1].x, l[i].x, k / n), lerp(l[i - 1].z, l[i].z, k / n)]); } const L = pts.map((p, i) => { const q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(0, i - 1)]; let tx = q[0] - o[0], tz = q[1] - o[1]; const m = Math.hypot(tx, tz) || 1; tx /= m; tz /= m; return [-1, 1].map(s => { const x = p[0] - tz * 46 * s, z = p[1] + tx * 46 * s; return [x, bedRaw(p[0], p[1]), z]; }); }); for (let i = 1; i < L.length; i++) { if (Math.abs(pts[i][0]) > 2050 || Math.abs(pts[i][1]) > 2050) continue; const [a, b] = L[i - 1], [c, d] = L[i]; P.push(...a, ...b, ...c, ...c, ...b, ...d); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const n = new Float32Array(P.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); this.group.add(new THREE.Mesh(g, mat)); } }
-  lakes() { const mat = new THREE.MeshLambertMaterial({ color: 0x6f7560, transparent: true, opacity: .86, side: THREE.DoubleSide }); this.riverMesh(mat); for (const l of LAKES) { const m = new THREE.Mesh(new THREE.CircleGeometry(l.r * 1.25, 28).rotateX(-Math.PI / 2), mat); m.position.set(l.x, l.level, l.z); this.group.add(m); } }
+  // a água usa a mesma malha do chão e só existe onde o leito está mais baixo que ela: nunca passa por cima da terra
+  riverMesh(mat) {
+    const V = N + 1, H = this.H, P = [], w = new Map(), nivel = o => { let q = w.get(o); if (q === undefined) w.set(o, q = bedRaw((o % V) * CELL - HALF, (o / V | 0) * CELL - HALF)); return q; }, funda = o => this.rd2[o] < 24 && H[o] < nivel(o), pt = o => P.push((o % V) * CELL - HALF, nivel(o), (o / V | 0) * CELL - HALF);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * V + i; if (this.rd2[o] > 40) continue; const a = o, b = o + 1, c = o + V, d = o + V + 1; if (funda(a) || funda(b) || funda(c)) { pt(a); pt(c); pt(b); } if (funda(b) || funda(c) || funda(d)) { pt(b); pt(c); pt(d); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); this.group.add(new THREE.Mesh(g, mat));
+  }
+  lakes() { const mat = new THREE.MeshLambertMaterial({ color: 0x6c827c, transparent: true, opacity: .84, side: THREE.DoubleSide }); this.riverMesh(mat); for (const l of LAKES) { const m = new THREE.Mesh(new THREE.CircleGeometry(l.r * 1.13, 36).rotateX(-Math.PI / 2), mat); m.position.set(l.x, l.level, l.z); this.group.add(m); } }
   sky() {
     this.skyU = { top: { value: new THREE.Color(0x3f8fd2) }, mid: { value: new THREE.Color(0x8cc3e6) }, low: { value: new THREE.Color(0xd6c4bf) } };
     const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform vec3 top,mid,low;void main(){float h=normalize(d).y;vec3 c=mix(low,mid,smoothstep(-.02,.16,h));c=mix(c,top,smoothstep(.1,.62,h));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' }));

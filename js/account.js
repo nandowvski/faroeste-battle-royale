@@ -1,17 +1,20 @@
 // Conta, perfil, loja, amigos, presença e convites. Sem conta, o perfil fica só neste navegador.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { HATS, JACKETS, REVOLVERS, GEAR, PACKS, CHARS, RIFLES, BETA, levelOf } from './data.js';
+import { HATS, JACKETS, REVOLVERS, GEAR, PACKS, CHARS, RIFLES, BETA, levelOf, comPoder, ofertaAtual } from './data.js';
 
 const client = globalThis.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY) ?? null;
 const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const gravar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const NOVO = () => ({ nick: 'Forasteiro', login: '', xp: 0, moedas: 0, personagem: 'cowboy', chapeu: null, revolver: 'cano_longo', coldre: false, bandoleira: false, rifle: 'padrao', jaqueta: null, acess: {}, itens: [...BETA] });
+const NOVO = () => ({ nick: 'Forasteiro', login: '', xp: 0, moedas: 0, personagem: 'cowboy', chapeu: null, revolver: 'cano_longo', coldre: false, bandoleira: false, rifle: 'padrao', equip: {}, itens: [...BETA] });
 const ouvintes = { muda: new Set(), convite: new Set() };
 const online = new Map(); let canalPresenca = null, canalConvites = null, meuStatus = 'No menu', ultimoPremio = 0;
 const emitir = tipo => ouvintes.muda.forEach(f => f(account, tipo));
 const falha = m => { throw new Error(m); };
 
-export const catalogo = id => { const [t, k] = id.split(':'); return ({ hat: HATS, jaq: JACKETS, rev: REVOLVERS, gear: GEAR, pack: PACKS, rifle: RIFLES })[t]?.[k] ?? null; };
+// 'hat:cowboy@123' é o Chapéu de Cowboy com os poderes da oferta 123 da loja
+export const partes = id => { const [t, q] = id.split(':'), [k, o] = q.split('@'), b = k.split('-')[0]; return { t, q, k, o, vaga: t === 'gear' ? b : t, tipo: t === 'gear' ? b : t === 'rev' || t === 'rifle' ? 'arma' : t }; };
+export const catalogo = id => { const { t, k, o, tipo } = partes(id), it = ({ hat: HATS, jaq: JACKETS, rev: REVOLVERS, gear: GEAR, pack: PACKS, rifle: RIFLES })[t]?.[k]; return it ? o ? comPoder(it, tipo, 'L' + o) : it : null; };
+const vestido = p => { if (!p.equip || !Object.keys(p.equip).length) p.equip = { ...(p.chapeu && { hat: p.chapeu }), ...(p.revolver && p.revolver !== 'cano_longo' && { rev: p.revolver }), ...(p.rifle && p.rifle !== 'padrao' && { rifle: p.rifle }), ...(p.coldre && { coldre: 'coldre' }), ...(p.bandoleira && { bandoleira: 'bandoleira' }) }; return p; };
 
 async function rpc(nome, args) {
   const { data, error } = await client.rpc(nome, args);
@@ -44,7 +47,7 @@ function ligar(id) {
 async function carregar(user) {
   const { data } = await client.from('perfis').select('*').eq('id', user.id).maybeSingle();
   if (!data) { await client.auth.signOut(); return false; }
-  account.user = user; account.profile = data; account.convidado = false; ligar(user.id); emitir('conta'); return true;
+  account.user = user; account.profile = vestido(data); account.convidado = false; ligar(user.id); emitir('conta'); return true;
 }
 async function usarSessao(sessao) {
   if (!sessao) falha('Conta criada. Entre com seu login e senha.');
@@ -53,7 +56,7 @@ async function usarSessao(sessao) {
   gravar('faroeste.semconta', null);
 }
 const guardar = () => { gravar('faroeste.convidado', account.profile); emitir('perfil'); };
-const aplicar = p => { account.profile = p; emitir('perfil'); return p; };
+const aplicar = p => { account.profile = vestido(p); emitir('perfil'); return p; };
 
 export const account = {
   client, user: null, profile: NOVO(), convidado: false, recuperando: false, ready: null,
@@ -74,7 +77,7 @@ export const account = {
     this.recuperando = false;
   },
   entrarConvidado() {
-    this.user = null; this.convidado = true; this.profile = { ...NOVO(), ...ler('faroeste.convidado') }; { const p = this.profile; p.itens = [...new Set([...p.itens, ...BETA])]; p.acess = { ...(p.coldre && { coldre: 'coldre' }), ...(p.bandoleira && { bandoleira: 'bandoleira' }), ...p.acess }; }
+    this.user = null; this.convidado = true; this.profile = { ...NOVO(), ...ler('faroeste.convidado') }; { const p = this.profile; p.itens = [...new Set([...p.itens, ...BETA])]; vestido(p); }
     gravar('faroeste.semconta', 1); emitir('conta');
   },
   async sair() {
@@ -91,13 +94,14 @@ export const account = {
   },
   tem(id) { return id === 'rev:cano_longo' || this.profile.itens.includes(id); },
   equipado(id) {
-    const [t, k] = id.split(':'), p = this.profile;
-    return t === 'hat' ? p.chapeu === k : t === 'rev' ? p.revolver === k : t === 'rifle' ? p.rifle === k : t === 'jaq' ? p.jaqueta === k : t === 'gear' ? p.acess?.[k.split('-')[0]] === k : false;
+    const { q, vaga } = partes(id), e = this.profile.equip || {};
+    return id === 'rev:cano_longo' ? !e.rev : e[vaga] === q;
   },
   async comprar(id) {
     if (this.user) return aplicar(await rpc('comprar', { p_id: id }));
     const it = catalogo(id), p = this.profile;
     if (!it?.price) falha('Item inexistente.');
+    if (partes(id).o && +partes(id).o !== ofertaAtual()) falha('A loja mudou. Veja os itens novos.');
     if (this.tem(id)) falha('Você já tem este item.');
     if (levelOf(p.xp).lv < it.level) falha(`Nível ${it.level} necessário.`);
     if (p.moedas < it.price) falha('Moedas insuficientes.');
@@ -105,13 +109,10 @@ export const account = {
   },
   async equipar(id) {
     if (this.user) return aplicar(await rpc('equipar', { p_id: id }));
-    const [t, k] = id.split(':'), p = this.profile;
-    if (!this.tem(id)) falha('Você não tem este item.');
-    if (t === 'hat') p.chapeu = p.chapeu === k ? null : k;
-    else if (t === 'rev') p.revolver = p.revolver === k ? 'cano_longo' : k;
-    else if (t === 'rifle') p.rifle = p.rifle === k ? 'padrao' : k;
-    else if (t === 'jaq') p.jaqueta = p.jaqueta === k ? null : k;
-    else if (t === 'gear') { const b = k.split('-')[0]; if (p.acess[b] === k) delete p.acess[b]; else p.acess[b] = k; p.coldre = !!p.acess.coldre; p.bandoleira = !!p.acess.bandoleira; }
+    const { t, q, vaga } = partes(id), p = this.profile, e = p.equip;
+    if (!this.tem(id) || t === 'pack') falha('Você não tem este item.');
+    if (id === 'rev:cano_longo' || e[vaga] === q) delete e[vaga]; else e[vaga] = q;
+    const b = v => e[v]?.split('@')[0]; p.chapeu = b('hat') || null; p.revolver = b('rev') || 'cano_longo'; p.rifle = b('rifle') || 'padrao'; p.coldre = !!e.coldre; p.bandoleira = !!e.bandoleira;
     guardar();
   },
   async personagem(id) {
