@@ -14,7 +14,7 @@ const logo = (cls = '') => `<div class="logo ${cls}" aria-label="Faroeste Battle
 <text x="120" y="102" text-anchor="middle" class="l2" textLength="188" lengthAdjust="spacing">BATTLE ROYALE</text></svg><span class="beta">BETA</span></div>`;
 const moeda = '<i class="moeda">★</i>';
 const filete = '<div class="filete"><span>★</span></div>';
-const TEC = { frente: 'Andar para frente', tras: 'Andar para trás', esq: 'Andar para a esquerda', dir: 'Andar para a direita', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar / pegar', recarregar: 'Recarregar', cavalo: 'Chamar / montar cavalo', espora: 'Esporas', camera: '1ª / 3ª pessoa', arma1: 'Arma 1', arma2: 'Arma 2', arma3: 'Arma 3', dinamite: 'Dinamite', cantil: 'Cantil', bandagem: 'Bandagem', mapa: 'Mapa', placar: 'Placar' };
+const TEC = { frente: 'Andar para frente', tras: 'Andar para trás', esq: 'Andar para a esquerda', dir: 'Andar para a direita', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar / pegar', recarregar: 'Recarregar', cavalo: 'Chamar / montar cavalo', espora: 'Esporas', camera: '1ª / 3ª pessoa', arma1: 'Arma 1', arma2: 'Arma 2', arma3: 'Arma 3', dinamite: 'Dinamite', cantil: 'Cantil', bandagem: 'Bandagem', mapa: 'Mapa' };
 const nomeTecla = c => ({ Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl dir.', AltLeft: 'Alt', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', CapsLock: 'Caps', Enter: 'Enter', Backquote: "'" })[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num ');
 
 export function initMenu(hooks = {}) {
@@ -239,7 +239,7 @@ export function initMenu(hooks = {}) {
     modo: v => { op.modo = v; render(true); }, jog: v => { op.jogadores = +v; render(true); }, bots: v => { op.bots = v; render(true); },
     agora: () => { const o = { ...op }; hide(); hooks.jogar?.(o); },
     criar: () => tentar(async () => { await criarSala(); if (atual !== 'jogar') ir('jogar'); else render(); }),
-    iniciar: () => hooks.iniciarSala?.(), sairSala: () => { hooks.sairSala?.(); sala = null; account.status('No menu'); render(); },
+    iniciar: () => hooks.iniciarSala?.({ ...op }), sairSala: () => { hooks.sairSala?.(); sala = null; account.status('No menu'); render(); },
     copiar: () => tentar(async () => { await navigator.clipboard.writeText(sala.codigo); }, 'Código copiado.'),
     atualizar: () => { listaAmigos = null; render(true); carregarAmigos(); },
     convidar: id => convidar([id]), convidarTodos: () => convidar(listaAmigos.filter(a => a.aceita && account.online(a.id) && account.online(a.id) !== 'Em partida').map(a => a.id)),

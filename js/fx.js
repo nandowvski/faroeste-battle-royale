@@ -13,7 +13,7 @@ export class FX {
     // ---- rastros ----
     const tq = new THREE.InstancedBufferGeometry(); tq.setAttribute('position', q.attributes.position); tq.setIndex([0, 1, 2, 0, 2, 3]); const M = this.M = 60;
     this.tA = new THREE.InstancedBufferAttribute(new Float32Array(M * 4), 4).setUsage(THREE.DynamicDrawUsage); this.tB = new THREE.InstancedBufferAttribute(new Float32Array(M * 4), 4).setUsage(THREE.DynamicDrawUsage); tq.setAttribute('a', this.tA); tq.setAttribute('b', this.tB); tq.instanceCount = 0;
-    const tm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.NormalBlending, vertexShader: `attribute vec4 a,b; varying vec2 u; varying float al,k; void main(){ u=position.xy; k=b.w; al=abs(a.w); vec3 A=(viewMatrix*vec4(a.xyz,1.)).xyz,B=(viewMatrix*vec4(b.xyz,1.)).xyz; if(A.z>-.1){A=mix(B,A,clamp((-.1-B.z)/(A.z-B.z),0.,1.));} if(B.z>-.1){B=mix(A,B,clamp((-.1-A.z)/(B.z-A.z),0.,1.));} vec3 p=mix(A,B,u.y*.5+.5); vec2 d=normalize(B.xy/-B.z-A.xy/-A.z+1e-5); float w=(k>0.?.022:.03)*(1.+max(0.,-p.z)*.02); p.xy+=vec2(-d.y,d.x)*u.x*w; gl_Position=projectionMatrix*vec4(p,1.); }`, fragmentShader: `varying vec2 u; varying float al,k; void main(){ float e=1.-abs(u.x); if(k>0.) gl_FragColor=vec4(mix(vec3(1.,.72,.25),vec3(1.,.97,.8),e),al*e*smoothstep(-1.,.4,u.y)); else gl_FragColor=vec4(.93,.89,.82,al*e*.42); }` });
+    const tm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `attribute vec4 a,b; varying vec2 u; varying float al,k; void main(){ u=position.xy; k=b.w; al=abs(a.w); vec3 A=(viewMatrix*vec4(a.xyz,1.)).xyz,B=(viewMatrix*vec4(b.xyz,1.)).xyz; if(A.z>-.1){A=mix(B,A,clamp((-.1-B.z)/(A.z-B.z),0.,1.));} if(B.z>-.1){B=mix(A,B,clamp((-.1-A.z)/(B.z-A.z),0.,1.));} vec3 p=mix(A,B,u.y*.5+.5); vec2 d=normalize(B.xy/-B.z-A.xy/-A.z+1e-5); float w=(k>0.?.022:.03)*(1.+max(0.,-p.z)*.02); p.xy+=vec2(-d.y,d.x)*u.x*w; gl_Position=projectionMatrix*vec4(p,1.); }`, fragmentShader: `varying vec2 u; varying float al,k; void main(){ float e=1.-abs(u.x); if(k>0.) gl_FragColor=vec4(mix(vec3(1.,.72,.25),vec3(1.,.97,.8),e),al*e*smoothstep(-1.,.4,u.y)); else gl_FragColor=vec4(.93,.89,.82,al*e*.42); }` });
     this.tm = new THREE.Mesh(tq, tm); this.tm.frustumCulled = false; this.tm.renderOrder = 6; scene.add(this.tm); this.T = [];
     this.flash = new THREE.PointLight(0xffb04a, 0, 14, 1.6); scene.add(this.flash);
     this.rain(scene); this.wall(scene); this.weeds(scene);
@@ -41,17 +41,17 @@ export class FX {
   }
   // ---- parede da zona: cortina verde com nuvens e raios na borda ----
   wall(scene) {
-    const g = new THREE.CylinderGeometry(1, 1, 1, 160, 1, true); g.translate(0, .5, 0); this.wU = { t: { value: 0 }, r: { value: 1000 }, det: DET, inside: { value: 0 }, cam: { value: new THREE.Vector3() }, h: { value: 700 } };
+    const g = new THREE.CylinderGeometry(1, 1, 1, 160, 1, true); g.translate(0, .5, 0); this.wU = { t: { value: 0 }, r: { value: 1000 }, det: DET, inside: { value: 0 }, cam: { value: new THREE.Vector3() }, h: { value: 330 } };
     this.wm = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.wU, vertexShader: `varying vec3 w; varying float an; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; an=atan(position.z,position.x); gl_Position=projectionMatrix*viewMatrix*p; }`, fragmentShader: `varying vec3 w; varying float an; uniform float t,r,inside,h; uniform vec3 cam; uniform sampler2D det; void main(){ float arc=an*r; vec2 u=vec2(arc,w.y); float n=texture2D(det,u*vec2(.0021,.0034)+vec2(t*.004,0.)).g, m=texture2D(det,u*vec2(.0072,.0105)-vec2(t*.011,t*.004)).g; float rn=texture2D(det,vec2(arc*.11+w.y*.012,w.y*.006+t*.9)).b; float rel=w.y-cam.y; float dist=distance(w,cam);
       vec3 c=mix(vec3(.035,.16,.085),vec3(.22,.46,.16),smoothstep(.32,.72,n*.6+m*.4)); c+=vec3(.14,.3,.1)*smoothstep(.68,.86,rn)*.55; float low=smoothstep(70.,0.,w.y-cam.y+20.); c=mix(c,vec3(.3,.62,.22),low*.45);
-      float a=mix(.80,.94,smoothstep(.35,.65,n)); a*=smoothstep(h,h*.6,w.y-cam.y+0.); a*=mix(1.,.28,inside); float near=smoothstep(26.,2.,dist); a*=1.-near*.62;
+      float a=mix(.80,.94,smoothstep(.35,.65,n)); float topo=h+(n-.5)*60.+sin(arc*.006)*12., ed=w.y-topo; a*=smoothstep(4.,-14.,ed); float bri=exp(-abs(ed+8.)*.05)+smoothstep(-110.,0.,ed)*.22; c+=vec3(.42,1.15,.2)*bri; a=max(a,min(1.,bri*1.1)*smoothstep(8.,-6.,ed)); a*=mix(1.,.28,inside); float near=smoothstep(26.,2.,dist); a*=1.-near*.62;
       float z=texture2D(det,vec2(w.y*.012+t*.03,floor(t*7.)*.137)).g; float bolt=smoothstep(.02,.0,abs(fract(arc/220.+ (z-.5)*.22)-.5)*1.); c+=vec3(.5,1.,.4)*bolt*.35; float gl=smoothstep(9.,0.,dist); c+=vec3(.25,.7,.2)*gl*.5;
       gl_FragColor=vec4(c,a); #include <colorspace_fragment>\n}`.replace('a); #include', 'a);\n#include') }));
     this.wm.frustumCulled = false; this.wm.renderOrder = 4; this.wm.visible = false; scene.add(this.wm);
   }
   zone(z, cam, inside, dt) { // z: {x,z,r} ou null
     this.in = damp(this.in || 0, inside ? 1 : 0, 3, dt); if (!z || z.r > 2650) { this.wm.visible = this.rm.visible = false; return; }
-    const d = Math.abs(Math.hypot(cam.x - z.x, cam.z - z.z) - z.r); this.wm.visible = z.r > 1; this.wm.position.set(z.x, cam.y - 60, z.z); this.wm.scale.set(z.r, 760, z.r); this.wU.t.value = this.t; this.wU.r.value = z.r; this.wU.inside.value = this.in; this.wU.cam.value.copy(cam);
+    const d = Math.abs(Math.hypot(cam.x - z.x, cam.z - z.z) - z.r); this.wm.visible = z.r > 1; this.wm.position.set(z.x, -120, z.z); this.wm.scale.set(z.r, 760, z.r); this.wU.t.value = this.t; this.wU.r.value = z.r; this.wU.inside.value = this.in; this.wU.cam.value.copy(cam);
     this.rm.visible = inside || d < 34; if (this.rm.visible) { this.rU.t.value = this.t; this.rU.cam.value.copy(cam); this.rU.zone.value.set(z.x, z.z, z.r, 0); this.rU.op.value = 1; }
   }
   // ---- fenos ----

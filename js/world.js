@@ -126,7 +126,7 @@ export class World {
   signMesh(list) {
     if (!this.signMat) {
       const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d'); x.fillStyle = '#7a4a28'; x.fillRect(0, 0, 1024, 1024);
-      SIGNS.forEach((t, i) => { const X = (i % 2) * 512, Y = (i >> 1) * 170; for (let q = 0; q < 5; q++) { x.fillStyle = ['#8a5630', '#7d4c2a', '#905c34', '#82502c', '#8a5630'][q]; x.fillRect(X, Y + q * 34, 512, 32); } x.fillStyle = '#f0d9a8'; x.textAlign = 'center'; x.textBaseline = 'middle'; let f = 96; do { x.font = `${f}px Rye, Georgia, serif`; f -= 4; } while (x.measureText(t).width > 460); x.fillText(t, X + 256, Y + 90); });
+      SIGNS.forEach((t, i) => { const X = (i % 2) * 512, Y = (i >> 1) * 170; for (let q = 0; q < 5; q++) { x.fillStyle = ['#8a5630', '#7d4c2a', '#905c34', '#82502c', '#8a5630'][q]; x.fillRect(X, Y + q * 34, 512, 32); } x.fillStyle = '#f0d9a8'; x.textAlign = 'center'; x.textBaseline = 'middle'; let f = 96; do { x.font = `${f}px Bevan, Georgia, serif`; f -= 4; } while (x.measureText(t).width > 460); x.fillText(t, X + 256, Y + 90); });
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.signMat = new THREE.MeshLambertMaterial({ map: t });
     }
     const P = [], U = [], Nn = [], v = new THREE.Vector3();

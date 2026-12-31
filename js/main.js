@@ -1,0 +1,129 @@
+// Ponto de partida: carrega o mundo, cuida da tela, do menu, da partida e do laço de quadros.
+import { THREE, QL } from './geo.js';
+import { World, TOWNS, ARENA } from './world.js';
+import { lights, setup, CHARMAT } from './render.js';
+import { loadAssets } from './assets.js';
+import { MODEL_FILES, itemGeo, weaponGeo, hatGeo } from './models.js';
+import { Rig, HorseRig } from './anim.js';
+import { FX } from './fx.js';
+import { Papel, PW, PH } from './mapa.js';
+import { audio } from './audio.js';
+import { settings, onSettings } from './settings.js';
+import { initMenu } from './menu.js';
+import { initHud } from './hud.js';
+import { account } from './account.js';
+import { CHARS } from './data.js';
+import { Jogo } from './jogo.js';
+import { Jogador } from './jogador.js';
+import { Rede } from './rede.js';
+import { clamp, damp, lerp, smooth } from './util.js';
+
+const TESTE = new URLSearchParams(location.search).get('teste'), $ = id => document.getElementById(id), cv = $('jogo'), G = settings.graficos;
+let R; try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', stencil: false }); } catch { $('ui').innerHTML = '<p style="padding:3rem;color:#f3dcb0;font:600 1.2rem sans-serif">Este navegador não abriu o WebGL 2. Ative a aceleração de hardware nas configurações do navegador e recarregue a página.</p>'; throw new Error('sem WebGL'); }
+setup(R); R.autoClear = false; R.info.autoReset = false;
+const S = new THREE.Scene(), F = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .08, 3800), camF = new THREE.PerspectiveCamera(58, 1, .02, 8); S.fog = new THREE.Fog(0xc4b4be, 300, 3200);
+const L = lights(S, 2048, 60), LF = { hemi: new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.7), sun: new THREE.DirectionalLight(0xffd9a4, 2.6) }; F.add(LF.hemi, LF.sun, LF.sun.target);
+const W = new World(S), fx = new FX(S), hud = initHud(settings), fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
+let papel, pronto = false, jogo = null, jg = null, rede = null, pausado = false, menuG = null, chuva = 0, auto = 1;
+
+// ---------- luz do dia, pôr do sol do menu e chuva tóxica ----------
+const C = h => new THREE.Color(h), LUZ = {
+  dia: { top: C(0x3f8fd2), mid: C(0x8cc3e6), low: C(0xd6c4bf), fog: C(0xc4b4be), sol: C(0xffd9a4), si: 3.3, hi: 1.75, hc: C(0xd4def0), dir: new THREE.Vector3(-70, 105, 75).normalize(), n: 300, f: 3200, nuv: C(0x777b88) },
+  tarde: { top: C(0x5b86b8), mid: C(0xf2b878), low: C(0xffc98a), fog: C(0xe8b384), sol: C(0xffb066), si: 4.1, hi: 1.45, hc: C(0xe8cfc0), dir: new THREE.Vector3(-62, 34, 58).normalize(), n: 120, f: 2300, nuv: C(0xb07a5c) },
+  chuva: { top: C(0x142a1a), mid: C(0x2b5230), low: C(0x5f9348), fog: C(0x44753c), sol: C(0xb8e88a), si: .9, hi: 1.25, hc: C(0x8fcf7a), dir: new THREE.Vector3(-70, 105, 75).normalize(), n: 12, f: 420, nuv: C(0x0c1c10) },
+}, sd = new THREE.Vector3();
+function luz(a, b = null, k = 0) { const m = (x, y) => b ? lerp(x, y, k) : x, c = (alvo, n) => { alvo.copy(a[n]); if (b) alvo.lerp(b[n], k); }; c(W.skyU.top.value, 'top'); c(W.skyU.mid.value, 'mid'); c(W.skyU.low.value, 'low'); c(S.fog.color, 'fog'); c(L.sun.color, 'sol'); c(L.hemi.color, 'hc'); c(W.cloudMat.emissive, 'nuv'); c(W.cloudMat.color, k > .02 ? 'fog' : 'nuv'); if (k <= .02) W.cloudMat.color.setHex(0xffffff); L.sun.intensity = m(a.si, b?.si); L.hemi.intensity = m(a.hi, b?.hi); sd.copy(a.dir); S.fog.near = m(a.n, b?.n); S.fog.far = m(a.f, b?.f) * clamp(G.distancia, .5, 1.3); LF.sun.color.copy(L.sun.color); LF.hemi.color.copy(L.hemi.color); LF.sun.intensity = L.sun.intensity * .8; LF.hemi.intensity = L.hemi.intensity; }
+
+// ---------- qualidade ----------
+let sombraQ = '';
+function qualidade() {
+  const q = G.qualidade; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * G.escala * auto); R.setSize(innerWidth, innerHeight, false); cam.aspect = camF.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); camF.updateProjectionMatrix();
+  W.view = (q === 'alto' ? 1300 : q === 'medio' ? 950 : 700) * G.distancia; W.grassR = q === 'alto' ? 55 : q === 'medio' ? 34 : 0; W.gp = { x: 1e9, z: 1e9 };
+  const s = G.sombras; if (s !== sombraQ) { sombraQ = s; L.sun.castShadow = s !== 'off'; const n = s === 'alta' ? 2048 : 1024, r = s === 'alta' ? 55 : 42; L.sun.shadow.mapSize.set(n, n); L.sun.shadow.map?.dispose(); L.sun.shadow.map = null; Object.assign(L.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r }); L.sun.shadow.camera.updateProjectionMatrix(); L.sun.shadow.normalBias = r / n * 1.6; L.r = r; L.n = n; }
+}
+addEventListener('resize', qualidade); onSettings(() => { qualidade(); audio.volumes(settings.audio); });
+let sq = 0; const ex = new THREE.Vector3(), ey = new THREE.Vector3(), alvoS = new THREE.Vector3();
+function sombra() { // o centro anda em passos de um texel para a sombra não tremer; atualiza em quadros alternados
+  R.shadowMap.autoUpdate = false; if (++sq % 2) return; R.shadowMap.needsUpdate = true; const d = L.r * .55; cam.getWorldDirection(alvoS); alvoS.y = 0; alvoS.normalize().multiplyScalar(d).add(cam.position); const t = 2 * L.r / L.n; ex.set(0, 1, 0).cross(sd).normalize(); ey.copy(sd).cross(ex); const a = alvoS.dot(ex), b = alvoS.dot(ey); alvoS.addScaledVector(ex, Math.round(a / t) * t - a).addScaledVector(ey, Math.round(b / t) * t - b); L.sun.target.position.copy(alvoS); L.sun.position.copy(alvoS).addScaledVector(sd, 190);
+}
+
+// ---------- cena do menu ----------
+function cenaMenu() {
+  const t = TOWNS[0], g = menuG = { L: [], g: new THREE.Group() }; S.add(g.g); const y = (x, z) => W.ground({ x: t.x + x, y: t.y + 2, z: t.z + z }), por = (r, x, z, ry, p) => { r.group.position.set(t.x + x, y(x, z), t.z + z); r.group.rotation.y = ry; g.g.add(r.group); for (let i = 0; i < 40; i++) r.update(.03, p); g.L.push([r, p]); return r; }, D = { speed: 0, weapon: null };
+  const p = account.profile; g.eu = [p.personagem, p.chapeu].join(); por(new Rig(p.personagem, p.chapeu || CHARS[p.personagem].hat), -58.3, .9, 2.55, D); por(new HorseRig('baio'), -56.2, 2.3, 2.2, { speed: 0 }); por(new Rig(p.personagem === 'cowgirl' ? 'xerife' : 'cowgirl', p.personagem === 'cowgirl' ? 'vaqueiro' : 'cowboy'), -52, -4.6, 2.2, D); por(new HorseRig('pampa'), -46, 6.6, 1.2, { speed: 0, graze: 1 }); por(new HorseRig('preto'), -36, -7, 2.6, { speed: 0 });
+}
+function fecharMenu() { if (menuG) { S.remove(menuG.g); menuG = null; } }
+function quadroMenu(dt, t) { if (!menuG) cenaMenu(); else if (menuG.eu !== [account.profile.personagem, account.profile.chapeu].join()) { fecharMenu(); cenaMenu(); } const c = TOWNS[0]; cam.fov = 42; cam.updateProjectionMatrix(); cam.position.set(c.x - 64.5 + Math.sin(t * .11) * .35, c.y + 1.85 + Math.sin(t * .17) * .08, c.z + 1.1 + Math.sin(t * .09) * .4); cam.lookAt(c.x - 40, c.y + 2.5, c.z - 2.2); cam.updateMatrixWorld(); luz(LUZ.tarde); for (const [r, p] of menuG.L) r.update(dt, p); audio.ouvinte(cam.position.x, cam.position.y, cam.position.z, cam.rotation.y); audio.ambiente({ vento: .35, galope: 0, interior: false, noite: 0, chuva: 0, dentro: false }); fx.zone(null, cam.position, false, dt); }
+
+// ---------- fotos dos itens da loja e dos personagens ----------
+const fotos = new Map(); let P = null;
+function foto(id) {
+  if (fotos.has(id)) return fotos.get(id); if (!P) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); setup(r); r.shadowMap.enabled = false; const s = new THREE.Scene(), l = new THREE.DirectionalLight(0xffe2b8, 3.4), l2 = new THREE.DirectionalLight(0x9db8e8, 1); l.position.set(-2, 3, 3); l2.position.set(3, 1, -2); s.add(l, l2, new THREE.HemisphereLight(0xfff0dc, 0x9a6a44, 1.9)); P = { r, s, c: new THREE.PerspectiveCamera(24, 1, .05, 40) }; }
+  const [t, k] = id.split(':'), g = new THREE.Group(), m = (geo, x = 0, y = 0, s = 1, rx = 0, ry = Math.PI / 2, rz = 0) => { const q = new THREE.Mesh(geo, CHARMAT); geo.computeBoundingBox(); const b = geo.boundingBox.getCenter(new THREE.Vector3()), o = new THREE.Group(); q.position.copy(b).negate(); o.add(q); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.position.set(x, y, 0); g.add(o); }; let w = 300, h = 190, d = 1.35;
+  if (t === 'w' || t === 'i') { const [, , sk] = id.split(':'), lg = t === 'w' && !k.startsWith('rev'); m(t === 'w' ? weaponGeo(k, sk) : itemGeo(k), 0, 0, 1, t === 'i' ? .2 : 0, t === 'i' ? .5 : Math.PI / 2, lg ? .62 : t === 'w' ? .55 : .2); w = h = 96; d = lg ? 2.3 : t === 'w' ? .95 : .72; }
+  else if (t === 'char') { w = 220; h = 300; const r = new Rig(k, CHARS[k].hat); for (let i = 0; i < 30; i++) r.update(.03, { speed: 0, weapon: null }); r.group.position.y = -.98; r.group.rotation.y = Math.PI + .35; g.add(r.group); d = 5.1; }
+  else if (t === 'hat') { m(hatGeo(k), 0, 0, 1, .32, .7); d = 1.35; } else if (t === 'rev') { m(weaponGeo('revolver', k), 0, 0, 1, 0, Math.PI / 2, -.12); d = 1.15; } else if (t === 'rifle') { m(weaponGeo('rifle', k), 0, 0, 1, 0, Math.PI / 2, .35); d = 2.6; } else if (t === 'gear') { m(itemGeo(k), 0, 0, 1, .5, .5); d = k === 'coldre' ? 1.5 : 1.7; } else if (k === 'beta') { m(weaponGeo('revolver', 'dourado'), -.12, .16, 1.25, 0, Math.PI / 2, -.12); m(weaponGeo('rifle', 'dourado'), 0, -.13, .85, 0, Math.PI / 2, .12); d = 2.2; } else { m(hatGeo('vaqueiro'), -.18, .12, .9, .32, .7); m(itemGeo('coldre'), .24, .05, .8, .4, .5); m(itemGeo('bandoleira'), .02, -.16, .6, .5, .5); d = 2; }
+  P.s.add(g); P.r.setSize(w * 1.5, h * 1.5, false); P.c.aspect = w / h; P.c.position.set(0, 0, d); P.c.lookAt(0, 0, 0); P.c.updateProjectionMatrix(); P.r.render(P.s, P.c); P.s.remove(g); const c = document.createElement('canvas'); c.width = w * 1.5; c.height = h * 1.5; c.getContext('2d').drawImage(P.r.domElement, 0, 0); fotos.set(id, c); return c;
+}
+const esperaFoto = []; const prever = (id, c) => { if (!pronto) return esperaFoto.push([id, c]); const f = foto(id); c.getContext('2d').clearRect(0, 0, c.width, c.height); c.getContext('2d').drawImage(f, 0, 0, c.width, c.height); };
+
+// ---------- mapa que abre a partida ----------
+const ab = document.createElement('div'); ab.id = 'abertura'; ab.hidden = true; ab.innerHTML = '<canvas></canvas><div class="t"><b></b><span></span></div><div class="c"></div>'; const rt = document.createElement('div'); rt.id = 'retomar'; rt.hidden = true; rt.textContent = 'CLIQUE PARA JOGAR'; document.body.append(ab, rt);
+function abertura() {
+  const t = jogo.t; if (t >= 0) { ab.hidden = true; return; } if (ab.hidden) { ab.hidden = false; const c = ab.firstChild; c.width = innerWidth; c.height = innerHeight; const n = jogo.explorar ? 0 : jogo.tamEq; ab.querySelector('b').textContent = n > 1 ? 'SUA EQUIPE COMEÇA AQUI' : 'VOCÊ COMEÇA AQUI'; ab.querySelector('span').textContent = n > 1 ? [jogo.eu, ...jogo.aliados(jogo.eu)].map(a => a.nome).join('  ·  ') : 'O lugar é sorteado. Ninguém vê onde os outros estão.'; }
+  const c = ab.firstChild, x = c.getContext('2d'), u = smooth(-7, -1.2, t), z = lerp(1, 3.2, u), b = papel.base, k = b.width / 4000, e = jogo.eu, H = c.height, s = H / b.height * z, ax = (e.x + 2000) * k, az = (e.z + 2000) * k, cx = lerp(b.width / 2, ax, Math.min(1, u * 1.4)), cz = lerp(b.height / 2, az, Math.min(1, u * 1.4)); x.fillStyle = '#1a110a'; x.fillRect(0, 0, c.width, H); x.save(); x.translate(c.width / 2, H / 2); x.scale(s, s); x.drawImage(b, -cx, -cz); x.restore();
+  const X = c.width / 2 + (ax - cx) * s, Y = H / 2 + (az - cz) * s, p = (t * 1.3 % 1 + 1) % 1; x.strokeStyle = `rgba(190,36,24,${1 - p})`; x.lineWidth = 5; x.beginPath(); x.arc(X, Y, 16 + p * 60, 0, 7); x.stroke(); x.fillStyle = '#c32a1e'; x.strokeStyle = '#fff3d8'; x.lineWidth = 4; x.beginPath(); x.arc(X, Y, 15, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#fff3d8'; x.font = '700 17px BSC,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('★', X, Y + 1);
+  const n = Math.ceil(-t); if (ab.lastChild._n !== n) { ab.lastChild._n = n; ab.lastChild.textContent = n; if (n <= 3) audio.tocar('hover', { vol: 1 }); }
+}
+
+// ---------- partida ----------
+const cara = () => { const p = account.profile; return { nome: p.nick, char: p.personagem, hat: p.chapeu || '', skin: p.revolver, rifle: p.rifle || 'padrao', gear: (p.bandoleira ? 'b' : '') + (p.coldre ? 'c' : '') }; };
+function comecar(cfg, rd = null) {
+  encerrar(); fecharMenu(); jogo = new Jogo({ W, S, fx, audio }, cfg, rd); papel.ping = null; jg = new Jogador(jogo, { cam, F, papel, hud, audio, fx, settings, W, foto, fim: terminar }); menu.hide(); hud.show(true); audio.musica('jogo'); pausado = false; chuva = 0; jogo.cam = cam.position; cam.position.set(jogo.eu.x, jogo.eu.y + 2, jogo.eu.z); travar(); enviar = 0; if (TESTE) globalThis.T = { jogo, jg, cam, R, S, F, W, settings, hud };
+}
+function encerrar() { if (!jogo) return; jg.destruir(); jogo.destruir(); jogo = jg = null; hud.show(false); ab.hidden = true; rt.hidden = true; fx.zone(null, cam.position, false, 1); }
+async function terminar(r) {
+  const rd = rede; encerrar(); soltar(); audio.musica('menu'); let p = { xp: 0, moedas: 0 }; menu.resultado({ ...r, ...p }); if (r.vale) try { p = await account.premiar({ colocacao: r.posicao, abates: r.abates, modo: r.modo, jogadores: r.jogadores, segundos: r.tempo }); if (menu.tela() === 'resultado') menu.resultado({ ...r, ...p }); } catch (e) { menu.toast(e.message); }
+  if (rd && !rd.morta) { if (rd.host) { rd.sair(); } else rd.sair(); rede = null; menu.sala(null); }
+}
+let clicouRet = 0; const travar = () => { if (TESTE) return; cv.requestPointerLock?.()?.catch?.(() => { rt.hidden = false; }); }, soltar = () => document.pointerLockElement && document.exitPointerLock(), travado = () => TESTE || document.pointerLockElement === cv;
+document.addEventListener('pointerlockchange', () => { if (!jogo) return; if (travado()) { rt.hidden = true; pausado = false; } else if (!jogo.acabou) { jg.k.clear(); jg.bt = [0, 0, 0]; if (!menu.tela()) { pausado = !rede; menu.pausa(true); } } }); document.addEventListener('pointerlockerror', () => { if (jogo && !menu.tela()) rt.hidden = false; }); rt.onclick = () => { rt.hidden = true; travar(); };
+addEventListener('mousemove', e => { if (jg && travado() && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) { jg.m[0] += e.movementX; jg.m[1] += e.movementY; } });
+addEventListener('mousedown', e => { audio.init(); if (jg && travado() && !menu.tela()) { jg.bt[e.button] = 1; jg.clq[e.button] = 1; e.preventDefault(); } }); addEventListener('mouseup', e => { if (jg) jg.bt[e.button] = 0; }); addEventListener('contextmenu', e => jogo && e.preventDefault()); addEventListener('wheel', e => { if (jg && travado()) jg.rodou = Math.sign(e.deltaY); }, { passive: true });
+addEventListener('keydown', e => { audio.init(); if (!jg || menu.tela()) return; if (e.code === 'Escape') { if (TESTE || !document.pointerLockElement) { pausado = !rede; menu.pausa(true); } return; } if (/^F\d/.test(e.code)) return; e.preventDefault(); if (!e.repeat) { jg.k.add(e.code); jg.ap.add(e.code); } }); addEventListener('keyup', e => jg?.k.delete(e.code)); addEventListener('blur', () => jg?.k.clear()); addEventListener('beforeunload', e => { if (jogo && !TESTE) e.preventDefault(); });
+
+// ---------- salas ----------
+function novaRede() { rede?.sair(); rede = new Rede(cara, {
+  sala: s => { if (!jogo) menu.sala(s); }, inicio: cfg => comecar({ ...cfg, eu: rede.id }, rede), msg: (m, de) => { if (!jogo) return; if (m.k === 'eu') { const a = jogo.atores.find(q => q.peer === de); if (a) jogo.aplicar(a, m.d); } else if (m.k === 'st') jogo.ouvir(m.d); else jogo.receber(m, de); },
+  saiu: id => { if (jogo) { const a = jogo.atores.find(q => q.peer === id); if (a) hud.aviso(`${a.nome} saiu`, '', 2); jogo.saiu(id); } }, caiu: t => { rede = null; if (jogo) { encerrar(); soltar(); menu.show('menu'); audio.musica('menu'); } menu.sala(null); menu.toast(t); } }); return rede; }
+const semente = () => TESTE && +new URLSearchParams(location.search).get('seed') || (Math.random() * 2 ** 31 | 0);
+const menu = initMenu({
+  prever, som: n => { audio.init(); audio.tocar(n); }, tela: t => { if (t === 'login' || t === 'menu') account.ready; },
+  jogar: op => { if (!pronto) return menu.show('menu'); if (op.online && rede && !rede.morta) return iniciar(op); if (op.bots === 'amigos') { menu.show('jogar'); return menu.toast('Para jogar só com amigos, crie uma sala e chame pelo menos uma pessoa.'); } comecar({ modo: op.modo, jogadores: op.jogadores, bots: op.bots, seed: semente(), eu: 'eu', humanos: [{ peer: 'eu', ...cara() }] }); },
+  criarSala: async () => { const r = novaRede(); try { return await r.criar(); } catch (e) { rede = null; throw e; } }, entrarSala: async c => { const r = novaRede(); try { await r.entrar(c); } catch (e) { rede = null; throw e; } }, sairSala: () => { rede?.sair(); rede = null; }, iniciarSala: op => iniciar(op),
+  voltarAoJogo: () => { pausado = false; if (document.pointerLockElement !== cv) travar(); }, sairDaPartida: () => { encerrar(); rede?.sair(); rede = null; menu.sala(null); audio.musica('menu'); },
+});
+function iniciar(op) { if (!rede?.host || !pronto) return; if (op.bots === 'amigos' && rede.pares.size < 1) return menu.toast('Falta pelo menos um amigo na sala.'); const cfg = { modo: op.modo, jogadores: op.jogadores, bots: op.bots, seed: semente(), humanos: [{ peer: rede.id, ...cara() }, ...[...rede.pares].map(([id, p]) => ({ peer: id, ...p.p }))] }; rede.comecar(cfg); comecar({ ...cfg, eu: rede.id }, rede); }
+
+// ---------- laço ----------
+let ant = performance.now(), enviar = 0, fps = 60, tempo = 0, med = { n: 0, cpu: 0, max: 0 }, lento = 0, bordaT = 0, dentroCasa = false;
+function quadro(agora) {
+  requestAnimationFrame(quadro); if (!pronto) return; const lim = G.limiteFps, e = agora - ant; if (lim > 0 && e < 1000 / lim - .4) return; ant = lim > 0 ? agora - (e < 2000 / lim ? e % (1000 / lim) : 0) : agora; let dt = Math.min(e / 1000, .1); if (e > 0) fps = damp(fps, 1000 / e, 3, dt); const c0 = performance.now(); passo(dt); const c = performance.now() - c0; med.n++; med.cpu += c; med.max = Math.max(med.max, c);
+  // se a placa não dá conta, baixa a resolução aos poucos em vez de travar
+  if (jogo && !pausado && !TESTE && (!lim || lim > 60)) { lento = fps < 55 ? lento + dt : Math.max(0, lento - dt * 2); if (lento > 4 && auto > .65) { auto -= .12; lento = 0; qualidade(); } }
+}
+function passo(dt) {
+  tempo += dt; R.info.reset(); if (jogo) {
+    const d = pausado ? 0 : dt; if (d) { M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(M4); jg.update(d); if (!jogo) return; jogo.update(d, cam.position, fr); } if (jogo.t < 0) abertura(); else if (!ab.hidden) ab.hidden = true; jg.camera(Math.max(d, 1e-4)); hud.update(jg.estado(fps), d); if (jg.abreMapa) papel.atualizar(jg.s, d);
+    if (rede && !rede.morta && (enviar += dt) > .05) { enviar = 0; if (rede.host) { for (const a of jogo.atores) if (a.peer && a !== jogo.eu) rede.para(a.peer, { k: 'st', d: jogo.retrato(a) }, true); } else rede.paraHost({ k: 'eu', d: jogo.meu() }, true); }
+    const p = cam.position, z = jogo.z, longe = p.z > 3000, bd = z && !longe ? Math.hypot(p.x - z.x, p.z - z.z) - z.r : -1e9, in_ = bd > 0 && jogo.t > 0; chuva = damp(chuva, in_ ? 1 : 0, 1.6, d || 1e-4); if (chuva < .002) chuva = 0; luz(LUZ.dia, LUZ.chuva, chuva); fx.zone(longe || jogo.t < 0 ? null : z, p, in_, d);
+    if ((bordaT += d) > .25) { bordaT = 0; const q = { x: p.x, y: p.y - 1, z: p.z }; dentroCasa = longe || W.ceiling(q, 1.2) < p.y + 6; } audio.ouvinte(p.x, p.y, p.z, cam.rotation.y); const v = jogo.eu.cav !== null ? jogo.cavalos[jogo.eu.cav].vel : 0; audio.ambiente({ vento: longe ? .1 : .4 + chuva * .3, galope: clamp((v - 4) / 10, 0, 1), interior: dentroCasa, noite: 0, chuva: in_ ? 1 : clamp(1 + bd / 240, 0, 1), dentro: in_, cx: z?.x || 0, cz: z?.z || 0 }); if (in_ && jogo.vivo(jogo.eu) && Math.random() < d * 5) audio.tocar('pingo', { vol: .35 }); if (longe && chuva) chuva = 0; fx.update(d, p, W, audio);
+  } else { quadroMenu(dt, tempo); fx.update(dt, cam.position, W, audio); chuva = 0; }
+  audio.tick(dt); W.update(cam.position); sombra(); R.clear(); R.render(S, cam); if (jogo && F.visible) { Q.copy(cam.quaternion).invert(); LF.sun.position.copy(sd).applyQuaternion(Q); LF.hemi.position.set(0, 1, 0).applyQuaternion(Q); R.shadowMap.needsUpdate = false; camF.fov = 58 + (settings.camera.fov1 - 75) * .25; camF.updateProjectionMatrix(); R.clearDepth(); R.render(F, camF); }
+}
+(async () => {
+  menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; await loadAssets(MODEL_FILES, './assets/', () => menu.loading('Selando os cavalos', .02 + ++n / MODEL_FILES.length * .28));
+  for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); papel = new Papel(W); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); await R.compileAsync?.(S, cam).catch(() => 0); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
+  if (TESTE) { globalThis.J = { comecar, encerrar, menu, account, audio, R, get med() { return med; }, zera() { med = { n: 0, cpu: 0, max: 0 }; }, passo, prontoo: 1 }; }
+})().catch(e => { console.error(e); menu.loading('Não deu para carregar o jogo. Recarregue a página.', .5); });
+requestAnimationFrame(quadro);
