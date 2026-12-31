@@ -7,6 +7,9 @@ export const REVOLVERS = {
   navy: { name: 'Revólver Navy 1851', barrel: .21, metal: 0x4c5560, frame: 0xa8843c, grip: 0x9a5a30, price: 900, level: 10, rar: 1 },
   dourado: { name: 'Revólver Dourado', barrel: .2, metal: 0xc79a3e, frame: 0xd8ac48, grip: 0x7a3e22, price: 2400, level: 20, rar: 2 },
 };
+// visual do rifle (o dano é o mesmo)
+export const RIFLES = { dourado: { name: 'Rifle Dourado', beta: 1, level: 1, rar: 2 } };
+export const BETA = ['pack:beta', 'rev:dourado', 'rifle:dourado']; // presente permanente de quem joga a beta
 const rev = { type: 'rev', dmg: 34, head: 1.9, rate: .46, mag: 6, reload: 2.7, range: 110, fall: 38, spread: .010, ads: .0025, kick: .034, draw: .34, zoom: 1.25, ammo: 'rev', long: 0 };
 export const WEAPONS = {
   revolver: { ...rev, name: 'Revólver' },
@@ -35,7 +38,7 @@ export const GEAR = {
   coldre: { name: 'Coldre de Couro', price: 200, level: 3, rar: 0, buff: { draw: .05 }, txt: '+5% de saque' },
   esporas: { name: 'Esporas', buff: {}, txt: 'Cavalo +10% (aperte C)' },
 };
-export const PACKS = { fronteira: { name: 'Pacote da Fronteira', price: 1000, level: 10, rar: 1, items: ['hat:vaqueiro', 'gear:coldre', 'gear:bandoleira'], txt: 'Vaqueiro, coldre e bandoleira' } };
+export const PACKS = { beta: { name: 'Pacote Beta', beta: 1, level: 1, rar: 2, items: ['rev:dourado', 'rifle:dourado'], txt: 'Revólver e rifle dourados' }, fronteira: { name: 'Pacote da Fronteira', price: 1000, level: 10, rar: 1, items: ['hat:vaqueiro', 'gear:coldre', 'gear:bandoleira'], txt: 'Vaqueiro, coldre e bandoleira' } };
 export const CHARS = {
   cowboy: { name: 'Cowboy', hat: 'cowboy' }, xerife: { name: 'Xerife', hat: 'vaqueiro' }, foradalei: { name: 'Fora da Lei', hat: 'pistoleiro' }, cowgirl: { name: 'Cowgirl', hat: 'cowboy' }, jaqueta: { name: 'Jaqueta Longa', hat: 'xerife' },
 };

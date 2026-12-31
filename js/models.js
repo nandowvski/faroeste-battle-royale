@@ -16,7 +16,7 @@ export function charGeo(id, hat, jacket = '', fp = false, gear = '', lod = 0) {
   });
 }
 export const horseGeo = (id, lod = 0) => memo('h' + id + lod, () => merge([{ m: 'cav_' + id + (lod ? '_1' : '') }]));
-export const weaponName = (id, skin) => { const w = WEAPONS[id]; return w.type === 'rev' ? 'rev_' + (w.skin || skin || 'cano_longo') : w.type === 'rifle' ? (w.rare ? 'rifle_raro' : 'rifle') : w.rare ? 'winchester_rara' : 'winchester'; };
+export const weaponName = (id, skin) => { const w = WEAPONS[id]; return w.type === 'rev' ? 'rev_' + (w.skin || skin || 'cano_longo') : w.type === 'rifle' ? (w.rare ? 'rifle_raro' : skin === 'dourado' ? 'rifle_dourado' : 'rifle') : w.rare ? 'winchester_rara' : 'winchester'; };
 export const itemGeo = (id, lod = 0) => memo('i' + id + lod, () => merge([{ m: id + (lod && models.has(id + '_1') ? '_1' : '') }], false));
 export const weaponGeo = (id, skin, lod = 0) => itemGeo(weaponName(id, skin), lod);
 export const hatGeo = id => memo('ht' + id, () => merge([{ m: 'hat_' + id }], false));

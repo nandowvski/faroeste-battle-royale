@@ -1,0 +1,5 @@
+<!DOCTYPE html><body><script type="module">
+import { THREE } from '../js/geo.js'; import { World } from '../js/world.js';
+const W = new World(new THREE.Scene()); for (const _ of W.generate('medio')) {}
+const k = {}; for (const l of W.loot) { const q = `${l.rare}|${l.tall}|${l.z > 3000}`; k[q] = (k[q] || 0) + 1; } console.log(JSON.stringify(k), W.loot.length, W.builds.length, JSON.stringify(W.builds[0]).slice(0, 400)); document.title = 'ok';
+</script></body>

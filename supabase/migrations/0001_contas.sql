@@ -130,7 +130,7 @@ begin
   s := least(greatest(coalesce(p_segundos, 0), 0), 1800);
   -- o tempo de jogo não pode passar do tempo real desde o último prêmio
   if p.ultimo_premio is not null then s := least(s, extract(epoch from now() - p.ultimo_premio)::int); end if;
-  if j < 30 or s < 30 or coalesce(p_modo, '') not in ('solo','dupla','esquadrao')
+  if j < 30 or s < 30 or coalesce(p_modo, '') not in ('solo','dupla','trio','esquadrao')
      or (p.ultimo_premio is not null and now() - p.ultimo_premio < interval '90 seconds') then
     return jsonb_build_object('xp', 0, 'moedas', 0, 'nivelAntes', antes, 'nivelDepois', antes, 'perfil', to_jsonb(p));
   end if;

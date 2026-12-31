@@ -1,6 +1,5 @@
 // HUD da partida. O DOM só muda quando o valor muda; minimapa no máximo a 30 Hz.
 import { ic, item, ITENS } from './icons.js';
-import { TOWNS, RANCHES } from './world.js';
 
 export function desenharMira(x, cx, cy, m, abre = 0) {
   const t = m.espessura, g = m.abertura + abre * 14, L = m.tamanho;
@@ -27,6 +26,7 @@ const PONTOS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
 
 export function initHud(settings) {
   const raiz = document.getElementById('hud'); raiz.hidden = true;
+  const chuva = el('h-chuva', raiz), sangue = el('h-sangue', raiz), camNomes = el('', raiz), rotulos = Array.from({ length: 14 }, () => { const e = el('h-nome', camNomes, '<span></span><small></small>'); e.hidden = e._h = true; return e; });
   const base = el('h-base', raiz);
   const canvas = (cls, pai, w, h) => { const c = el(cls, pai, '', 'canvas'); c.width = w; c.height = h; return c; };
 
@@ -50,14 +50,15 @@ export function initHud(settings) {
   const acao = el('h-acao', base, `<div class="h-anel"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17" pathLength="100"/></svg>${ic('gota')}</div><b></b><div class="h-barra"><i></i></div><span></span>`);
   const anelArco = acao.querySelectorAll('circle')[1];
   const dica = el('h-dica', base, '<kbd></kbd><span></span>');
+  const fora = el('h-fora', base, '<b>⚠ FORA DA ZONA SEGURA</b><span></span>');
   const duelo = el('h-duelo', base), telando = el('h-pill h-telando', base), aviso = el('h-aviso', base, '<b></b><span></span>');
   const mira = canvas('h-mira', raiz, 120, 120), rx = mira.getContext('2d');
   const marca = el('h-acerto', raiz, '<i></i><i></i><i></i><i></i>');
   const danos = Array.from({ length: 4 }, () => el('h-dano', raiz)); let iDano = 0;
   const nums = Array.from({ length: 10 }, () => el('h-num', raiz)); let iNum = 0;
-  const grande = el('h-mapa', raiz); grande.hidden = true;
+  
 
-  let mapaAberto = false, ultMini = 0, ultYaw = 9, chaveMira = '', assinatura = {}, avisoT = 0, ultimo = null, fundoMapa = null;
+  let mapaAberto = false, ultMini = 0, ultYaw = 9, chaveMira = '', assinatura = {}, avisoT = 0;
   const animar = (e, frames, ms) => { e.getAnimations().forEach(a => a.cancel()); e.animate(frames, { duration: ms, easing: 'ease-out', fill: 'forwards' }); };
   const mudou = (nome, v) => assinatura[nome] === v ? false : (assinatura[nome] = v, true);
 
@@ -87,8 +88,8 @@ export function initHud(settings) {
     if (mapa) { const E = s.mapSize * k; mx.drawImage(mapa, C - (s.x + s.mapSize / 2) * k, C - (s.z + s.mapSize / 2) * k, E, E); }
     const X = v => C + (v - s.x) * k, Z = v => C + (v - s.z) * k, zn = s.zona;
     if (zn) {
-      mx.fillStyle = 'rgba(170,40,30,.28)'; mx.beginPath(); mx.rect(0, 0, W, W); mx.moveTo(X(zn.x) + zn.r * k, Z(zn.z)); mx.arc(X(zn.x), Z(zn.z), zn.r * k, 0, Math.PI * 2, true); mx.fill('evenodd');
-      mx.lineWidth = 3; mx.strokeStyle = '#e0503c'; mx.beginPath(); mx.arc(X(zn.x), Z(zn.z), zn.r * k, 0, 7); mx.stroke();
+      mx.fillStyle = 'rgba(58,150,40,.38)'; mx.beginPath(); mx.rect(0, 0, W, W); mx.moveTo(X(zn.x) + zn.r * k, Z(zn.z)); mx.arc(X(zn.x), Z(zn.z), zn.r * k, 0, Math.PI * 2, true); mx.fill('evenodd');
+      mx.lineWidth = 3; mx.strokeStyle = '#7ff04a'; mx.beginPath(); mx.arc(X(zn.x), Z(zn.z), zn.r * k, 0, 7); mx.stroke();
       if (zn.nr) { mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.beginPath(); mx.arc(X(zn.nx), Z(zn.nz), zn.nr * k, 0, 7); mx.stroke(); }
     }
     for (const m of s.marcas || []) {
@@ -101,40 +102,6 @@ export function initHud(settings) {
     seta(mx, C, C, s.yaw, 15); mx.restore();
     mx.lineWidth = 6; mx.strokeStyle = 'rgba(60,40,25,.75)'; mx.beginPath(); mx.arc(C, C, C - 4, 0, 7); mx.stroke();
     mx.fillStyle = '#fff'; mx.font = '700 22px BSC, sans-serif'; mx.textAlign = 'center'; mx.shadowColor = '#000'; mx.shadowBlur = 4; mx.fillText('N', C, 26); mx.shadowBlur = 0;
-  }
-
-  // ---- mapa grande ----
-  let telaMapa, gx, camada;
-  function montarMapa() {
-    const leg = [['casa', 'Cidade'], ['igreja', 'Igreja'], ['saloon', 'Saloon'], ['alvo', 'Estande de Tiro'], ['estrada', 'Estrada'], ['rio', 'Rio'], ['montanha', 'Montanhas'], ['cacto', 'Vegetação']];
-    grande.innerHTML = `<div class="m-logo"><b>FAROESTE</b><i>BATTLE ROYALE</i><span>MAPA DA REGIÃO</span></div>
-    <div class="m-info"><p>${ic('espadas')}<span>TAMANHO DO MAPA<br><b class="m-tam"></b></span></p><p>${ic('pessoa')}<span>VIVOS<br><b class="m-vivos"></b></span></p><p>${ic('casa')}<span>LOCAIS<br><b>${TOWNS.length} CIDADES</b></span></p></div>
-    <div class="m-quadro"><canvas width="900" height="900"></canvas><div class="m-nomes"></div></div>
-    <div class="m-rosa"><svg viewBox="-60 -60 120 120"><circle r="34" fill="none" stroke="currentColor"/><path d="M0-42L8-8 42 0 8 8 0 42-8 8-42 0-8-8z" fill="currentColor"/><path d="M0-42V0H8zM42 0H0v8zM0 42V0h-8zM-42 0H0v-8z" fill="#3a2a1a"/><g text-anchor="middle" fill="currentColor" font-size="14"><text y="-46">N</text><text y="57">S</text><text x="52" y="5">L</text><text x="-52" y="5">O</text></g></svg></div>
-    <div class="m-legenda"><h4>LEGENDA</h4>${leg.map(([i, n]) => `<p>${ic(i)}${n}</p>`).join('')}<small>REGIÃO ÁRIDA DO OESTE</small></div>
-    <div class="m-escala"><i></i><span>1 KM</span></div>`;
-    telaMapa = grande.querySelector('canvas'); gx = telaMapa.getContext('2d'); camada = grande.querySelector('.m-nomes');
-  }
-  function nomes(tam) {
-    const pos = (x, z) => `left:${(x / tam + .5) * 100}%;top:${(z / tam + .5) * 100}%`;
-    const marcos = RANCHES.filter(r => r.kind !== 'rancho').map(r => `<div class="m-marco" style="${pos(r.x, r.z)}"><i>${ic(r.kind === 'estande' ? 'alvo' : r.kind)}</i><span>${r.name}</span></div>`);
-    camada.innerHTML = TOWNS.map(t => `<div class="m-cidade" style="${pos(t.x, t.z)}">${t.name}</div>`).join('') + marcos.join('');
-    grande.querySelector('.m-escala i').style.width = 1000 / tam * 100 + '%';
-    grande.querySelector('.m-tam').textContent = `${tam / 1000} x ${tam / 1000} KM`;
-  }
-  function desenharMapa(s) {
-    const W = telaMapa.width, k = W / s.mapSize, X = v => (v + s.mapSize / 2) * k;
-    if (fundoMapa !== s.mapCanvas) { fundoMapa = s.mapCanvas; nomes(s.mapSize); }
-    txt(grande.querySelector('.m-vivos'), String(s.vivos ?? '-'));
-    gx.clearRect(0, 0, W, W); if (s.mapCanvas) gx.drawImage(s.mapCanvas, 0, 0, W, W);
-    const zn = s.zona;
-    if (zn) {
-      gx.fillStyle = 'rgba(160,30,20,.3)'; gx.beginPath(); gx.rect(0, 0, W, W); gx.moveTo(X(zn.x) + zn.r * k, X(zn.z)); gx.arc(X(zn.x), X(zn.z), zn.r * k, 0, Math.PI * 2, true); gx.fill('evenodd');
-      gx.lineWidth = 3; gx.strokeStyle = '#e0503c'; gx.beginPath(); gx.arc(X(zn.x), X(zn.z), zn.r * k, 0, 7); gx.stroke();
-      if (zn.nr) { gx.strokeStyle = '#fff'; gx.lineWidth = 2; gx.setLineDash([9, 7]); gx.beginPath(); gx.arc(X(zn.nx), X(zn.nz), zn.nr * k, 0, 7); gx.stroke(); gx.setLineDash([]); }
-    }
-    for (const m of s.marcas || []) { if (m.tipo === 'cidade') continue; gx.fillStyle = m.cor || CORES[m.tipo]; gx.strokeStyle = '#000'; gx.lineWidth = 2; gx.beginPath(); gx.arc(X(m.x), X(m.z), 7, 0, 7); gx.fill(); gx.stroke(); }
-    seta(gx, X(s.x), X(s.z), s.yaw, 16);
   }
 
   function espaco(i) {
@@ -153,7 +120,7 @@ export function initHud(settings) {
   }
 
   function update(s, dt = .016) {
-    ultimo = s; const H = settings.hud, agora = performance.now();
+    const H = settings.hud, agora = performance.now();
     est(base, '--e', String(H.escala));
     ver(mini, H.minimapa); ver(bus, H.bussola); ver(buffs, H.buffs); ver(fps, H.fps && s.fps != null);
     if (H.minimapa && agora - ultMini >= 33) { ultMini = agora; minimapa(s); }
@@ -183,7 +150,7 @@ export function initHud(settings) {
     if (mudou('buffs', bf)) { buffs.textContent = ''; for (const b of s.buffs || []) { const e = el('h-buff', buffs, ic(b.icone) || ''); if (!e.firstChild?.childElementCount) e.innerHTML = ic('estrela'); const t = el('', e); el('', t, '', 'b').textContent = b.nome; el('', t, '', 'span').textContent = b.txt || ''; } }
 
     const z = s.zona; ver(zona, z && z.tempo != null);
-    if (z && z.tempo != null) { txt(zona, (z.fechando ? 'Zona fechando ' : 'Zona fecha em ') + tempo(z.tempo)); if (zona._f !== !!z.fechando) zona.classList.toggle('alerta', zona._f = !!z.fechando); }
+    if (z && z.tempo != null) { txt(zona, (z.fechando ? 'Chuva fechando ' : 'Chuva avança em ') + tempo(z.tempo)); if (zona._f !== !!z.fechando) zona.classList.toggle('alerta', zona._f = !!z.fechando); }
 
     const eq = (s.equipe || []).map(m => `${m.nome}|${Math.round(m.hp)}|${m.estado || ''}`).join();
     if (mudou('equipe', eq)) { equipe.textContent = ''; for (const m of s.equipe || []) { const e = el('h-membro', equipe, '<span></span><div class="h-barra"><i></i></div>'); e.firstChild.textContent = m.nome + (m.estado ? ' · ' + m.estado : ''); e.querySelector('i').style.width = Math.max(0, Math.min(100, m.hp)) + '%'; } }
@@ -206,11 +173,14 @@ export function initHud(settings) {
       const cfg = settings.mira, ab = Math.round(Math.max(0, Math.min(1, m.abre)) * 40) / 40, k = `${ab}|${cfg.estilo}|${cfg.cor}|${cfg.tamanho}|${cfg.abertura}|${cfg.espessura}|${cfg.ponto}|${cfg.contorno}|${cfg.opacidade}`;
       if (k !== chaveMira) { chaveMira = k; rx.clearRect(0, 0, 120, 120); desenharMira(rx, 60, 60, cfg, ab); }
     }
-    if (mapaAberto) desenharMapa(s);
+    ver(fora, s.fora); if (s.fora) txt(fora.lastChild, `Dano da chuva: -${s.fora}/s`);
+    if (chuva._on !== !!s.fora) chuva.classList.toggle('on', chuva._on = !!s.fora);
+    est(sangue, 'opacity', p < 35 && s.hp > 0 ? ((35 - p) / 35).toFixed(2) : '0');
+    for (let i = 0; i < rotulos.length; i++) { const q = s.nomes?.[i], e = rotulos[i]; ver(e, q); if (q) { txt(e.firstChild, q.t); txt(e.lastChild, q.sub || ''); est(e, 'color', q.cor || '#fff'); est(e, 'transform', `translate(${q.x | 0}px,${q.y | 0}px) translate(-50%,-100%)`); est(e, 'opacity', String(q.a ?? 1)); } }
   }
 
   return {
-    show(b) { raiz.hidden = !b; if (!b) { this.mapa(false); ultYaw = 9; } document.body.classList.toggle('emjogo', !!b); },
+    show(b) { raiz.hidden = !b; if (!b) { this.mapa(false); ultYaw = 9; for (const e of rotulos) ver(e, false); feed.textContent = ''; aviso.classList.remove('on'); } document.body.classList.toggle('emjogo', !!b); },
     update,
     killfeed(quem, vitima, arma, meu) {
       const e = el('h-kill' + (meu ? ' meu' : ''), feed, '<b></b><i></i><b></b>'); e.children[0].textContent = quem || ''; e.children[2].textContent = vitima;
@@ -226,9 +196,8 @@ export function initHud(settings) {
       const n = nums[iNum++ % nums.length]; n.textContent = (valor > 0 ? '' : '+') + Math.round(Math.abs(valor)); n.className = 'h-num' + (valor < 0 ? ' cura' : cabeca ? ' cabeca' : ''); n.style.left = x + 'px'; n.style.top = y + 'px';
       animar(n, [{ opacity: 1, transform: 'translate(-50%,-50%)' }, { opacity: 0, transform: 'translate(-50%,-220%)' }], 800);
     },
-    mapa(b) {
-      mapaAberto = !!b; if (b && !telaMapa) montarMapa();
-      grande.hidden = !b; base.hidden = !!b; if (b && ultimo) desenharMapa(ultimo);
-    },
+    // dano da chuva: número verde flutuando perto do personagem
+    chuva(v) { const n = nums[iNum++ % nums.length]; n.textContent = '-' + v; n.className = 'h-num chuva'; n.style.left = innerWidth / 2 + (Math.random() - .5) * 160 + 'px'; n.style.top = innerHeight * .55 + 'px'; animar(n, [{ opacity: 1, transform: 'translate(-50%,-50%)' }, { opacity: 0, transform: 'translate(-50%,-260%)' }], 1000); },
+    mapa(b) { mapaAberto = !!b; mini.style.visibility = b ? 'hidden' : ''; },
   };
 }

@@ -110,7 +110,7 @@ function winchester(rare, q) {
 }
 // ---------- Rifle de ferrolho ----------
 function rifle(rare, q) {
-  const g = new B(q), D = metal(0x3c3c43), S = rare ? engr(0xb48f3a, 0x5e4212) : metal(0x44444b), SP = rare ? metal(0xc29c44) : D, W = wood(rare ? 0x4a3024 : 0x7c4a30);
+  const g = new B(q), ouro = rare === 2, D = ouro ? engr(0xc79a3e, 0x7a5520) : metal(0x3c3c43), S = ouro ? engr(0xd8ac48, 0x80591f) : rare ? engr(0xb48f3a, 0x5e4212) : metal(0x44444b), SP = ouro ? metal(0xe6bf5c) : rare ? metal(0xc29c44) : D, W = wood(ouro ? 0x6a2f1e : rare ? 0x4a3024 : 0x7c4a30);
   g.lathe([[-.10, .0155], [-.17, .0152], [-.2, .0128, 1], [-.33, .0122], [-.34, .0114, 1], [-.70, .0104], [-.702, .0122, 1], [-.716, .0122], [-.72, .0098, 1]], 12, D, { at: [0, .058], open: 1, sm: .5 }); g.lathe([[-.72, .0098], [-.7199, .005], [-.70, .005]], 8, DARK, { at: [0, .058], open: 1 }); g.lathe([[-.7005, .0001], [-.70, .0055]], 8, DARK, { at: [0, .058] });
   // coronha inteira
   const S2 = [[-.565, .0425, .0118, .0145], [-.56, .0425, .0138, .0168], [-.48, .0415, .0162, .0198], [-.36, .0385, .0186, .0232], [-.24, .0355, .0206, .0256], [-.14, .0335, .022, .0282], [-.05, .032, .0222, .0296], [.0, .0315, .0215, .0285], [.03, .027, .0196, .0265], [.06, .015, .0182, .027], [.085, .0015, .0182, .0315], [.105, -.0035, .0182, .0325], [.13, -.004, .0186, .0335], [.19, -.0145, .0204, .0455], [.26, -.0265, .0214, .055], [.318, -.0365, .0218, .0605]].map(([z, y, rx, ry], i) => ({ z, y, rx, ry, a: i > 12 ? -.08 : 0 })); g.loft(S2, 14, W, { e: .8, sm: .4, sub: .05 });
@@ -176,7 +176,7 @@ for (const [k, c, tr] of [['couro', 0x7c5439, 0], ['guarda_po', 0xbca47e, 0], ['
     { n: 'gola', f: fold(mir(fl(chain([[0, .345, .42, .075], [.15, .345, .4, .08], [.25, .34, .27, .06]], .04), .345, 1.5)), tr ? .035 : .006, 14, 14, 14), col: tr ? trim : dk, tris: 260, h: .014, bh: .03, keep: 1 }, { n: 'botoes', f: U(0, ...[-.4, -.27, -.14].map(z => ell(.055, .318 + (z > -.3 ? .02 : 0), z, .026, .014, .026))), col: metal(0xd8b054), tris: 110, h: .009, bh: .015, keep: 1 }]; };
 if (process.argv[1].endsWith('itens.mjs')) {
   const M = {}, t0 = Date.now(), nt = a => a.reduce((s, g) => s + g.p.length / 9, 0), put = (k, f, l = .25) => { M[k] = f(1); M[k + '_1'] = f(l); console.log(k, nt(M[k]), nt(M[k + '_1']), Date.now() - t0); };
-  for (const id of Object.keys(REVOLVERS)) put('rev_' + id, q => revolver(id, q)); for (const r of [0, 1]) { put(r ? 'winchester_rara' : 'winchester', q => winchester(r, q)); put(r ? 'rifle_raro' : 'rifle', q => rifle(r, q)); } for (const [k, f] of Object.entries(ITEMS)) put(k, f);
+  for (const id of Object.keys(REVOLVERS)) put('rev_' + id, q => revolver(id, q)); for (const r of [0, 1]) { put(r ? 'winchester_rara' : 'winchester', q => winchester(r, q)); put(r ? 'rifle_raro' : 'rifle', q => rifle(r, q)); } put('rifle_dourado', q => rifle(2, q)); for (const [k, f] of Object.entries(ITEMS)) put(k, f);
   for (const [k, f] of Object.entries(softs)) { const G = f(); put(k, q => soft(G, q)); }
   const out = new URL('../assets/itens.bin', import.meta.url); fs.writeFileSync(out, pack(M)); console.log('ok', fs.statSync(out).size);
 }

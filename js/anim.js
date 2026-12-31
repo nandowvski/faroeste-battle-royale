@@ -36,11 +36,11 @@ export class Rig {
     const sp = p.speed || 0; this.ph += dt * (sp < .1 ? 0 : 4.2 + sp * 1.55); const A = clamp(sp / 5.5, 0, 1) * .78, ph = this.ph;
     const act = p.act, u = act ? clamp(act.t / act.d, 0, 1) : 0, kn = act?.k === 'revive' ? 1 : 0;
     if (!fp) {
-      const mz = p.mz ?? -1, mx = p.mx ?? 0, back = mz > .35 ? -1 : 1, ty = sp > .2 && !p.ride ? clamp(-mx * back, -1, 1) * .75 : 0; s.yaw = damp(s.yaw, ty, 9, dt);
-      const cr = Math.max(s.crouch, kn), nr = (1 - s.ride) * (1 - s.dead) * (1 - s.down), bob = Math.abs(Math.sin(ph)) * A * .05 * nr;
+      const mz = p.mz ?? -1, mx = p.mx ?? 0, back = mz > .35 ? -1 : 1, ty = p.ride ? clamp(p.hy || 0, -2, 2) : sp > .2 ? clamp(-mx * back, -1, 1) * .75 : 0; s.yaw = damp(s.yaw, ty, 9, dt);
+      const cr = Math.max(s.crouch, kn), nr = (1 - s.ride) * (1 - s.dead) * (1 - s.down), yn = (1 - s.dead) * (1 - s.down), bob = Math.abs(Math.sin(ph)) * A * .05 * nr;
       const hy = lerp(lerp(lerp(.95 - cr * .33 + bob, .95, s.ride), .3, s.down), .14, s.dead), lean = -(A * .22 * back + s.run * .1) * nr - cr * .22;
-      this.hipP = this.hipP || V(); this.hipP.set(0, hy, 0); qe(this.hipQ = this.hipQ || Q(), lerp(lerp(lean * .4, -1.25, s.down), 1.45, s.dead), s.yaw * nr, Math.sin(ph) * A * .05); B[0].position.copy(this.hipP); B[0].quaternion.copy(this.hipQ);
-      const pt = (p.pitch || 0) * nr, br = Math.sin(this.t * 1.7) * .012, tw = -s.yaw * nr;
+      this.hipP = this.hipP || V(); this.hipP.set(0, hy, 0); qe(this.hipQ = this.hipQ || Q(), lerp(lerp(lean * .4, -1.25, s.down), 1.45, s.dead), s.yaw * yn, Math.sin(ph) * A * .05); B[0].position.copy(this.hipP); B[0].quaternion.copy(this.hipQ);
+      const pt = (p.pitch || 0) * nr, br = Math.sin(this.t * 1.7) * .012, tw = -s.yaw * yn;
       qe(B[1].quaternion, lean * .3 + pt * .18 + br, tw * .5, Math.sin(ph) * A * -.04); qe(B[2].quaternion, lean * .3 + pt * .22 + this.flinch * .3 + (s.down * .35), tw * .5 + (p.type === 'long' && p.weapon ? -.28 * s.aim : 0) + Math.sin(ph) * A * .1 * (1 - s.aim), 0);
       this.cq = this.cq || Q(); this.cp = this.cp || V(); const sq = q1.copy(this.hipQ).multiply(B[1].quaternion); this.cp.set(0, .12, 0).applyQuaternion(this.hipQ).add(this.hipP).add(a.set(0, .2, 0).applyQuaternion(sq)); this.cq.copy(sq).multiply(B[2].quaternion);
       const dr = act?.k === 'drink' ? smooth(.12, .25, u) * smooth(1, .85, u) : 0; qe(B[3].quaternion, pt * .55 - lean * .7 + dr * .38 + s.down * .7 + s.dead * -.1, (p.type === 'long' && p.weapon ? .28 * s.aim : 0) + (sp < .3 && !p.aim ? Math.sin(this.t * .5) * .18 : 0), p.type === 'long' && s.ads > .3 ? -.13 * s.ads : 0);

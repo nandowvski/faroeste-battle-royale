@@ -33,6 +33,11 @@ kbd{font:700 .72rem BSC,sans-serif;background:#e8d5b2;color:#1d140d;border-radiu
 .assina{position:absolute;right:2.2rem;bottom:2rem;letter-spacing:.34em;font-size:.82rem;color:rgba(232,205,160,.6)}
 
 /* logo */
+.logo{position:relative}
+.beta{position:absolute;right:-.4rem;top:.55rem;padding:.12rem .5rem .1rem;background:linear-gradient(#f0c98c,#c98f4a);color:#2a170a;font:700 .78rem/1.15 BSC,sans-serif;letter-spacing:.16em;border-radius:.2rem;transform:rotate(7deg);box-shadow:0 .15rem .35rem rgba(0,0,0,.5)}
+.logo.grande .beta{right:0;top:1rem;font-size:1.25rem}
+.nota{opacity:.7;font-size:.85rem;margin:.8rem 0 0}
+
 .canto{position:absolute;left:1.1rem;top:.3rem;width:15rem;pointer-events:none}
 .logo svg{width:15rem;height:8rem;display:block;overflow:visible;filter:drop-shadow(0 .18rem .2rem rgba(0,0,0,.55))}
 .logo .l1{font-family:Bevan,serif;font-size:47px;fill:#eed3a2}
@@ -382,3 +387,23 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .col-d.compacta .opcao span{display:none}
 .col-d.compacta .opcao i{grid-row:auto}
 .col-d.compacta h3{margin:.4rem 0 .35rem}
+
+/* chuva tóxica, nomes no mundo, mapa inicial */
+.h-chuva{position:absolute;inset:0;opacity:0;transition:opacity .4s;box-shadow:inset 0 0 14rem 3rem rgba(70,170,40,.55);background:radial-gradient(ellipse at 50% 40%,transparent 45%,rgba(40,110,25,.35))}
+.h-chuva.on{opacity:1}
+.h-fora{left:50%;top:15%;transform:translateX(-50%);padding:.5rem 1.4rem;background:rgba(14,30,10,.78);border:1px solid #74d63e;border-radius:.3rem;text-align:center;color:#a6f56a;white-space:nowrap}
+.h-fora b{display:block;font:700 1.25rem Serifa,serif;letter-spacing:.08em}
+.h-fora span{font-weight:600;color:#e6ffd2}
+.h-nome{position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;font-size:.9rem;text-align:center;will-change:transform}
+.h-nome small{display:block;font-weight:600;font-size:.72rem;opacity:.85}
+.h-num.chuva{color:#8dff4a}
+.h-duelo{text-align:center}
+.h-sangue{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(130,14,8,.55))}
+#abertura{position:fixed;inset:0;z-index:3;background:#120c08}
+#abertura canvas{position:absolute;inset:0;width:100%;height:100%}
+#abertura .t{position:absolute;left:0;right:0;top:5%;text-align:center;color:#f3dcb0;text-shadow:0 2px 6px #000}
+#abertura .t b{display:block;font:700 2.3rem Serifa,serif;letter-spacing:.12em}
+#abertura .t span{font-weight:600;font-size:1.1rem}
+#abertura .c{position:absolute;left:0;right:0;bottom:6%;text-align:center;font:700 3rem Serifa,serif;color:#ffd58e;text-shadow:0 2px 8px #000}
+#retomar{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:rgba(15,9,5,.45);color:#f3dcb0;font:700 1.5rem Serifa,serif;letter-spacing:.08em;cursor:pointer}
+#retomar[hidden],#abertura[hidden]{display:none}

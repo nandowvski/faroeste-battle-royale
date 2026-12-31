@@ -1,0 +1,7 @@
+<!DOCTYPE html><body style="margin:0"><canvas id="c"></canvas><script type="module">
+import { THREE } from '../js/geo.js'; import { loadAssets, merge } from '../js/assets.js'; import { CHARMAT, lights, setup } from '../js/render.js';
+await loadAssets(['itens.bin'], '../assets/'); const R = new THREE.WebGLRenderer({ canvas: c, antialias: true }); R.setSize(1500, 800); setup(R); const S = new THREE.Scene(); S.background = new THREE.Color(0x2a1a10); const l = lights(S, 2048, 2);
+const f = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshLambertMaterial({ color: 0x7a4a2a })); f.position.z = -.09; f.receiveShadow = true; S.add(f);
+for (const [m, x, y, s] of [['rev_dourado', -.17, .17, 1.25], ['rifle_dourado', .08, -.16, .95]]) { const g = new THREE.Mesh(merge([{ m }], false), CHARMAT); g.rotation.y = Math.PI / 2; g.rotation.order = 'YXZ'; g.scale.setScalar(s); g.position.set(x + .13, y, 0); g.castShadow = g.receiveShadow = true; S.add(g); }
+const cam = new THREE.PerspectiveCamera(24, 1500 / 800, .05, 50); cam.position.set(0, 0, 1.75); cam.lookAt(0, 0, 0); l.sun.position.set(-1.2, 1.9, 2.6); l.sun.shadow.camera.far = 9; l.hemi.position.set(0, 1, .5); R.render(S, cam); document.title = 'ok';
+</script></body>
