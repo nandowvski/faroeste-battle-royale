@@ -4,7 +4,7 @@ import { THREE } from './geo.js';
 import { ARENA, HALF, SIZE, TOWNS } from './world.js';
 import { rota, coberto, livreProximo } from './rota.js';
 import { WEAPONS, AMMO, HATS, JACKETS, GEAR, BOTNAMES, CHARS, DIFS, RAR, doGear, comEfeito, pele, peleItem, armaRar, armaItem } from './data.js';
-import { Rig, HorseRig } from './anim.js';
+import { Rig, HorseRig, meiaPassada } from './anim.js';
 import { itemGeo, weaponGeo, hatGeo, muzzle, COATS } from './models.js';
 import { CHARMAT } from './render.js';
 import { Zona, duracao } from './zona.js';
@@ -242,16 +242,23 @@ export class Jogo {
          if (a.hp <= 0) this.matar(a, a.por != null ? this.atores[a.por] : null, 'sangrou'); } if (z && this.vivo(a) && Math.hypot(a.x - z.x, a.z - z.z) > z.r) { a.st === 'caido' ? (a.hp -= z.dano * (1 - this.buff(a, 'tox')), a.hp <= 0 && this.matar(a, null, 'chuva')) : this.ferir(a, z.dano, null, 0, 'chuva'); } if (a.st === 'duelo' && a.bot && this.t > a.volta) this.ped_duelo({ i: a.id, ok: Math.random() < .5 }); if (a.st === 'duelo' && a.par != null && a.ganhou === undefined && a.dt > 85) { const b = this.atores[a.par]; this.decidir(a.dhp > b.dhp || a.dhp === b.dhp && Math.random() < .5 ? a : b); } if (a.st === 'duelo' && !a.bot && (a.dt = (a.dt || 0) + 1) > 100) this.ped_duelo({ i: a.id, ok: 0 }); }
     if (z && !this.semCav && this.vivos <= 5 && z.r <= 320) this.avisar('semcavalos', {}); this.bots.diretor(); this.conferir();
   }
+  // passo: soa quando o pé toca o chão na animação; de quem não está na tela, no mesmo compasso
+  pisa(a, R, dt) {
+    const eu = a === this.camA, sp = Math.hypot(a.vx, a.vz); if (sp < .8) return; const g = a.passo > 8; let toca = g; a.passo = g ? 0 : a.passo + sp * dt;
+    if (eu && a.bob !== undefined) { const k = Math.floor((a.bob - 2.356) / Math.PI); if (k !== a.bobK) { a.bobK = k; toca = true; } }
+    else if ((R.pisou || 0) !== (a.pis || 0)) { a.pis = R.pisou; if (a.passo > .3) toca = true; } else if (a.passo > meiaPassada(sp, a.cr) * 1.12) toca = true;
+    if (!toca) return; a.passo = 0; const s = 1 - this.buff(a, 'sil'); this.audio.tocar(a.piso || 'passo_areia', eu ? { vol: (a.cr > .5 ? .25 : a.corre ? .6 : .5) * s } : { x: a.x, y: a.y, z: a.z, vol: (a.cr > .5 ? .3 : a.corre ? 1.25 : 1) * s }); if (a.piso !== 'passo_madeira' && a.corre) this.fx.dust(a.x, a.y, a.z, 1.1);
+  }
   quadroAtor(a, dt, fr) {
     if (a !== this.eu && !(a.bot && this.host) && a.alvo) { const q = a.alvo, k = 14; if (Math.hypot(q.x - a.x, q.z - a.z) > 12) { a.x = q.x; a.y = q.y; a.z = q.z; } const ox = a.x, oz = a.z; a.x = damp(a.x, q.x, k, dt); a.y = damp(a.y, q.y, k, dt); a.z = damp(a.z, q.z, k, dt); a.yaw = dampAng(a.yaw, q.yaw, k, dt); a.pitch = damp(a.pitch, q.pitch, k, dt); if (dt > 0) { a.vx = damp(a.vx, (a.x - ox) / dt, 12, dt); a.vz = damp(a.vz, (a.z - oz) / dt, 12, dt); } }
     if (a.act && a !== this.eu) { a.act.t += dt; if (a.act.t >= a.act.d && a.act.k !== 'mapa') a.act = null; } a.kick = damp(a.kick, 0, 13, dt); if (a.spin < 1) a.spin = Math.min(1, a.spin + dt / .36); a.tiroT = Math.max(0, (a.tiroT || 0) - dt);
     const m = a.corpo, p = m || a; if (m) { m.t += dt; if (m.t > 14 && a.rig) { this.S.remove(a.rig.group); a.rig = null; } } const d = Math.hypot(p.x - this.cam.x, p.z - this.cam.z), on = (this.vivo(a) || (m && m.t < 14)) && d < 270 && !(a === this.eu && this.primeira);
     if (!on) { if (a.rig) a.rig.group.visible = false; return; }
     if (!a.rig) { if (this.criou) return; this.criou = 1; a.rig = new Rig(a.char, a.hat, { jacket: a.jaqueta, gear: a.gear }); this.S.add(a.rig.group); }
-    const R = a.rig, h = a.cav !== null ? this.cavalos[a.cav] : null; R.setLod(d > 38 ? 1 : 0); const vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(p.x, p.y + 1.2, p.z), 1.6)); R.group.visible = vis; if (h) { const f = frente(h.yaw), k = a.gar ? -.52 : 0; const e = h.emp ? h.emp * .72 : 0, c = Math.cos(e), s = Math.sin(e), tr = RIDE_Y * s + .55 * (1 - c) + k * -c + k; R.group.position.set(h.x + f[0] * (k - tr), h.y + RIDE_Y * c + .55 * s - Math.sin(Math.min(1, h.pouso || 0) * Math.PI) * .1 + (h.rig?.sobe || 0), h.z + f[2] * (k - tr)); R.group.rotation.order = 'YXZ'; R.group.rotation.x = e * .4; } else { R.group.position.set(p.x, p.y, p.z); R.group.rotation.x = 0; } R.group.rotation.y = a.yaw;
+    const R = a.rig, h = a.cav !== null ? this.cavalos[a.cav] : null; R.setLod(d > 38 ? 1 : 0); const vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(p.x, p.y + 1.2, p.z), 1.6)); R.group.visible = vis; if (h) { const f = frente(h.yaw), k = a.gar ? -.52 : 0; const em = h.emp ? h.emp * .72 : 0, e = em + clamp(h.inc || 0, -.7, .7), c = Math.cos(e), s = Math.sin(e), tr = RIDE_Y * s + .55 * (1 - c) + k * -c + k; R.group.position.set(h.x + f[0] * (k - tr), h.y + RIDE_Y * c + .55 * s - Math.sin(Math.min(1, h.pouso || 0) * Math.PI) * .1 + (h.rig?.sobe || 0), h.z + f[2] * (k - tr)); R.group.rotation.order = 'YXZ'; R.group.rotation.x = em * .4 + (e - em) * .3; } else { R.group.position.set(p.x, p.y, p.z); R.group.rotation.x = 0; } R.group.rotation.y = a.yaw;
+    if (!m && !h && a.chao && a.st === 'vivo' && d < 60) this.pisa(a, R, dt); else if (!a.chao) a.passo = 9;
     a.acum = (a.acum || 0) + dt; if (!vis || (d > 60 && a.acum < .033) || (d > 130 && a.acum < .066)) return; const w = WEAPONS[a.arma], sp = Math.hypot(a.vx, a.vz), c = Math.cos(a.yaw), s = Math.sin(a.yaw), vf = sp > .1 ? (a.vx * s + a.vz * c) / sp : -1, vr = sp > .1 ? (a.vx * c - a.vz * s) / sp : 0;
     R.update(Math.min(a.acum, .1), { speed: h ? 0 : sp, mz: vf, mx: vr, crouch: a.cr > .5, pitch: a.pitch, aim: a.aim || a.tiroT > 0, ads: a.ads, run: a.corre && sp > 4, air: !a.chao && !h, ride: !!h, cav: h?.rig, hy: h ? angN(h.yaw - a.yaw) : 0, down: a.st === 'caido', dor: a.dor, dead: !!m, weapon: a.arma, type: w.type === 'rev' ? 'rev' : 'long', wt: w.type, skin: this.skin(a), act: a.act, kick: a.kick, spin: a.spin }); a.acum = 0;
-    if (!m && !h && a.chao && sp > .8 && a.st === 'vivo') { a.passo += sp * dt; if (a.passo > (a.corre ? 2.1 : 1.45)) { a.passo = 0; if (d < 60) { this.audio.tocar(a.piso || 'passo_areia', a === this.camA ? { vol: (a.cr > .5 ? .25 : .6) * (1 - this.buff(a, 'sil')) } : { x: a.x, y: a.y, z: a.z, vol: (a.cr > .5 ? .3 : a.corre ? 1.25 : 1) * (1 - this.buff(a, 'sil')) }); if (a.piso !== 'passo_madeira' && a.corre) this.fx.dust(a.x, a.y, a.z, 1.1); } } }
   }
   skin(a) { return pele(a, WEAPONS[a.arma].type); }
   quadroCavalo(h, dt, fr) {
@@ -262,7 +269,8 @@ export class Jogo {
     const ac = rd?.act?.k === 'empina' && !rd.gar ? rd.act : null, eu_ = ac ? clamp(ac.t / ac.d, 0, 1) : 0, sm = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }; h.emp = ac ? sm(eu_ / .28) * sm((1 - eu_) / .3) : 0; const te = h.emp * .72;
     h.inc = damp(h.inc || 0, h.noAr ? 0 : Math.atan(inc), 6, dt); R.group.rotation.set(h.inc + h.gir + te, h.yaw, 0, 'YXZ'); if (te) R.group.position.set(h.x - f[0] * .55 * (1 - Math.cos(te)), h.y + .55 * Math.sin(te), h.z - f[2] * .55 * (1 - Math.cos(te))); R.setLod(d > 45 ? 1 : 0);
     h.acum = (h.acum || 0) + dt; if (vis && (d < 60 || h.acum > .033)) { h.giro = damp(h.giro || 0, clamp(angN(h.yaw - (h.yo ?? h.yaw)) / Math.max(h.acum, .001) * .5, -1, 1), 5, h.acum); h.yo = h.yaw; R.update(Math.min(h.acum, .1), { speed: h.vel, dead: h.st === 'morto', graze: h.bebe > 0 || h.r === null && h.st === 'livre' && h.t % 13 > 5, turn: h.giro, ar: h.noAr, vy: h.vyE, emp: h.emp, pouso: h.pouso, boca: bo }); h.acum = 0; }
-    if (h.vel > 1 && d < 110 && h.st !== 'morto' && !h.noAr) { h.passo = (h.passo || 0) + h.vel * dt; const e = h.vel > 8 ? 1.75 : 1.1; if (h.passo > e) { h.passo = 0; this.audio.tocar('casco', { x: h.x, y: h.y, z: h.z, vol: h.vel > 8 ? 1.1 : .7 }); if (h.vel > 3) this.fx.galope(h.x, h.y, h.z, f[0], f[2], h.vel); } }
+    const tq = R.toques; if (h.vel > .4 && d < 110 && h.st !== 'morto' && !h.noAr) { h.passo = (h.passo || 0) + h.vel * dt; let n = tq.length; const gal = h.vel > 8, tro = !gal && h.vel > 3.2; if (n) { h.tqT = this.t; if (tro && n > 1) n = 1; } else if (this.t - (h.tqT ?? -9) > .5 && h.passo > (gal ? 1.75 : 1.1)) n = 1;
+      for (let i = 0; i < n; i++) { h.passo = 0; this.audio.tocar('casco', { x: h.x, y: h.y, z: h.z, vol: gal ? 1.02 : tro ? .8 : .55 }); } if (n && h.vel > 3) this.fx.galope(h.x, h.y, h.z, f[0], f[2], h.vel); } tq.length = 0;
   }
   resgatar(o) { if (o.z > 3000) { o.y = 1; o.vy = 0; return; } const x = Number.isFinite(o.x) ? o.x : 0, z = Number.isFinite(o.z) ? o.z : 0, p = livreProximo(this.W, x, z) || { x: 0, z: 0 }; o.x = p.x; o.z = p.z; o.y = this.W.height(p.x, p.z) + .1; o.vy = 0; if (o.vel !== undefined) o.vel = 0; o.ar = false; this.audio.tocar('cair', o === this.eu ? {} : this.pos(o)); }
   quadroLoot() {

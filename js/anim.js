@@ -10,6 +10,7 @@ const a = V(), b = V(), c = V(), d = V(), e = V(), f = V(), q1 = Q(), q2 = Q(), 
 const RX90 = qe(Q(), Math.PI / 2, 0, 0), LFORE = Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)));
 
 const br0 = t => Math.sin(t * 1.7) * .004, TAU = Math.PI * 2, wrap = v => v - Math.floor(v), Zf = V(0, 0, -1), h0 = V(), h1 = V(), h2 = V(), h3 = V(), h4 = V(), h5 = V(), h6 = V(), q4 = Q(), q5 = Q(), q6 = Q(), q7 = Q();
+export const meiaPassada = (v, cr) => tab(PASSADA, v) * (1 - cr * .16) / 2;
 const tab = (T, v) => { let i = 1; while (i < T.length - 1 && v > T[i][0]) i++; const [a, b] = T[i - 1], [c, d] = T[i]; return lerp(b, d, clamp((v - a) / (c - a), 0, 1)); };
 const eixo = (out, dir, hx, corr) => { h4.copy(dir).negate(); h5.crossVectors(hx, h4).normalize(); h6.crossVectors(h4, h5); out.setFromRotationMatrix(M4.makeBasis(h6, h4, h5)); return corr ? out.multiply(q7.setFromAxisAngle(h6.set(1, 0, 0), corr)) : out; };
 // perna de dois ossos: quadril em H, tornozelo em A (espaço do grupo), dobra para o lado de P. tras: jarrete, dobra para trás. Devolve a rotação da canela em q5.
@@ -71,7 +72,8 @@ export class Rig {
       // pés: presos ao chão no apoio, passo de ajuste quando gira parado
       const D = tab(ANDA, sp) * (1 - s.crouch * .16), d = D / Lc, F = lerp(.335, .27, rn) * D / tab(ANDA, sp), yF = s.yaw * .92 * yn; let teto = 9; W.P.set(0, 0, -1).applyQuaternion(this.hipQ);
       for (const n of [0, 1]) {
-        const sd = n ? -1 : 1, i = n ? 13 : 10, o = volta(W.o[n], wrap(ph / TAU + n * .5 - .5 + d / 2), d, F, D, Lc, lerp(.075, .2 + sp * .02, rn), lerp(.3, .06, rn), lerp(.72, .95, rn) * (1 - s.crouch * .3), lerp(.7, .3, rn));
+        const sd = n ? -1 : 1, i = n ? 13 : 10, wq = wrap(ph / TAU + n * .5 - .5 + d / 2), o = volta(W.o[n], wq, d, F, D, Lc, lerp(.075, .2 + sp * .02, rn), lerp(.3, .06, rn), lerp(.72, .95, rn) * (1 - s.crouch * .3), lerp(.7, .3, rn));
+        if (sp > .3 && (this.wq ||= [0, 0])[n] > .55 && wq < .45) this.pisou = (this.pisou || 0) + 1; if (this.wq) this.wq[n] = wq;
         if (mv < .3 && sp < .15 && dt > 0) { W.of[n] -= this.dyw; if (W.st[n] >= 1 && Math.abs(W.of[n]) > .5 && W.st[1 - n] >= .7) { W.st[n] = 0; W.de[n] = W.of[n]; } if (W.st[n] < 1) { W.st[n] = Math.min(1, W.st[n] + dt / .24); W.of[n] = W.de[n] * (1 - smooth(0, 1, W.st[n])); } } else { W.of[n] = damp(W.of[n], 0, 14, dt); W.st[n] = 1; }
         const pas = W.st[n] < 1 ? Sn(W.st[n] * Math.PI) * .07 : 0, mir = Math.max(s.aim, s.crouch), rx = sd * lerp(.112 + mir * .02, lerp(.075, .045, rn) + s.crouch * .035, mv), rz = lerp(n ? -.03 - mir * .13 : .035 + mir * .13, 0, mv), of = W.of[n] * (1 - mv), a0 = yF + of; let gg2 = lerp(-s.crouch * (n ? 0 : .55), o.g, mv), fy = o.y * mv + pas + (n === (o.s > 0 ? 1 : 0) ? 1 : .3) * (sp < .15 ? mv * (1 - mv) * .16 : 0), yaw = a0 - sd * lerp(.2, .06, mv);
         const P = W.A[n].set(rx * C(a0) + rz * Sn(a0), 0, -rx * Sn(a0) + rz * C(a0)); P.x += dx * o.s * mv; P.z += dz * o.s * mv; if (W.kn > .01) { P.lerp(h0.set(sd * .12, 0, n ? .36 : -.34), W.kn); gg2 = lerp(gg2, n ? -1.25 : 0, W.kn); }
@@ -175,7 +177,7 @@ export class Rig {
 // começo do apoio de cada pata (fração do ciclo) no passo, no trote e no galope: dianteira direita e esquerda, traseira direita e esquerda
 const PISA = [[.75, .25, .5, 0], [1, .5, .5, 0], [.94, .8, .44, .3]], QUADRIL = [[.13, -.12, -.5], [-.13, -.12, -.5], [.14, -.06, .52], [-.14, -.06, .52]], CRESTA = V(0, .66, -.75).normalize(), CF = Math.atan2(.04, .5), CJ = Math.atan2(.05, .44), LF = Math.hypot(.5, .04), LJ = Math.hypot(.44, .05);
 export class HorseRig {
-  constructor(coat) { this.group = new THREE.Group(); this.mesh = skinned(horseGeo(coat), QB); this.coat = coat; this.group.add(this.mesh); this.f = Math.random(); this.t = Math.random() * 40; this.sp = 0; this.dead = 0; this.g = 0; this.sobe = this.arf = this.gal = this.A = 0; this.o = [{}, {}, {}, {}]; this.of = [0, 0, 0, 0]; this.st = [1, 1, 1, 1]; this.de = [0, 0, 0, 0]; this.rq = Q(); this.cr = { a: 0, v: 0, y: 0, vy: 0 }; this.rabo = { x: 0, v: 0 }; this.tique = 3; this.or = [0, 0]; }
+  constructor(coat) { this.group = new THREE.Group(); this.mesh = skinned(horseGeo(coat), QB); this.coat = coat; this.group.add(this.mesh); this.f = Math.random(); this.t = Math.random() * 40; this.sp = 0; this.dead = 0; this.g = 0; this.sobe = this.arf = this.gal = this.A = 0; this.o = [{}, {}, {}, {}]; this.of = [0, 0, 0, 0]; this.st = [1, 1, 1, 1]; this.de = [0, 0, 0, 0]; this.hq = [0, 0, 0, 0]; this.toques = []; this.rq = Q(); this.cr = { a: 0, v: 0, y: 0, vy: 0 }; this.rabo = { x: 0, v: 0 }; this.tique = 3; this.or = [0, 0]; }
   setLod(l) { if (l === (this.lod || 0)) return; this.lod = l; this.mesh.geometry = horseGeo(this.coat, l); }
   get ph() { return this.f * TAU; }
   update(dt, p) {
@@ -190,7 +192,8 @@ export class HorseRig {
     // patas
     const pu = this.pu = this.pu || [V(), V(), V(), V()], ho = this.ho = this.ho || [Q(), Q(), Q(), Q()], H = this.H = this.H || V(), Pf = h6, y = this.group.rotation.y, dy = Math.atan2(S(y - (this.yA ?? y)), C(y - (this.yA ?? y))); this.yA = y; let teto = 9;
     for (let n = 0; n < 4; n++) {
-      const fr = n < 2, sd = n % 2 ? -1 : 1, c0 = lerp(lerp(PISA[0][n], PISA[1][n], tr), PISA[2][n] + .22, gal), o = volta(this.o[n], wrap(f - c0), duty, T * (fr ? .46 : .5), T, Lc, fr ? lerp(lerp(.1, .2, tr), .34, gal) : lerp(lerp(.075, .15, tr), .27, gal), .1, lerp(.6, .8, gal), lerp(.8, .17, gal), lerp(1.5, 2, Math.max(tr * .5, gal)), .62);
+      const fr = n < 2, sd = n % 2 ? -1 : 1, c0 = lerp(lerp(PISA[0][n], PISA[1][n], tr), PISA[2][n] + .22, gal), hq = wrap(f - c0), o = volta(this.o[n], hq, duty, T * (fr ? .46 : .5), T, Lc, fr ? lerp(lerp(.1, .2, tr), .34, gal) : lerp(lerp(.075, .15, tr), .27, gal), .1, lerp(.6, .8, gal), lerp(.8, .17, gal), lerp(1.5, 2, Math.max(tr * .5, gal)), .62);
+      if (mv > .4 && !D && !p.ar && this.hq[n] > .55 && hq < .45 && this.toques.length < 8) this.toques.push(n); this.hq[n] = hq;
       if (mv < .3 && v < .15 && !D && em < .05) { this.of[n] -= dy; const par = this.st[n ^ 1], di = this.st[n ^ 2]; if (this.st[n] >= 1 && Math.abs(this.of[n]) > .2 && par >= 1 && di >= .6) { this.st[n] = 0; this.de[n] = this.of[n]; } if (this.st[n] < 1) { this.st[n] = Math.min(1, this.st[n] + dt / .3); this.of[n] = this.de[n] * (1 - smooth(0, 1, this.st[n])); } } else { this.of[n] = damp(this.of[n], 0, 12, dt); this.st[n] = 1; }
       const ps = this.st[n] < 1 ? S(this.st[n] * Math.PI) * .1 : 0, of = this.of[n] * (1 - mv), bx = sd * lerp(.137, .1, gal * mv), bz = (fr ? -.5 : .6) + (n === 1 ? -.03 : n === 0 ? .03 : 0) * (1 - mv) - pas * (n === 0 ? .16 : n === 1 ? -.05 : 0), des = n === 2 ? repouso : 0; let gg = o.g * mv - des * .55, yy = o.y * mv + ps + (o.u > 0 ? mv * (1 - mv) * .2 : 0);
       if (em > 0 && !fr) gg = -.72 * em; const P = pu[n].set(bx * C(of) + bz * S(of), 0, -bx * S(of) + bz * C(of) - o.s * mv); if (em > 0 && !fr) { P.y = .3 * em; P.z += .34 * em; } const pz = em > 0 ? -.03 : gg > 0 ? -.01 : -.115, cg = C(gg), sg = S(gg); P.y += .2 + yy + (-.2 - (-.2 * cg - pz * sg)); P.z += pz - (-.2 * sg + pz * cg); qe(ho[n], gg, of, 0);
