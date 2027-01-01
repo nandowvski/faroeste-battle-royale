@@ -5,6 +5,12 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
+// mola com amortecimento: pancada que sobe rápido, passa um pouco do ponto e assenta. bate(p) chega perto de p no alto
+export class Mola {
+  constructor(w, z = .62) { this.w = w; this.z = z; this.x = this.v = 0; }
+  bate(p) { this.v += p * this.w / .49; }
+  passo(dt) { const t = Math.min(dt, .1), n = Math.ceil(t * 240) || 1, h = t / n, k = this.w * this.w, c = 2 * this.z * this.w; for (let i = 0; i < n; i++) { this.v -= (k * this.x + c * this.v) * h; this.x += this.v * h; } return this.x; }
+}
 export const TAU = Math.PI * 2;
 export const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 export const dampAng = (a, b, k, dt) => a + angDiff(a, b) * (1 - Math.exp(-k * dt));

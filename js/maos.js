@@ -1,6 +1,6 @@
 // Mãos e armas em primeira pessoa: dedos de verdade, recarga bala a bala, saque, mira, coice e itens.
 // Tudo no espaço da câmera (x direita, y cima, -z frente). A mão esquerda é a direita espelhada.
-import { THREE } from './geo.js'; import { MAOMAT, MAOOSSO } from './render.js'; import { clamp, damp, lerp, smooth } from './util.js'; import { SEG } from './data.js'; import { models } from './assets.js';
+import { THREE } from './geo.js'; import { MAOMAT, MAOOSSO } from './render.js'; import { Mola, clamp, damp, lerp, smooth } from './util.js'; import { SEG } from './data.js'; import { models } from './assets.js';
 import { itemGeo, skinned } from './models.js'; import { DEDOS } from './dedos.js'; import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { dentada, enfaixa, gole } from './usa.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), qe = (x, y, z, q = Q()) => q.setFromEuler(E.set(x, y, z)), M4 = new THREE.Matrix4(), sen = Math.sin, cos = Math.cos;
 const EIXO = V(...DEDOS[4].d).normalize().cross(V(...DEDOS[4].n).normalize()).negate().normalize(), X = V(1, 0, 0), Y = V(0, 1, 0), t1 = Q(), t2 = Q(), a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), EB = V();
@@ -54,6 +54,8 @@ const PINCA = ponta(G.pinca, 0).add(ponta(G.pinca, 4)).multiplyScalar(.5);
 const VIRA = Q().setFromAxisAngle(X, Math.PI / 2); export const naPeca = (nome, P, R) => { const g = PG[nome]; return [g.p.clone().applyQuaternion(R).add(P), R.clone().multiply(g.q).multiply(VIRA)]; };
 // cada faixa tem o próprio pedaço visível, mas os dados na placa são os mesmos
 export const geoFaixa = () => { const o = itemGeo('enfaixe'), g = new THREE.BufferGeometry(); for (const k in o.attributes) g.setAttribute(k, o.attributes[k]); g.boundingBox = o.boundingBox; g.boundingSphere = o.boundingSphere; return g; };
+// coice de cada arma: quanto o cano sobe (rad), quanto recua (m), quanto torce, e a pressa com que volta
+const COICE = { rev: { sobe: .40, recua: .052, gira: .10, w: 19 }, winchester: { sobe: .15, recua: .058, gira: .05, w: 17 }, escopeta: { sobe: .27, recua: .085, gira: .07, w: 13.5 } };
 export class Maos {
   constructor(char, hat, { jacket = '' } = {}) {
     this.group = new THREE.Group(); this.mesh = skinned(braco(char, jacket.split('-')[0]), OSSOS, MAOOSSO); this.mesh.castShadow = true; this.group.add(this.mesh); this.held = new THREE.Mesh(itemGeo('cantil'), MAOMAT); this.held.visible = false; this.held.frustumCulled = false; this.held.castShadow = this.held.receiveShadow = true; this.group.add(this.held); this.faixa = new THREE.Mesh(geoFaixa(), MAOMAT); this.faixa.visible = false; this.faixa.frustumCulled = false; this.faixa.castShadow = this.faixa.receiveShadow = true; this.group.add(this.faixa); this.arma = new ArmaViva(this.group, true, MAOOSSO);
@@ -116,7 +118,8 @@ export class Maos {
     if (rv) P.set(.165, -.165, -.50); else if (esc) P.set(.165, -.18, -.50); else P.set(.165, -.18, -.50); qe(0, rv ? .05 : .035, 0, R); L.set(0, rv ? -.0748 : esc ? -.0775 : -.0842, rv ? -.48 : -.41); P.lerp(L, ads); R.slerp(t1.set(rv ? -.0025 : esc ? -.0008 : .0047, 0, 0, 1), ads); P.x += bx; P.y += by; R.multiply(qe(this.sy * 1.2 * solto, -this.sx * 1.3 * solto, -this.sx * 1.1 * solto + sen(ph * .5) * .02 * bw, t2));
     if (s.run > .01) { const r = s.run * (1 - ads); P.lerp(rv ? L.set(.19 + bx * 1.6, -.235 + by * 1.8, -.46) : L.set(.04 + bx * 1.6, -.2 + by * 1.8, -.40), r); R.slerp(rv ? qe(.75 + sen(ph) * .05, .2, .1, t2) : qe(.1 + sen(ph) * .03, .95, .22, t2), r); }
     // coice: sobe e recua na hora e volta macio
-    this.co = tiro ? 1 : damp(this.co || 0, 0, 9, dt); const c = Math.max(kick, this.co * .8), m = 1 - s.ads * .55; R.multiply(qe(c * (rv ? .34 : esc ? .2 : .13) * m, c * .02, c * (rv ? .06 : .03) * m, t2)); P.add(L.set(0, c * (rv ? .016 : .008) * m, c * (rv ? .045 : esc ? .06 : .045)));
+    { const c = COICE[wt] || COICE.rev, M = this.mol ||= { x: new Mola(18), y: new Mola(13, .5), z: new Mola(18, .7), g: new Mola(14, .5), d: new Mola(15, .5) }, r = Math.random; if (tiro) { const m = 1 - s.ads * .5, n = .88 + r() * .24, l = r() < .7 ? 1 : -1; M.x.w = M.z.w = c.w; M.x.bate(c.sobe * m * n); M.z.bate(c.recua * (1 - s.ads * .25) * n); M.y.bate(c.sobe * .07 * m); M.g.bate(c.gira * m * (l * .6 + r() * .6)); M.d.bate(c.gira * .35 * m * (r() * 2 - 1)); }
+      const x = M.x.passo(dt); R.multiply(qe(x, M.d.passo(dt), M.g.passo(dt), t2)); P.add(L.set(M.d.x * .12, M.y.passo(dt) + x * .03, M.z.passo(dt))); }
     let giro = 0; if (rv) giro = k === 'draw' ? smooth(.22, .92, u) : (p.spin ?? 1) < 1 && !rec ? smooth(.0, 1, p.spin) : 0;
     if (k === 'draw') { const w = 1 - smooth(0, rv ? .5 : .85, u); P.addScaledVector(L.set(rv ? .05 : .02, -.3, rv ? .12 : .05), w); R.multiply(qe(rv ? -.9 * w : .7 * w, rv ? 0 : .5 * w, 0, t2)); }
     if (C) this.recarrega(C, wt, u, n, P, R);
