@@ -88,7 +88,7 @@ export class World {
     yield ['Levantando os ranchos', .7]; for (let i = 0; i < RANCHES.length; i++) this.ranch(RANCHES[i], i);
     this.arena(); this.rim(); this.splat(); yield ['Esticando os fios de luz', .75]; this.rede = new Rede(this); this.rede.montar();
     yield ['Esculpindo as montanhas', .78]; this.mesas();
-    yield ['Plantando cactos', .86]; this.props(); this.lakes(); this.sky(); this.relva = new Relva(this);
+    yield ['Plantando cactos', .86]; this.props(); this.lakes(); this.sky(); this.cochos(this.pocasL || []); this.relva = new Relva(this);
     yield ['Desenhando o mapa', .94]; this.mapImage();
   }
   buildTerrain() {
@@ -134,6 +134,7 @@ export class World {
   // só a distância das paredes, antes da pintura: o que fica atrás de outra parede nem chega a ser colorido. O empurrãozinho para trás evita falha na face da frente
   static fundo(m) { const q = new THREE.Mesh(m.geometry, World.mF ||= new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 })); q.renderOrder = -1; q.matrixAutoUpdate = false; q.visible = false; q.name = 'fundo'; return q; }
   finish(s, x, z, r) {
+    if (s.pocas) (this.pocasL ||= []).push(...s.pocas);
     const near = World.mesh(s.g.build()), far = World.mesh(s.far.build(), false), inn = World.mesh(s.gi.build()); const nf = World.fundo(near), nn = World.fundo(inn); this.group.add(nf, nn, near, far, inn);
     let sg = null; if (s.signs.length) { sg = this.signMesh(s.signs); this.group.add(sg); }
     if (s.gv.p.length) this.group.add(sg = juntos(sg, this.vitrais(s)));
@@ -254,6 +255,24 @@ export class World {
           float esp=smoothstep(.30,.02,vF+sin(tA*.9+vA.x*.3+vA.z*.22)*.05)*smoothstep(.50,.72,texture2D(det,vA.xz*.16+vec2(tA*.012,0.)).g+.18); outgoingLight=mix(outgoingLight,vec3(.86,.82,.72),esp*.5);
           diffuseColor.a=clamp(smoothstep(-.02,.28,vF)*mix(.62,.95,max(funda,fr)),0.,1.); }\n#include <opaque_fragment>`); };
     this.riverMesh(mat); for (const l of LAKES) { const g = new THREE.RingGeometry(.01, l.r * 1.13, 40, 12).rotateX(-Math.PI / 2), p = g.attributes.position, F = []; for (let i = 0; i < p.count; i++) F.push(l.level - this.height(l.x + p.getX(i), l.z + p.getZ(i))); g.setAttribute('fundo', new THREE.Float32BufferAttribute(F, 1)); const m = new THREE.Mesh(g, mat); m.position.set(l.x, l.level, l.z); this.group.add(m); } }
+  // água dos cochos: limpa, com o fundo de tábuas aparecendo, ondinhas que batem nas bordas, céu refletido e luz dançando no fundo
+  cochos(L) {
+    if (!L.length) return; const P = [], U = [], M = []; for (const c of L) for (const i of [0, 2, 1, 0, 3, 2]) { const p = c.P[i]; P.push(p[0], p[1], p[2]); U.push(p[3], p[4]); M.push(c.a, c.red ? 0 : c.b, c.f); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('lc', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('md', new THREE.Float32BufferAttribute(M, 3));
+    const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }); m.onBeforeCompile = s => { nevoa(s); const q = this.skyU; Object.assign(s.uniforms, { det: DET, tA: TEMPO, cT: q.top, cM: q.mid, cL: q.low });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 lc; attribute vec3 md; varying vec2 vC; varying vec3 vM, vA;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvC=lc; vM=md; vA=(modelMatrix*vec4(position,1.)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        uniform sampler2D det; uniform float tA; uniform vec3 cT,cM,cL; varying vec2 vC; varying vec3 vM, vA;
+        float onda(vec2 p){ float t=tA; return sin(dot(p,vec2(7.3,2.9))+t*1.5)*.30+sin(dot(p,vec2(-4.1,9.7))-t*1.9)*.24+sin(dot(p,vec2(13.1,-8.3))+t*2.6)*.11+sin(dot(p,vec2(17.,15.))-t*3.1)*.06+texture2D(det,p*.35+vec2(t*.010,-t*.007)).g*.8; }
+        float luzes(vec2 p){ vec2 q=p*7.; float c=1.; for(int n=0;n<3;n++){ float t=tA*(.5+float(n)*.17); q=mat2(.80,.60,-.60,.80)*q+vec2(sin(q.y*.9+t),cos(q.x*.8-t*1.1))*.75; c=min(c,abs(sin(q.x)+cos(q.y*.9+float(n)))*.62); } return pow(1.-min(1.,c),7.); }`)
+        .replace('#include <opaque_fragment>', `{ vec3 V=cameraPosition-vA; float D=length(V); V/=D; vec2 w=vA.xz; if(vM.y<=0.&&length(vC)>vM.x) discard; float e=.02, k=1./(1.+D*.06), h=onda(w); vec3 n=normalize(vec3((h-onda(w+vec2(e,0.)))*.016*k,e,(h-onda(w+vec2(0.,e)))*.016*k));
+          vec3 r=reflect(-V,n); r.y=abs(r.y); float fr=.05+.95*pow(1.-max(dot(n,V),0.),4.); vec3 ceu=mix(mix(cL,cM,smoothstep(.0,.16,r.y)),cT,smoothstep(.1,.65,r.y)); float s1=max(dot(r,solD),0.);
+          vec2 bd=vM.xy-abs(vC); float beira=vM.y>0.?min(bd.x,bd.y):vM.x-length(vC), sombra=smoothstep(0.,.13,beira); vec2 fundo=w-V.xz/max(V.y,.25)*vM.z*.75+n.xz*.35;
+          ceu=mix(vec3(dot(ceu,vec3(.3,.59,.11))),ceu,.72); vec3 luz=outgoingLight, corpo=mix(vec3(.030,.062,.055),vec3(.060,.125,.108),sombra)*(luz*.9+.10)+vec3(.62,.66,.46)*luz*luzes(fundo)*.34*sombra*step(.01,vM.y);
+          float men=smoothstep(.016,.003,beira); outgoingLight=mix(corpo,ceu*vec3(.95,.95,.92),min(1.,fr*1.1+.05))+solC*(pow(s1,700.)*7.+pow(s1,70.)*.12)*min(1.,dot(luz,vec3(.5)))+ceu*men*.10;
+          diffuseColor.a=clamp(mix(vM.y>0.?.46:.90,.96,min(1.,fr*1.7))+(1.-sombra)*.16,0.,1.); }\n#include <opaque_fragment>`); };
+    const q = this.pocaM = new THREE.Mesh(g, m); q.matrixAutoUpdate = false; q.receiveShadow = true; q.name = 'cochos'; this.group.add(q);
+  }
   sky() { // céu pintado: três faixas de cor, sol com halo e nuvens que andam, iluminadas do lado do sol
     this.skyU = { top: { value: new THREE.Color(0x3f8fd2) }, mid: { value: new THREE.Color(0x8cc3e6) }, low: { value: new THREE.Color(0xd6c4bf) }, sol: SOL, solc: SOLC, t: TEMPO, det: DET, nuv: { value: new THREE.Color(0x8d96a8) }, fecha: { value: 0 }, brilho: { value: 1 }, raio: { value: 0 }, po: { value: 0 }, poC: { value: new THREE.Color(0xd9a673) } };
     const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.9999999;}', fragmentShader: `varying vec3 d; uniform vec3 top,mid,low,sol,solc,nuv,poC; uniform float po; uniform float t,fecha,brilho,raio; uniform sampler2D det;
