@@ -114,7 +114,8 @@ export function detail(size = 512, aniso = 8) {
   }
   const t = new THREE.DataTexture(D, size, size, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; DET.value?.dispose(); DET.value = t; return t;
 }
-export const QL = { lamps: 6 };
+// qualidade escolhida, lida na hora de montar os programas: lampiões por ponto, distância do detalhe e luz simples (baixa)
+export const QL = { lamps: 6, perto: 1, corpo: 1, leve: false };
 // ---------- texturas pintadas (tools/texturas.py): inclinação em RG, claridade em B, uma camada por superfície ----------
 export const TEX = { value: null }, SOL = { value: new THREE.Vector3(0, 1, 0) }, SOLC = { value: new THREE.Color(1, .8, .5) }, TEMPO = { value: 0 }, VENTO = { value: new THREE.Vector4(.938, .346, .3, 0) };
 export const K = { liso: 0, telha: 1 / 16, pedra: 2 / 16, terra: 3 / 16, palha: 4 / 16, couro: 5 / 16, pano: 6 / 16, metal: 7 / 16, rocha: 8 / 16, cacto: 9 / 16, folha: 10 / 16, areia: 11 / 16, cimento: 12 / 16, tijolo: 13 / 16, verniz: 14 / 16, papel: 15 / 16, madeira: 1 };
@@ -151,18 +152,31 @@ const CHAO = `
   GX=dFdx(vWP); GY=dFdy(vWP); float ds=length(vViewPosition);
   vec4 sp=texture2D(splat, vWP.xz/3200.+.5); vec3 wn0=normalize(vWN); vec2 P=vWP.xz, PX=GX.xz, PY=GY.xz;
   float nz=texture2D(det, P*.013).g, n2=texture2D(det, P*.11).g, steep=smoothstep(.93,.80,wn0.y), cap=vColor.a;
-  vec3 Ta=pega(P*.31,0.), Ka=CR, Tb=pega(mat2(.8,.6,-.6,.8)*P*.083,0.), Kb=CR, Tt=pega(P*.27,1.), Kt=CR;
+  vec3 Ta=pega(P*.31,0.), Ka=CR;
+  #ifdef LEVE
+  vec3 Tb=Ta, Kb=Ka, Tt=pega(P*.27,1.), Kt=CR;
+  #else
+  vec3 Tb=pega(mat2(.8,.6,-.6,.8)*P*.083,0.), Kb=CR, Tt=pega(P*.27,1.), Kt=CR;
+  #endif
   float road=smoothstep(.30,.62,sp.r+(n2-.5)*.34+(Tt.b-.5)*.22), gr=smoothstep(.34,.60,cap+(nz-.5)*.35)*(1.-road)*(1.-steep);
   vec3 c=diffuseColor.rgb; c*=mix(vec3(.94,.90,.86),vec3(1.05,1.04,1.02),smoothstep(.3,.68,nz));
   vec2 q=(Ta.rg*2.-1.)*.8+((mat2(.8,-.6,.6,.8)*(Tb.rg*2.-1.)))*.6; RG=.94;
   CR=mix(Ka,Kb,.45); vec3 areia=tom(c,.95);
   vec3 ct=mix(c*vec3(.90,.82,.74),vec3(.60,.40,.245),road*.80); CR=Kt; vec3 terra=tom(ct,.92); float mt=max(road,smoothstep(.56,.76,nz+(Tt.b-.5)*.3)*.85); c=mix(areia,terra,mt); q=mix(q,(Tt.rg*2.-1.),mt);
-  if(gr>.01){ vec3 Tg=pega(P*.36,2.); float k=smoothstep(.0,.35,gr*1.35-(1.-Tg.b)*.35); c=mix(c,tom(diffuseColor.rgb*vec3(.96,.92,.70),1.),k); q=mix(q,(Tg.rg*2.-1.)*1.1,k); }
+  if(gr>.01){ 
+  #ifdef LEVE
+  vec3 Tg=Ta; CR=Ka;
+  #else
+  vec3 Tg=pega(P*.36,2.);
+  #endif
+  float k=smoothstep(.0,.35,gr*1.35-(1.-Tg.b)*.35); c=mix(c,tom(diffuseColor.rgb*vec3(.96,.92,.70),1.),k); q=mix(q,(Tg.rg*2.-1.)*1.1,k); }
   NB=vec3(q.x,0.,q.y)*(1.-steep);
   if(steep>.01){ tri3(vWP*.12,.12,wn0,3.); c=mix(c,tom(diffuseColor.rgb*vec3(1.0,.92,.86),1.05),steep); }
   c*=1.-.52*sp.b*(.8+.4*n2);
+  #ifndef LEVE
   if(ds<130.&&steep<1.){ vec2 vl=vento.xy, vt=vec2(-vento.y,vento.x), mx=max(abs(PX),abs(PY)); float al=dot(P,vl), ac=dot(P,vt), on=textureLod(det,vec2(al*.006-vento.w*.003,ac*.02),0.).g-.27, lv=log2(max(mx.x,mx.y)*512.)-1.2;
     float a1=textureLod(det,vec2((al-vento.w*.95)*.026,ac*.21+on*.7),lv-2.4).g, a2=textureLod(det,vec2((al-vento.w*1.3)*.062+.3,ac*.55+on*1.3),lv-1.2).g, fio=smoothstep(.28,.50,a1*.6+a2*.4)*vento.z*(1.-steep)*smoothstep(130.,30.,ds); c=mix(c,vec3(.86,.57,.31),min(.5,fio*.62)); NB*=1.-fio*.6; }
+  #endif
   diffuseColor.rgb=c;`;
 const COISA = `
   int id=int(vE.z*16.+.5); vec3 wn0=normalize(vWN); vec3 c=diffuseColor.rgb; float sujo=texture2D(det, vWP.xz*.07+vWP.yy*.05).g; GX=dFdx(vWP); GY=dFdy(vWP);
@@ -201,14 +215,18 @@ export const LUZES = `
     #ifdef LN
     for(int i=0;i<LN;i++){ vec3 d=lamps[i].xyz-vWP; float q=max(0.,1.-dot(d,d)/(lamps[i].w*lamps[i].w+.001)); L+=q*q*(.45+.55*max(dot(nW,normalize(d)),0.)); } reflectedLight.indirectDiffuse+=L*vec3(1.,.60,.26)*.8*fora*diffuseColor.rgb;
     #endif
+    #ifdef LEVE
+    reflectedLight.indirectSpecular+=irradiance*material.specularColor*(1.-.6*material.roughness)*.5; reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(6.)); }
+    #else
     vec3 V=normalize(cameraPosition-vWP), R=reflect(-V,nW); float nv=clamp(dot(nW,V),0.,1.), r=material.roughness; vec3 ceu=hemisphereLights[0].skyColor, ch=hemisphereLights[0].groundColor, f=brdfA(material.specularColor,r,nv);
     vec3 am=ambiente(R,r,ceu,ch,solC*3.,solD), giE=irradiance/max(vec3(.02),mix(ch,ceu,.5+.5*nW.y)); reflectedLight.indirectSpecular+=noComodo(vWP)?comodo(vWP,R,r)*f:am*f*min(giE,vec3(1.6))*mix(1.,.55,r)*.5; reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(6.)); }
+    #endif
   #endif`;
 function paint(m, terrain) {
   m.onBeforeCompile = s => {
     s.uniforms.det = DET; s.uniforms.splat = SPLAT; s.uniforms.vento = VENTO; s.uniforms.lamps = LAMPS; s.uniforms.tex = TEX; s.uniforms.cor = COR; Object.assign(s.uniforms, CUBO); nevoa(s); giU(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${terrain ? '' : 'attribute vec4 aE; attribute vec2 aQ; varying vec4 vE; varying vec2 vQ;'} varying vec3 vWP; varying vec3 vWN;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n ${terrain ? '' : 'vE=aE; vQ=aQ*.01;'} vWP=(modelMatrix*${terrain ? '' : '\n#ifdef USE_INSTANCING\ninstanceMatrix*\n#endif\n'}vec4(position,1.)).xyz; vWN=normal;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LN ${QL.lamps}\nuniform sampler2D det; uniform sampler2D splat; uniform vec4 vento; uniform vec4 lamps[6]; ${terrain ? '' : 'varying vec4 vE; varying vec2 vQ;'} varying vec3 vWP; varying vec3 vWN; ${FERRO} ${REFLEXO} ${GI}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${QL.leve ? '#define LEVE\n' : ''}#define LN ${QL.lamps}\nuniform sampler2D det; uniform sampler2D splat; uniform vec4 vento; uniform vec4 lamps[6]; ${terrain ? '' : 'varying vec4 vE; varying vec2 vQ;'} varying vec3 vWP; varying vec3 vWN; ${FERRO} ${REFLEXO} ${GI}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (terrain ? CHAO : COISA)).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RELEVO)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(RG,.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=MT;')
       .replace('#include <lights_fragment_end>', LUZES + '\n#include <lights_fragment_end>');
