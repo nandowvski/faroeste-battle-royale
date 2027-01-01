@@ -11,11 +11,11 @@ export class Diag {
     if (!(t > 1)) { if (this.seg) this.zera(); return; } this.seg = t; this.qd++; this.H[e < 8 ? 0 : e < 16 ? 1 : e < 33 ? 2 : e < 66 ? 3 : 4]++; this.F[e < 2.5 ? 0 : e < 3.4 ? 1 : e < 4.2 ? 2 : e < 5.1 ? 3 : e < 6.7 ? 4 : e < 8 ? 5 : e < 12 ? 6 : 7]++;
     if (e > Math.max(12, this.ma * 3) && e < 3000) { const h = performance.now(); this.nt++; this.trava.push({ h, t, e, c: a.c, l: a.l, ng, np, gp, o: a.c > e * .5 ? a.n : '', ev: [...new Set(this.ev.filter(v => v[0] > h - e - 60).map(v => v[1]))].slice(-6) }); this.trava.sort((a, b) => b.e - a.e).splice(12); } this.ma += (Math.min(e, 50) - this.ma) * .01;
   }
-  zera() { this.seg = this.nt = this.qd = 0; this.trava = []; this.H = [0, 0, 0, 0, 0]; this.F = [0, 0, 0, 0, 0, 0, 0, 0]; this.pl = {}; this.npl = 0; this.lo = []; }
+  zera() { this.seg = this.nt = this.qd = 0; this.trava = []; this.H = [0, 0, 0, 0, 0]; this.F = [0, 0, 0, 0, 0, 0, 0, 0]; this.pl = {}; this.npl = 0; this.pll = {}; this.nll = 0; this.lo = []; }
   nota(k) { this.ev.push([performance.now(), NOME[k] || k]); if (this.ev.length > 40) this.ev.shift(); }
   // o que o navegador contou sobre a tarefa longa que bateu com esta travada
   longa(v) { const q = this.lo.find(o => o.t < v.h && o.t + o.d > v.h - v.e); return q ? q.s : ''; }
-  resumo() { return { seg: this.seg | 0, qd: this.qd, n: this.nt, h: this.H, f: this.F, pl: this.npl ? Object.fromEntries(Object.entries(this.pl).map(([k, v]) => [k, +(v / this.npl).toFixed(2)])) : undefined, med: +this.ma.toFixed(2), lista: this.trava.map(v => ({ t: +v.t.toFixed(1), e: Math.round(v.e), jogo: Math.round(v.l), des: Math.round(v.c - v.l), placa: Math.round(v.gp), o: v.o || undefined, pecas: v.ng || undefined, prog: v.np || undefined, ev: v.ev.length ? v.ev : undefined, nav: this.longa(v) || undefined })) }; }
+  resumo() { return { seg: this.seg | 0, qd: this.qd, n: this.nt, h: this.H, f: this.F, pl: this.npl ? Object.fromEntries(Object.entries(this.pl).map(([k, v]) => [k, +(v / this.npl).toFixed(2)])) : undefined, pll: this.nll ? Object.fromEntries(Object.entries(this.pll).map(([k, v]) => [k, +(v / this.nll).toFixed(2)])) : undefined, med: +this.ma.toFixed(2), lista: this.trava.map(v => ({ t: +v.t.toFixed(1), e: Math.round(v.e), jogo: Math.round(v.l), des: Math.round(v.c - v.l), placa: Math.round(v.gp), o: v.o || undefined, pecas: v.ng || undefined, prog: v.np || undefined, ev: v.ev.length ? v.ev : undefined, nav: this.longa(v) || undefined })) }; }
   liga() {
     this.on = !this.on; if (!this.el) {
       const e = this.el = document.createElement('pre'); e.style.cssText = 'position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;margin:0;padding:10px 16px;background:rgba(18,11,6,.84);color:#ffe2a0;font:600 14px/1.45 ui-monospace,Consolas,monospace;border:1px solid rgba(255,210,120,.35);border-radius:6px;pointer-events:none;white-space:pre'; document.body.append(e);
@@ -28,7 +28,7 @@ export class Diag {
   troca(n) { const h = performance.now(), d = h - this.ph; if (this.pn && d > this.maiorD) { this.maiorD = d; this.maior = this.pn; } this.pn = n; this.ph = h; }
   parte(n) { this.troca(n); if (!this.on && !this.am || !this.ext) return; this.fecha(); const q = this.gl.createQuery(); this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, q); this.q.push([n, q]); this.aberta = true; }
   // um quadro a cada 400 diz quanto a placa gasta em cada parte; só lê o resultado quando já está pronto
-  colhe() { const gl = this.gl, Q = this.q; if (!gl.getQueryParameter(Q[Q.length - 1][1], gl.QUERY_RESULT_AVAILABLE)) return; const ok = !gl.getParameter(this.ext.GPU_DISJOINT_EXT); for (const [n, q] of Q.splice(0)) { const v = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); if (ok) this.pl[n] = (this.pl[n] || 0) + v; } if (ok) this.npl++; }
+  colhe() { const gl = this.gl, Q = this.q; if (!gl.getQueryParameter(Q[Q.length - 1][1], gl.QUERY_RESULT_AVAILABLE)) return; const ok = !gl.getParameter(this.ext.GPU_DISJOINT_EXT), le = this.ma > 9; /* quadros lentos contados à parte */ for (const [n, q] of Q.splice(0)) { const v = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); if (ok) { this.pl[n] = (this.pl[n] || 0) + v; if (le) this.pll[n] = (this.pll[n] || 0) + v; } } if (ok) { this.npl++; if (le) this.nll++; } }
   fecha() { if (this.aberta) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.aberta = false; } }
   fim() { this.troca(''); this.fecha(); }
   // e: tempo entre quadros; c: tempo do processador; l: parte dele gasta com as regras do jogo

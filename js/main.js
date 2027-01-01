@@ -18,7 +18,7 @@ import { account, semente as sementeDe } from './account.js';
 import { CHARS, WEAPONS, AMMO, JACKETS, HATS, REVOLVERS, pele } from './data.js';
 import { Jogo } from './jogo.js'; import { Aquece } from './aquece.js'; import { abreTudo } from './assets.js';
 import { Jogador } from './jogador.js';
-import { Rede } from './rede.js'; import { Tutorial, carregaVozes } from './tutorial.js';
+import { Rede } from './rede.js'; import { Nitidez } from './nitidez.js'; import { Tutorial, carregaVozes } from './tutorial.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 import { Luzes } from './gi.js';
 import { Vidros } from './vidro.js';
@@ -34,7 +34,7 @@ setup(R); R.autoClear = false; R.info.autoReset = false;
 const S = new THREE.Scene(), F = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .08, 3800), camF = new THREE.PerspectiveCamera(58, 1, .02, 8); S.fog = new THREE.Fog(0xc4b4be, 300, 3200);
 const L = lights(S, 2048, 60), LF = { hemi: new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.7), sun: new THREE.DirectionalLight(0xffd9a4, 2.6) }; F.add(LF.hemi, LF.sun, LF.sun.target); LF.sun.target.position.set(.02, -.2, -.45); LF.sun.shadow.mapSize.set(1024, 1024); Object.assign(LF.sun.shadow.camera, { left: -.75, right: .75, top: .75, bottom: -.75, near: .3, far: 3.4 }); LF.sun.shadow.bias = -.0012; LF.sun.shadow.normalBias = .0016; LF.sun.shadow.radius = 2.4;
 const W = new World(S), fx = new FX(S), balas = new Balas(S, W), hud = initHud(settings), fr = new THREE.Frustum(), frM = new THREE.Frustum(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
-const gi = new Luzes(W), moveis = new Moveis(S); let expo = 1, solMao = 1, espelho = null, papel, pronto = false, jogo = null, jg = null, tut = null, rede = null, pausado = false, menuG = null, chuva = 0, auto = 1;
+const gi = new Luzes(W), moveis = new Moveis(S); let expo = 1, solMao = 1, espelho = null, papel, pronto = false, jogo = null, jg = null, tut = null, rede = null, pausado = false, menuG = null, chuva = 0; const nit = new Nitidez();
 
 // ---------- luz do dia, pôr do sol do menu e chuva tóxica ----------
 const C = h => new THREE.Color(h), LUZ = {
@@ -48,7 +48,7 @@ function luz(a, b = null, k = 0) { const m = (x, y) => b ? lerp(x, y, k) : x, c 
 let sombraQ = '', areia = null;
 const pos = new Pos(R);
 function qualidade() {
-  const q = G.qualidade; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * G.escala * auto); R.setSize(innerWidth, innerHeight, false); cam.aspect = camF.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); camF.updateProjectionMatrix();
+  const q = G.qualidade; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * G.escala * nit.k); R.setSize(innerWidth, innerHeight, false); cam.aspect = camF.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); camF.updateProjectionMatrix();
   W.view0 = W.view = (q === 'alto' ? 1300 : q === 'medio' ? 950 : 700) * G.distancia; W.grassR = q === 'alto' ? 64 : q === 'medio' ? 40 : 30; if (W.relva) W.relva.p.x = 1e9; pos.ajusta(q === 'alto' ? 2 : q === 'medio' ? 1 : 0); areia?.qualidade(q); LF.sun.castShadow = q !== 'baixo';
   const s = G.sombras; if (s !== sombraQ) { sombraQ = s; L.sun.castShadow = s !== 'off'; const n = s === 'alta' ? 2048 : 1024, r = s === 'alta' ? 55 : 42; L.sun.shadow.mapSize.set(n, n); L.sun.shadow.map?.dispose(); L.sun.shadow.map = null; Object.assign(L.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r }); L.sun.shadow.camera.updateProjectionMatrix(); L.sun.shadow.normalBias = r / n * 1.6; L.r = r; L.n = n; }
 }
@@ -122,7 +122,7 @@ async function terminar(r) {
 const cheia = () => { if (!G.telaCheia || !document.documentElement.requestFullscreen) return; (document.fullscreenElement ? Promise.resolve() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).then(() => navigator.keyboard?.lock?.(['ControlLeft', 'ControlRight', 'AltLeft', 'Tab', 'Escape', 'Space', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c => c.length > 1 ? c : 'Key' + c).concat([...'0123456789'].map(n => 'Digit' + n)))).catch(() => { }); };
 // F11 liga e desliga a tela cheia de verdade, e a escolha fica: sem isso o jogo voltava para a tela cheia sozinho no clique seguinte
 // no fim de cada partida grava as travadas (versão, placa de vídeo e piores quadros; sem nome e sem conta), para dar para corrigir o que trava no PC de quem joga
-const registra = () => { if (diag.seg < 12 || TESTE && TESTE !== 'registro') return; const r = diag.resumo(), b = R.getDrawingBufferSize(new THREE.Vector2()); account.travadas(diag.placa, { ...r, tela: `${b.x}x${b.y}`, q: G.qualidade, lim: G.limiteFps, nav: (navigator.userAgentData?.brands || []).map(v => v.brand + ' ' + v.version).filter(v => !/Not/.test(v)).join(', ').slice(0, 80) || navigator.userAgent.slice(-60), modo: jogo?.cfg.modo, gente: jogo?.atores.length, auto }); diag.zera(); }; addEventListener('pagehide', () => { if (jogo) registra(); });
+const registra = () => { if (diag.seg < 12 || TESTE && TESTE !== 'registro') return; const r = diag.resumo(), b = R.getDrawingBufferSize(new THREE.Vector2()); account.travadas(diag.placa, { ...r, tela: `${b.x}x${b.y}`, q: G.qualidade, lim: G.limiteFps, nav: (navigator.userAgentData?.brands || []).map(v => v.brand + ' ' + v.version).filter(v => !/Not/.test(v)).join(', ').slice(0, 80) || navigator.userAgent.slice(-60), modo: jogo?.cfg.modo, gente: jogo?.atores.length, auto: +nit.k.toFixed(2) }); diag.zera(); }; addEventListener('pagehide', () => { if (jogo) registra(); });
 let saindo = false; const querCheia = b => { if (G.telaCheia !== b) { G.telaCheia = b; saveSettings(); } }, sairCheia = () => { if (!document.fullscreenElement) return; saindo = true; navigator.keyboard?.unlock?.(); document.exitFullscreen().catch(() => { }).finally(() => { saindo = false; }); };
 addEventListener('keydown', e => { if (e.code !== 'F11') return; const sol = e.repeat; if (document.fullscreenElement) { e.preventDefault(); if (sol) return; querCheia(false); sairCheia(); if (jogo && !menu.tela()) setTimeout(() => hud.aviso('TELA CHEIA DESLIGADA', innerHeight >= screen.height - 2 ? 'Aperte F11 mais uma vez para sair da tela cheia do navegador' : 'F11 liga de novo', 3), 250); } else if (innerHeight >= screen.height - 2) querCheia(false); /* tela cheia do próprio navegador: ele mesmo sai */ else if (jogo && document.documentElement.requestFullscreen) { e.preventDefault(); if (!sol) { querCheia(true); cheia(); } } }, true);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !saindo && jogo) querCheia(false); }); // saiu por conta própria (segurando ESC, por exemplo): não força de volta
@@ -150,7 +150,7 @@ const menu = initMenu({
 function iniciar(op) { if (!rede?.host || !pronto) return; if (op.bots === 'amigos' && rede.pares.size < 1) return menu.toast('Falta pelo menos um amigo na sala.'); const cfg = { tipo: op.tipo, modo: op.modo, jogadores: op.jogadores, bots: op.bots, dif: op.dif, ctrl: op.ctrl, cam: 'fp', seed: semente(), humanos: [{ peer: rede.id, ...cara() }, ...[...rede.pares].map(([id, p]) => ({ peer: id, ...p.p }))] }; rede.comecar(cfg); comecar({ ...cfg, eu: rede.id }, rede); }
 
 // ---------- laço ----------
-let ant = performance.now(), enviar = 0, fps = 60, tempo = 0, med = { n: 0, cpu: 0, max: 0 }, lento = 0, bordaT = 0, hudT = 0, dentroCasa = false;
+let ant = performance.now(), enviar = 0, fps = 60, tempo = 0, med = { n: 0, cpu: 0, max: 0 }, bordaT = 0, hudT = 0, dentroCasa = false;
 // sem limite de FPS: o processador prepara um quadro enquanto a placa desenha o anterior. "folga" é quanto ele espera depois que a placa terminou
 // (negativa: começa antes de ela terminar). Ela encolhe quando a placa fica parada e cresce devagar quando sobra fila, então o mouse é lido o mais tarde possível sem perder FPS
 const diag = new Diag(R, S), aq = new Aquece(R, S, cam, pos); let regra = 0, mq = 16;
@@ -166,8 +166,7 @@ canal.port1.onmessage = () => {
 if (TESTE) globalThis.LACO = () => ({ folga, ritmo, fila: fila.length });
 function quadro(agora) {
   agenda(); if (!pronto) return; const lim = G.limiteFps, e = agora - ant; if (lim > 0 && e < 1000 / lim - .4) return; ant = lim > 0 ? agora - (e < 2000 / lim ? e % (1000 / lim) : 0) : agora; let dt = Math.min(e / 1000, .1); diag.comeco(); if (e > 0) { mq = damp(mq, Math.min(e, 250), 3, dt); fps = 1000 / mq; } const c0 = performance.now(); passo(dt); const c = performance.now() - c0; med.n++; med.cpu += c; med.max = Math.max(med.max, c); diag.quadro(e, c, regra - c0, folga, pausado || document.hidden ? null : jogo?.t);
-  // se a placa não dá conta, baixa a resolução aos poucos em vez de travar
-  if (jogo && !pausado && !TESTE && (!lim || lim > 60)) { lento = fps < 55 ? lento + dt : Math.max(0, lento - dt * 2); if (lento > 4 && auto > .65) { auto -= .12; lento = 0; qualidade(); } }
+  if (jogo && !TESTE) { if (pausado || document.hidden || jogo.t < 1) nit.zera(); else if (nit.passo(dt, fps, c / Math.max(mq, 1), lim)) qualidade(); }
 }
 // o olho se acostuma: dentro de casa a imagem clareia devagar, e as mãos recebem a luz do cômodo
 const fazEspelho = () => G.qualidade === 'baixo' ? null : espelho ||= new Espelho(R, S, W, gi, G.qualidade === 'alto' ? 256 : 128);

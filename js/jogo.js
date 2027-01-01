@@ -15,7 +15,10 @@ import { clamp, damp, dampAng, lerp, rng, TAU } from './util.js';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), SOM = { rev: 'tiro_rev', winchester: 'tiro_winchester', escopeta: 'tiro_escopeta' };
 export const GALOPE = 12; // m/s do cavalo a galope, sem bônus
-const REDEA = new THREE.Vector3(-.05, 1.72, -.47); export const RIDE_Y = .62, TIME = { solo: 1, dupla: 2, trio: 3, esquadrao: 4 };
+const REDEA = new THREE.Vector3(-.07, 1.75, -.33), EU = new THREE.Euler(), QU = new THREE.Quaternion(), EY = new THREE.Vector3(0, 1, 0);
+// inclinação do cavalo e de quem monta. te: empinada; e: cavalo inteiro (ladeira, salto e empinada); l: tronco da pessoa, que compensa a ladeira e vai para trás com a empinada
+export const tombo = h => { const te = (h.emp || 0) * .72, e = (h.inc || 0) + (h.gir || 0) + te; return { te, e, l: (e - te) * .3 + te * .7 }; };
+ export const RIDE_Y = .62, TIME = { solo: 1, dupla: 2, trio: 3, esquadrao: 4 };
 const RAIO_DIN = 15; // metros alcançados pela explosão da dinamite
 export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drink: 2.4, bandage: 4, throw: 1.05, revive: 8, mapa: 1e9, bate: .85, come: 2.2, empina: 2.2, segura: 1e9, segcantil: 1e9, segband: 1e9, segbife: 1e9 }, ACTS = Object.keys(ACT);
 export const ARMAS = Object.keys(WEAPONS);
@@ -253,7 +256,7 @@ export class Jogo {
     }
     // quem ficar 3 s embaixo do chão ou dentro de uma rocha volta para cima, com o cavalo junto
     if ((this.lt = (this.lt || 0) + dt) > .25) { const q = this.lt; this.lt = 0; for (const a of this.atores) if (this.local(a) && this.vivo(a) && !a.gar) { const o = a.cav !== null ? this.cavalos[a.cav] : a; a.lim = this.W.limbo(o) ? (a.lim || 0) + q : 0; if (a.lim > 2.7) { a.lim = 0; this.resgatar(o); if (o !== a) { a.x = o.x; a.y = o.y; a.z = o.z; } } } if (this.host) for (const h of this.cavalos) if (h.r === null && !['morto', 'sumiu'].includes(h.st)) { h.lim = this.W.limbo(h) ? (h.lim || 0) + q : 0; if (h.lim > 2.7) { h.lim = 0; this.resgatar(h); } } }
-    for (const a of this.atores) this.quadroAtor(a, dt, frustum); for (const h of this.cavalos) this.quadroCavalo(h, dt, frustum); this.quadroLoot(dt); this.aves.update(dt);
+    for (const h of this.cavalos) this.quadroCavalo(h, dt, frustum); /* o cavalo primeiro: quem monta usa a posição dele neste mesmo quadro */ for (const a of this.atores) this.quadroAtor(a, dt, frustum); this.quadroLoot(dt); this.aves.update(dt);
   }
   umSegundo() {
     const z = this.z; if (this.fim) return; for (const a of this.atores) { if (a.st === 'caido') { a.hp -= 100 / 40; // 40 s caído
@@ -282,11 +285,13 @@ export class Jogo {
     const m = a.corpo, p = m || a; if (m) { m.t += dt; if (m.t > 14 && a.rig) { this.S.remove(a.rig.group); a.rig.solta(); a.rig = null; } } const d = Math.hypot(p.x - this.cam.x, p.z - this.cam.z), on = (this.vivo(a) || (m && m.t < 14)) && d < 270 && !(a === this.eu && this.primeira);
     if (!on) { if (a.rig) a.rig.group.visible = false; return; }
     if (!a.rig) { if (this.criou) return; this.criou = 1; this.veste(a); }
-    const R = a.rig, h = a.cav !== null ? this.cavalos[a.cav] : null; R.setLod(d > 38 * QL.corpo ? 1 : 0); const vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(p.x, p.y + 1.2, p.z), 1.6)); R.group.visible = vis; if (h) { const f = frente(h.yaw), k = a.gar ? -.52 : 0; const em = h.emp ? h.emp * .72 : 0, e = em + clamp(h.inc || 0, -.7, .7), c = Math.cos(e), s = Math.sin(e), tr = RIDE_Y * s + .55 * (1 - c) + k * -c + k; R.group.position.set(h.x + f[0] * (k - tr), h.y + RIDE_Y * c + .55 * s - Math.sin(Math.min(1, h.pouso || 0) * Math.PI) * .1 + (h.rig?.sobe || 0), h.z + f[2] * (k - tr)); R.group.rotation.order = 'YXZ'; R.group.rotation.x = em * .4 + (e - em) * .3; } else { R.group.position.set(p.x, R.alto(p.y), p.z); R.group.rotation.x = 0; } R.group.rotation.y = a.yaw;
+    const R = a.rig, h = a.cav !== null ? this.cavalos[a.cav] : null; R.setLod(d > 38 * QL.corpo ? 1 : 0); const vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(p.x, p.y + 1.2, p.z), 1.6)); R.group.visible = vis; if (h) { // preso à sela: a mesma posição e a mesma inclinação do cavalo, em ladeira, salto ou empinada
+      const f = frente(h.yaw), { te, e } = tombo(h), c = Math.cos(e), s = Math.sin(e), k = a.gar ? .52 : 0, Y = RIDE_Y + (h.rig?.sobe || 0) - Math.sin(Math.min(1, h.pouso || 0) * Math.PI) * .1, t = .55 * (1 - Math.cos(te)) + Y * s + k * c; R.group.position.set(h.x - f[0] * t, h.y + .55 * Math.sin(te) + Y * c - k * s, h.z - f[2] * t); R.group.quaternion.setFromEuler(EU.set(e, h.yaw, 0, 'YXZ')).multiply(QU.setFromAxisAngle(EY, a.yaw - h.yaw));
+    } else { R.group.position.set(p.x, R.alto(p.y), p.z); R.group.rotation.set(0, a.yaw, 0, 'YXZ'); }
     if (!m && !h && a.chao && a.st === 'vivo' && d < 60) this.pisa(a, R, dt); else if (!a.chao) a.passo = 9;
     a.acum = (a.acum || 0) + dt; if (!vis || (d > 60 && a.acum < .033) || (d > 130 && a.acum < .066)) return; const w = WEAPONS[a.arma], sp = Math.hypot(a.vx, a.vz), c = Math.cos(a.yaw), s = Math.sin(a.yaw), vf = sp > .1 ? (a.vx * s + a.vz * c) / sp : -1, vr = sp > .1 ? (a.vx * c - a.vz * s) / sp : 0;
     const per = d < 34 && !h && !m && a.chao && a.st === 'vivo'; if (per) { const W = this.W, q = .22, fx = -s, fz = -c; R.ladeira = damp(R.ladeira || 0, Math.abs(p.y - W.height(p.x, p.z)) < .05 ? Math.atan((W.height(p.x + fx * q, p.z + fz * q) - W.height(p.x - fx * q, p.z - fz * q)) / (2 * q)) : 0, 10, a.acum); }
-    R.update(Math.min(a.acum, .1), { solo: per ? this.W : null, y: p.y, speed: h ? 0 : sp, mz: vf, mx: vr, crouch: a.cr > .5, pitch: a.pitch, aim: a.aim || a.tiroT > 0, ads: a.ads, run: a.corre && sp > 4, air: !a.chao && !h, ride: !!h, cav: h?.rig, hy: h ? angN(h.yaw - a.yaw) : 0, down: a.st === 'caido', dor: a.dor, dead: !!m, weapon: a.arma, type: w.type === 'rev' ? 'rev' : 'long', wt: w.type, skin: this.skin(a), act: a.act, mon: a.mon, kick: a.kick, spin: a.spin }); a.acum = 0;
+    R.update(Math.min(a.acum, .1), { solo: per ? this.W : null, y: p.y, speed: h ? 0 : sp, mz: vf, mx: vr, crouch: a.cr > .5, pitch: a.pitch, aim: a.aim || a.tiroT > 0, ads: a.ads, run: a.corre && sp > 4, air: !a.chao && !h, ride: !!h, cav: h?.rig, hy: h ? angN(h.yaw - a.yaw) : 0, tb: h ? tombo(h) : null, down: a.st === 'caido', dor: a.dor, dead: !!m, weapon: a.arma, type: w.type === 'rev' ? 'rev' : 'long', wt: w.type, skin: this.skin(a), act: a.act, mon: a.mon, kick: a.kick, spin: a.spin }); a.acum = 0;
   }
   skin(a) { return pele(a, WEAPONS[a.arma].type); }
   quadroCavalo(h, dt, fr) {
