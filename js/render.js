@@ -27,7 +27,7 @@ export const MUNDO = { value: new THREE.Matrix4() };
 const LUZC = `
   #if NUM_HEMI_LIGHTS > 0
   { mat3 m3=mat3(mundo); vec3 wn=normalize(vWN), nW=normalize(m3*(vec4(normal,0.)*viewMatrix).xyz), cP=(mundo*vec4(cameraPosition,1.)).xyz, L=vec3(0.); float fora=1.; LUZ_GI
-    vec3 V=normalize(cP-vWP), R=reflect(-V,nW); float nv=clamp(dot(nW,V),0.,1.), r=material.roughness; vec3 ceu=hemisphereLights[0].skyColor, ch=hemisphereLights[0].groundColor, f=brdfA(material.specularColor,r,nv);
+    vec3 V=normalize(cP-vWP), R=reflect(-V,nW); float nv=clamp(dot(nW,V),0.,1.), r=material.roughness; vec3 ceu=hemisphereLights[0].skyColor, ch=hemisphereLights[0].groundColor, f=brdfA(material.specularColor,r,nv)*(sk==8?.35:sk==9?.55:1.);
     vec3 am=ambiente(R,r,ceu,ch,solC*3.,solD), giE=irradiance/max(vec3(.02),mix(ch,ceu,.5+.5*nW.y)), sE=clamp(giE,vec3(.04),vec3(1.5)); am*=1.-.35*smoothstep(.02,-.25,R.y);
     reflectedLight.indirectSpecular+=(noComodo(vWP)?comodo(vWP,R,r)*f:am*f*sE*(sk==1?1.15:mix(1.,.6,r)*.7));
     float bo=1.-nv, nl=dot(nW,solD); vec3 so=solV;
@@ -36,7 +36,7 @@ const LUZC = `
     else if(fio){ vec3 T=normalize(vOM*vec3(0.,1.,.25)); T=normalize(T-normal*dot(T,normal)); vec3 H=normalize(geometryViewDir+directionalLights[0].direction); float t1=dot(T,H), an=sqrt(max(0.,1.-t1*t1)); reflectedLight.directSpecular+=so*max(0.,dot(normal,directionalLights[0].direction)*.8+.2)*(pow(an,sk==9?28.:70.)*(sk==8?.055:.028)+pow(an,9.)*.006)*(.25+1.3*oL)*(diffuseColor.rgb*2.+.10); reflectedLight.indirectDiffuse+=diffuseColor.rgb*irradiance*bo*bo*bo*.35; }
     reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(7.)); }
   #endif`;
-const LUZ0 = 'vec3 solV=vec3(0.);\n' + THREE.ShaderChunk.lights_fragment_begin.replace(/(NUM_DIR_LIGHTS[\s\S]*?RE_Direct\([^;]*;)/, '$1\n#if UNROLLED_LOOP_INDEX == 0\n solV=directLight.color;\n#endif\n');
+const LUZ0 = 'vec3 solV=vec3(0.); if(fio){ material.specularColor=vec3(sk==8?.010:.020); material.specularF90=.35; }\n' + THREE.ShaderChunk.lights_fragment_begin.replace(/(NUM_DIR_LIGHTS[\s\S]*?RE_Direct\([^;]*;)/, '$1\n#if UNROLLED_LOOP_INDEX == 0\n solV=directLight.color;\n#endif\n');
 const COM_GI = `irradiance=gi(irradiance,vWP,wn,nW,fora);
     #ifdef LN
     for(int i=0;i<LN;i++){ vec3 d=lamps[i].xyz-vWP; float q=max(0.,1.-dot(d,d)/(lamps[i].w*lamps[i].w+.001)); L+=q*q*(.45+.55*max(dot(nW,normalize(d)),0.)); } reflectedLight.indirectDiffuse+=L*vec3(1.,.60,.26)*.8*fora*diffuseColor.rgb;

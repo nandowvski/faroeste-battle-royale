@@ -220,7 +220,7 @@ export class HorseRig {
     const R = this.rabo, cr = this.cr, h = Math.min(dt, .05), va = dt > 0 ? clamp((sobe - (cr.y || 0)) / Math.max(dt, .004), -2, 2) : 0; cr.y = sobe; R.v += (-R.x * 26 - R.v * 3.4 - turn * 7 * clamp(v / 5, 0, 1) + S(a1) * (passo * 1.4 + g * .8)) * h; R.x = clamp(R.x + R.v * h, -.9, .9); cr.v += (-cr.a * 70 - cr.v * 7 - va * 9) * h; cr.a = clamp(cr.a + cr.v * h, -.5, .5);
     const er = g * .85 + trote * .22 + ar * .5 + em * .4 + bo * .1; qe(B[3].quaternion, er + cr.a * .5 + S(t * 1.2) * .02 - M * .2, R.x * .25, R.x * .55); qe(B[20].quaternion, g * .34 + S(a1 - .9) * .16 * g + S(2 * a1 - .9) * .05 * trote + cr.a * .5, R.x * .2, R.x * .5 - R.v * .022); qe(B[21].quaternion, g * .1 + S(a1 - 1.9) * .24 * g + S(2 * a1 - 1.8) * .07 * trote, 0, R.x * .3 - R.v * .05);
     // vento que os fios sentem: o do mundo menos a corrida do cavalo, com um pouco de atraso
-    { const y = this.group.rotation.y, W = VENTO.value, k = 2 + W.z * 9, e = B[23].matrixWorld.elements; W2.set(W.x * k + S(y) * v, -p.vy * .5 || 0, W.y * k + C(y) * v); this.vt.lerp(W2, 1 - Math.exp(-5 * dt)); e[12] = this.vt.x; e[13] = this.vt.y; e[14] = this.vt.z; }
+    { const y = this.group.rotation.y, W = VENTO.value, k = .5 + W.z * 5.5, e = B[23].matrixWorld.elements; W2.set(W.x * k + S(y) * v, -p.vy * .5 || 0, W.y * k + C(y) * v); this.vt.lerp(W2, 1 - Math.exp(-5 * dt)); e[12] = this.vt.x; e[13] = this.vt.y; e[14] = this.vt.z; }
     B[22].quaternion.setFromAxisAngle(CRESTA, -Math.max(0, g * (.42 + S(a1 * 2 - .7) * .16 + S(t * 13) * .06) + Math.abs(cr.a) * .8 + trote * .08 + ar * .3 + em * .22 + S(t * 1.6) * .015));
   }
 }
