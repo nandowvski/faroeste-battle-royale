@@ -2,6 +2,7 @@
 // fica numa textura, montada antes da partida. Andando, só muda a lista de quem aparece: nada é criado nem enviado no meio do jogo.
 import { THREE, REFLEXO, LUZES, CUBO, LAMPS, QL, nevoa } from './geo.js';
 import { GI, giU } from './gi.js';
+import { NOVO } from './data.js';
 export const PECA = new Map(), VIDRO = new Set(), PM = { a: { value: null }, b: { value: null }, c: { value: null }, tecla: { value: new Float32Array(89) }, lugar: { value: null }, quem: { value: null } };
 const COPIA = `attribute float vaga; uniform highp sampler2D lugar; uniform highp usampler2D quem;
   mat4 copia(){ int v=int(vaga+.5), i=int(texelFetch(quem,ivec2(v&127,v>>7),0).r)*3; vec4 a=texelFetch(lugar,ivec2(i&127,i>>7),0), b=texelFetch(lugar,ivec2((i+1)&127,(i+1)>>7),0), c=texelFetch(lugar,ivec2((i+2)&127,(i+2)>>7),0); return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.); }`;
@@ -17,13 +18,13 @@ export async function pilha(R, baixa, n, lado, aniso, srgb, cada) {
   await Promise.all([um(), um(), um(), um()]); liga(); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); R.state.unbindTexture(); return t;
 }
 export async function carregaMoveis(R, dir, lado, aniso, cada) {
-  const [b, g] = await Promise.all(['moveis.bin', 'moveis.img'].map(async f => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f); return r.arrayBuffer(); })), l = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), o0 = 4 + l, al = n => (n + 3) & ~3, N = h.camadas; (h.vidro || []).forEach(i => VIDRO.add(i));
+  const [b, g] = await Promise.all(['moveis.bin', 'moveis.img'].map(async f => { const r = await fetch(dir + f + NOVO); if (!r.ok) throw new Error(f); return r.arrayBuffer(); })), l = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), o0 = 4 + l, al = n => (n + 3) & ~3, N = h.camadas; (h.vidro || []).forEach(i => VIDRO.add(i));
   let j = 0; for (const k of 'abc') { const w = j++; PM[k].value = await pilha(R, async i => { const [o, n] = h.tex[i * 3 + w]; return new Blob([new Uint8Array(g, o, n)], { type: 'image/webp' }); }, N, k === 'c' ? lado >> 1 : lado, aniso, k === 'a', cada); }
   for (const q of h.objetos) { let o = o0 + q.o; const n = q.n; q.p = new Uint16Array(b, o, n * 3); o += al(n * 6); q.uv = new Uint16Array(b, o, n * 2); o += al(n * 4); q.nr = new Int8Array(b, o, n * 3); o += al(n * 3); q.cm = new Uint8Array(b, o, n * 2); o += al(n * 2); q.ix = new (n < 65536 ? Uint16Array : Uint32Array)(b, o, q.i); PECA.set(q.nome, q); }
 }
 // texturas em camadas num arquivo só, duas por camada. corpo.img: mão, armas, cavalos e personagens (cor em a, relevo + brilho em b); fumaca.img: fumaça e explosão
 const PACOTE = {}; export async function carregaCamadas(R, url, lado, aniso, alvo, srgb, cada) {
-  const g = await (PACOTE[url] ||= fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })), l = new DataView(g).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(g, 4, l)));
+  const g = await (PACOTE[url] ||= fetch(url + NOVO).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })), l = new DataView(g).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(g, 4, l)));
   let j = 0; for (const k of 'ab') { const w = j++; alvo[k].value = await pilha(R, async i => { const [o, n] = h.tex[i * 2 + w]; return new Blob([new Uint8Array(g, 4 + l + o, n)], { type: 'image/webp' }); }, h.camadas, lado, aniso, srgb && !w, cada); }
 }
 export function material(op = {}) {

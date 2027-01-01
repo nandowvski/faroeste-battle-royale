@@ -123,7 +123,7 @@ export class Maos {
     // coice: sobe e recua na hora e volta macio
     { const c = COICE[wt] || COICE.rev, M = this.mol ||= { x: new Mola(18), y: new Mola(13, .5), z: new Mola(18, .7), g: new Mola(14, .5), d: new Mola(15, .5) }, r = Math.random; if (tiro) { const m = 1 - s.ads * .5, n = .88 + r() * .24, l = r() < .7 ? 1 : -1; M.x.w = M.z.w = c.w; M.x.bate(c.sobe * m * n); M.z.bate(c.recua * (1 - s.ads * .25) * n); M.y.bate(c.sobe * .07 * m); M.g.bate(c.gira * m * (l * .6 + r() * .6)); M.d.bate(c.gira * .35 * m * (r() * 2 - 1)); }
       const x = M.x.passo(dt); R.multiply(qe(x, M.d.passo(dt), M.g.passo(dt), t2)); P.add(L.set(M.d.x * .12, M.y.passo(dt) + x * .03, M.z.passo(dt))); }
-    let giro = 0; if (rv) giro = k === 'draw' ? smooth(.22, .92, u) : (p.spin ?? 1) < 1 && !rec ? smooth(.0, 1, p.spin) : 0;
+    let giro = 0; if (rv) giro = k === 'draw' ? smooth(.22, .92, u) : (p.spin ?? 1) < 1 && !rec && (p.ads || 0) < .5 ? smooth(.0, 1, p.spin) : 0; // mirando, a arma não gira no dedo: taparia o alvo do próximo tiro
     if (k === 'draw') { const w = 1 - smooth(0, rv ? .5 : .85, u); P.addScaledVector(L.set(rv ? .05 : .02, -.3, rv ? .12 : .05), w); R.multiply(qe(rv ? -.9 * w : .7 * w, rv ? 0 : .5 * w, 0, t2)); }
     if (C) this.recarrega(C, wt, u, n, P, R);
     else { if (lev > 0) { P.add(L.set(-.01, -.012, .015).multiplyScalar(lev)); R.multiply(qe(lev * .1, lev * .04, lev * .16, t2)); } }

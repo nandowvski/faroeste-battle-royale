@@ -1,7 +1,7 @@
 // Construtor de geometria low poly com cor por vértice. Tudo no jogo usa um único material,
 // então cada cidade, trecho de deserto ou personagem sai em uma chamada de desenho.
 import * as THREE from '../vendor/three.module.min.js';
-import { GI, giU } from './gi.js';
+import { GI, giU } from './gi.js'; import { NOVO } from './data.js';
 const cache = new Map(), tmp = new THREE.Color();
 export function lin(hex) { let c = cache.get(hex); if (!c) { tmp.setHex(hex); c = [tmp.r, tmp.g, tmp.b]; cache.set(hex, c); } return c; }
 const V = new THREE.Vector3();
@@ -124,7 +124,7 @@ export const COR = { value: null };
 export async function texturas(dir, size, aniso, cada) {
   const n = 16, c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d', { willReadFrequently: true });
   const pilha = async (letra, alvo) => {
-    const D = new Uint8Array(size * size * 4 * n), B = await Promise.all(Array.from({ length: n }, async (_, i) => { const r = await fetch(`${dir}${letra}${i}.webp`); if (!r.ok) throw new Error('textura ' + letra + i); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); cada?.(); return b; }));
+    const D = new Uint8Array(size * size * 4 * n), B = await Promise.all(Array.from({ length: n }, async (_, i) => { const r = await fetch(`${dir}${letra}${i}.webp${NOVO}`); if (!r.ok) throw new Error('textura ' + letra + i); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); cada?.(); return b; }));
     B.forEach((b, i) => { x.drawImage(b, 0, 0, size, size); D.set(x.getImageData(0, 0, size, size).data, i * size * size * 4); b.close(); });
     const t = new THREE.DataArrayTexture(D, size, size, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; }; alvo.value = t;
   };

@@ -1,10 +1,10 @@
 // Lê os modelos esculpidos (assets/*.bin) e monta geometrias prontas.
-import { THREE } from './geo.js';
+import { THREE } from './geo.js'; import { NOVO } from './data.js';
 const LIN = new Uint16Array(256).map((_, i) => { const c = i / 255; return Math.round((c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4)) * 65535); });
 export const models = new Map(); // nome -> [{g, t, n, buf...}]
 export async function loadAssets(files, base = './assets/', onp) {
   await Promise.all(files.map(async f => {
-    const b = await (await fetch(base + f)).arrayBuffer(), l = new DataView(b).getUint32(0, true), o = 4 + l;
+    const b = await (await fetch(base + f + NOVO)).arrayBuffer(), l = new DataView(b).getUint32(0, true), o = 4 + l;
     for (const h of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l)))) {
       const A = (T, k, n) => k < 0 ? null : new T(b, o + k, n); const c8 = A(Uint8Array, h.c, h.n * 4), c = new Uint16Array(h.n * 4); for (let i = 0; i < c.length; i++) c[i] = i % 4 === 3 ? c8[i] * 257 : LIN[c8[i]];
       if (!models.has(h.m)) models.set(h.m, []); models.get(h.m).push({ g: h.g, t: h.t, n: h.n, p: A(Int16Array, h.p, h.n * 3), nr: A(Int8Array, h.nr, h.n * 4), u: h.u === undefined ? null : A(Uint16Array, h.u, h.n * 2), l: h.l || 0, f: h.f === undefined ? null : A(Uint8Array, h.f, h.n), ix: h.ix === undefined ? null : A(Uint16Array, h.ix, h.ni), e: h.e || 8000, c, si: A(Uint8Array, h.si, h.n * 4), sw: A(Uint8Array, h.sw, h.n * 4) });
