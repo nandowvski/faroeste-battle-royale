@@ -51,5 +51,5 @@ export class Caminhos {
   constructor(W) { this.W = W; this.fila = []; }
   pede(a, b, fino, sair) { const q = new Busca(this.W, a, b, fino, sair); this.fila.push(q); return q; }
   // gasta no máximo ms milissegundos por quadro
-  update(ms = 1.2) { const t = performance.now() + ms; while (this.fila.length) { const q = this.fila[0]; if (q.cancelada) { this.fila.shift(); continue; } for (let i = 0; i < 24; i++) if (q.passo()) { this.fila.shift(); break; } if (performance.now() > t) return; } }
+  update(ms = 1.2) { if (!this.fila.length) return; const t = performance.now() + ms; while (this.fila.length) { const q = this.fila[0]; if (q.cancelada) { this.fila.shift(); continue; } for (let i = 0; i < 24; i++) if (q.passo()) { this.fila.shift(); break; } if (performance.now() > t) return; } }
 }

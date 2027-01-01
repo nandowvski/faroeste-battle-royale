@@ -2,7 +2,7 @@
 // pedir(): intenção (vai ao anfitrião). avisar(): fato consumado (vai a todos). Sozinho, tudo roda aqui mesmo.
 import { THREE } from './geo.js';
 import { ARENA, HALF, SIZE, TOWNS } from './world.js';
-import { rota, coberto, livreProximo } from './rota.js';
+import { rotaAosPoucos, coberto, livreProximo } from './rota.js';
 import { WEAPONS, AMMO, HATS, JACKETS, GEAR, BOTNAMES, CHARS, DIFS, RAR, doGear, comEfeito, pele, peleItem, armaRar, armaItem } from './data.js';
 import { Rig, HorseRig, meiaPassada } from './anim.js';
 import { itemGeo, weaponGeo, weaponName, weaponViva, hatGeo, muzzle, skinned, PECAS, COATS } from './models.js';
@@ -34,7 +34,7 @@ const BOCA = [[16, 50, 45, 41, 33, 29, 22, 35, 28, 37, 26, 40, 41, 26, 43, 42, 3
 export class Jogo {
   // cfg: {modo, jogadores, bots:'completar'|'amigos'|'explorar', seed, humanos:[{peer,nome,char,hat,skin,gear}], eu: peer}
   constructor(amb, cfg, rede = null) {
-    Object.assign(this, { W: amb.W, S: amb.S, fx: amb.fx, audio: amb.audio, cfg, rede }); this.host = !rede || rede.host; this.r = rng(cfg.seed); this.t = -8; this.T = duracao(cfg.jogadores); this.atores = []; this.cavalos = []; this.loot = new Map(); this.din = []; this.fim = null; this.ouv = {}; this.dif = DIFS[cfg.dif] || DIFS.medio; this.tamEq = TIME[cfg.modo] || 1; this.explorar = cfg.bots === 'explorar'; this.lid = 0; this.som3 = 0; this.malhas = [];
+    Object.assign(this, { W: amb.W, S: amb.S, fx: amb.fx, audio: amb.audio, nota: amb.nota || (() => { }), cfg, rede }); this.host = !rede || rede.host; this.r = rng(cfg.seed); this.t = -8; this.T = duracao(cfg.jogadores); this.atores = []; this.cavalos = []; this.loot = new Map(); this.din = []; this.fim = null; this.ouv = {}; this.dif = DIFS[cfg.dif] || DIFS.medio; this.tamEq = TIME[cfg.modo] || 1; this.explorar = cfg.bots === 'explorar'; this.lid = 0; this.som3 = 0; this.malhas = [];
     this.zona = this.explorar ? null : new Zona(this.W, cfg.seed, this.T); this.z = this.zona?.em(0) || null; this.montar(); this.bots = this.host ? new Bots(this) : null; this.eu = this.atores.find(a => a.peer === cfg.eu); this.aves = new Aves(this);
   }
   // ---------- preparação (igual para todos, pela semente) ----------
@@ -68,8 +68,8 @@ export class Jogo {
   novo(o) { const a = { y: this.W.height(o.x, o.z), vx: 0, vy: 0, vz: 0, pitch: 0, hp: 100, stam: 1, st: 'vivo', chao: true, cr: 0, corre: 0, aim: 0, ads: 0, arma: 'revolver', jaqueta: '', esp: 0, act: null, kick: 0, spin: 1, cav: null, gar: 0, abates: 0, aves: 0, lev: 0, levT: -1e9, dano: 0, usou: 0, gente: !!o.peer, saiuT: -1, vist: 0, passo: 0, ...o }; this.atores.push(a); return a; }
   // ---------- mensagens ----------
   pedir(k, d) { if (this.host) this.julgar(k, d); else this.rede.paraHost({ k, d }); }
-  avisar(k, d, exceto) { this['ev_' + k]?.(d); if (this.rede && this.host) this.rede.paraTodos({ k, d }, exceto); this.ouv[k]?.(d); }
-  receber(m, peer) { if (this.host) { const d = m.d; if (m.k === 'fogo') { if (this.atores[d.i]?.peer !== peer) return; this.ev_fogo(d); this.bots.ouviu(this.atores[d.i]); this.assustar(this.atores[d.i]); return this.rede.paraTodos(m, peer); } if (d.i !== undefined && this.atores[d.i]?.peer !== peer) return; this.julgar(m.k, d); } else { this['ev_' + m.k]?.(m.d); this.ouv[m.k]?.(m.d); } }
+  avisar(k, d, exceto) { this.nota(k); this['ev_' + k]?.(d); if (this.rede && this.host) this.rede.paraTodos({ k, d }, exceto); this.ouv[k]?.(d); }
+  receber(m, peer) { if (this.host) { const d = m.d; if (m.k === 'fogo') { if (this.atores[d.i]?.peer !== peer) return; this.ev_fogo(d); this.bots.ouviu(this.atores[d.i]); this.assustar(this.atores[d.i]); return this.rede.paraTodos(m, peer); } if (d.i !== undefined && this.atores[d.i]?.peer !== peer) return; this.julgar(m.k, d); } else { this.nota(m.k); this['ev_' + m.k]?.(m.d); this.ouv[m.k]?.(m.d); } }
   julgar(k, d) { this['ped_' + k]?.(d); }
   // ---------- quem está em pé ----------
   vivo(a) { return a.st === 'vivo' || a.st === 'caido'; }
@@ -198,7 +198,7 @@ export class Jogo {
   ped_desce(d) { const a = this.atores[d.i]; if (a.cav === null) return; this.avisar('desce', { i: a.id }); }
   ev_desce(d) { this.soltarDoCavalo(this.atores[d.i]); }
   soltarDoCavalo(a) { const h = this.cavalos[a.cav]; if (!h) return; a.cav = null; if (h.g === a.id) h.g = null; if (h.r === a.id) { h.r = null; h.ar = false; h.vy = 0; h.alvo2 = null; if (h.st === 'montado') { h.st = 'livre'; h.t = 0; } if (h.g !== null) { const b = this.atores[h.g]; h.g = null; b.cav = null; b.gar = 0; } } const f = frente(h.yaw + Math.PI / 2); a.x = h.x + f[0] * 1.1; a.z = h.z + f[2] * 1.1; this.W.collide(a, .32, 1.7); a.y = this.W.ground({ x: a.x, y: h.y + .6, z: a.z }); a.vy = 0; a.gar = 0; }
-  ped_chama(d) { const a = this.atores[d.i], m = this.cavalos.find(h => h.dono === a.id && !['morto', 'sumiu'].includes(h.st) && h.r === null); if (!m) return; const q = Math.hypot(m.x - a.x, m.z - a.z); if (q > 190) { const an = Math.random() * TAU; for (let k = 0; k < 12; k++) { const x = a.x + Math.cos(an + k) * 120, z = a.z + Math.sin(an + k) * 120; if (Math.abs(x) < HALF - 40 && Math.abs(z) < HALF - 40 && !this.W.blocked(x, z)) { m.x = x; m.z = z; m.y = this.W.height(x, z); break; } } } if (coberto(this.W, m.x, m.z, .8)) { const p = livreProximo(this.W, m.x, m.z); if (p) { m.x = p.x; m.z = p.z; m.y = this.W.height(p.x, p.z); } } m.st = 'vem'; m.alvo = a.id; m.t = 0; m.tr = 0; m.rota = null; }
+  ped_chama(d) { const a = this.atores[d.i], m = this.cavalos.find(h => h.dono === a.id && !['morto', 'sumiu'].includes(h.st) && h.r === null); if (!m) return; const q = Math.hypot(m.x - a.x, m.z - a.z); if (q > 190) { const an = Math.random() * TAU; for (let k = 0; k < 12; k++) { const x = a.x + Math.cos(an + k) * 120, z = a.z + Math.sin(an + k) * 120; if (Math.abs(x) < HALF - 40 && Math.abs(z) < HALF - 40 && !this.W.blocked(x, z)) { m.x = x; m.z = z; m.y = this.W.height(x, z); break; } } } if (coberto(this.W, m.x, m.z, .8)) { const p = livreProximo(this.W, m.x, m.z); if (p) { m.x = p.x; m.z = p.z; m.y = this.W.height(p.x, p.z); } } m.st = 'vem'; m.alvo = a.id; m.t = 0; m.tr = 0; m.rota = m.calc = null; }
   // o cavalo de um bot que está lutando ali perto aguenta os tiros e espera o dono montar de novo
   firme(h) { const o = h.dono !== null && this.atores[h.dono]; return o && o.bot && o.st === 'vivo' && o.b?.alvo && Math.hypot(o.x - h.x, o.z - h.z) < 45; }
   assustar(a) { for (const h of this.cavalos) if (h.r === null && !this.firme(h) && (h.st === 'livre' || h.st === 'vem')) { const d = Math.hypot(h.x - a.x, h.z - a.z); if (d < 48) { const an = Math.atan2(h.z - a.z, h.x - a.x) + (Math.random() - .5) * 1.2, L = 120 + Math.random() * 60; h.st = 'fuga'; h.fx = clamp(h.x + Math.cos(an) * L, 80 - HALF, HALF - 80); h.fz = clamp(h.z + Math.sin(an) * L, 80 - HALF, HALF - 80); h.t = 0; if (Math.random() < .5) this.relincha(h); } } }
@@ -218,10 +218,11 @@ export class Jogo {
     h.t += dt; const pl = () => { h.vel = damp(h.vel, 0, 3, dt); if (h.vel > .1) { const f = frente(h.yaw); h.x += f[0] * h.vel * dt; h.z += f[2] * h.vel * dt; this.W.collide(h, .75, 2.1); } h.y = damp(h.y, this.W.height(h.x, h.z), 10, dt); };
     if (h.st === 'fuga') { if (this.andarCavalo(h, h.fx, h.fz, 13.5, dt) < 6 || h.t > 16) h.st = 'livre'; }
     else if (h.st === 'vem') { const a = this.atores[h.alvo]; if (!a || !this.vivo(a) || a.cav !== null) { h.st = 'livre'; return; } const d = Math.hypot(a.x - h.x, a.z - h.z); if (d < 3.4) { h.st = 'livre'; h.t = 0; } else {
-      h.rt = (h.rt || 0) + dt; if (!h.rota || h.rt > 1.2 && Math.hypot(h.ra.x - a.x, h.ra.z - a.z) > 7) { h.rota = rota(this.W, h.x, h.z, a.x, a.z, true); h.ri = 1; h.rt = 0; h.ra = { x: a.x, z: a.z }; }
+      h.rt = (h.rt || 0) + dt; if (!h.calc && (!h.rota || h.rt > 1.2 && Math.hypot(h.ra.x - a.x, h.ra.z - a.z) > 7)) { h.calc = rotaAosPoucos(this.W, h.x, h.z, a.x, a.z, true); h.ra = { x: a.x, z: a.z }; }
+      if (h.calc && this.orca > 0) { const t = performance.now(), ate = t + this.orca; let r; do r = h.calc.next(); while (!r.done && performance.now() < ate); this.orca -= performance.now() - t; if (r.done) { h.calc = null; h.rota = r.value; h.ri = 1; h.rt = 0; } } /* o caminho sai aos poucos, entre um quadro e outro; enquanto isso segue o antigo */ if (!h.rota) { pl(); return; }
       while (h.ri < h.rota.length - 1 && Math.hypot(h.rota[h.ri][0] - h.x, h.rota[h.ri][1] - h.z) < 3) h.ri++; const p = h.rota[h.ri], u = h.rota.at(-1), f = Math.hypot(u[0] - h.x, u[1] - h.z); if (!p || h.ri === h.rota.length - 1 && f < 2.2) { if (h.rt > 1 && Math.hypot(h.ra.x - a.x, h.ra.z - a.z) < 7) { h.st = 'livre'; h.t = 0; } else h.vel = damp(h.vel, 0, 4, dt); return; }
       const c = h.rota[h.ri + 1], cv = c ? Math.abs(angN(Math.atan2(c[0] - p[0], c[1] - p[1]) - Math.atan2(p[0] - h.x, p[1] - h.z))) : 0, dp = Math.hypot(p[0] - h.x, p[1] - h.z); this.andarCavalo(h, p[0], p[1], Math.min(14, Math.max(3.4, f * .8), cv > .5 ? 4.5 + dp * .7 : 99), dt);
-      if (h.t > 26) { const q = livreProximo(this.W, a.x - frente(a.yaw)[0] * 6, a.z - frente(a.yaw)[2] * 6); if (q) { h.x = q.x; h.z = q.z; h.y = this.W.height(q.x, q.z); h.rota = null; } h.t = 0; } } }
+      if (h.t > 26) { const q = livreProximo(this.W, a.x - frente(a.yaw)[0] * 6, a.z - frente(a.yaw)[2] * 6); if (q) { h.x = q.x; h.z = q.z; h.y = this.W.height(q.x, q.z); h.rota = h.calc = null; } h.t = 0; } } }
     else if (h.sel && this.camPerto(h) < 220) { if (h.t > 14) { h.t = Math.random() * 6; const a = Math.random() * TAU; h.px = h.x + Math.cos(a) * 14; h.pz = h.z + Math.sin(a) * 14; } if (h.px !== undefined && Math.hypot(h.px - h.x, h.pz - h.z) > 2 && h.t < 9) this.andarCavalo(h, h.px, h.pz, 1.7, dt); else pl(); } else pl();
   }
   camPerto(p) { let m = 1e9; for (const a of this.atores) if (!a.bot) { const c = a === this.eu && this.cam ? this.cam : a, d = Math.hypot(c.x - p.x, c.z - p.z); if (d < m) m = d; } return m; }
@@ -233,7 +234,7 @@ export class Jogo {
   }
   // ---------- quadro ----------
   update(dt, cam, frustum) {
-    this.cam = cam; const novo = this.t < 0 && this.t + dt >= 0; this.t += dt; if (novo) this.ouv.comeca?.(); if (this.zona) this.z = this.zona.em(Math.max(0, this.t)); this.dinamites(dt);
+    this.orca = Math.min(1, .08 + dt * 60); this.cam = cam; const novo = this.t < 0 && this.t + dt >= 0; this.t += dt; if (novo) this.ouv.comeca?.(); if (this.zona) this.z = this.zona.em(Math.max(0, this.t)); this.dinamites(dt);
     if (this.host && this.t > 0) {
       this.bots.update(dt); this.seg = (this.seg || 0) + dt; if (this.seg >= 1) { this.seg -= 1; this.umSegundo(); }
       for (const h of this.cavalos) if (h.r === null && h.st !== 'morto' && h.st !== 'sumiu') { if (h.sel && h.st === 'livre' && this.camPerto(h) > 260) continue; this.cavaloLivre(h, dt); }

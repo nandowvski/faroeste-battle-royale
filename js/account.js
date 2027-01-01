@@ -1,6 +1,6 @@
 // Conta, perfil, loja, amigos, presença e convites. Sem conta, o perfil fica só neste navegador.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { HATS, JACKETS, REVOLVERS, GEAR, PACKS, CHARS, BETA, PREMIO_NIVEL, MOEDAS_ABATE, moedasDaVaga, levelOf, comEfeito, ofertaAtual } from './data.js';
+import { HATS, JACKETS, REVOLVERS, GEAR, PACKS, CHARS, BETA, PREMIO_NIVEL, MOEDAS_ABATE, moedasDaVaga, levelOf, comEfeito, ofertaAtual, VERSION } from './data.js';
 
 const client = globalThis.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY) ?? null;
 const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -147,6 +147,7 @@ export const account = {
     if (!this.user) return [];
     return (await rpc('amigos')).map(a => ({ ...a, nivel: levelOf(a.xp).lv, online: online.has(a.id), status: online.get(a.id) ?? 'Offline' }));
   },
+  travadas(placa, dados) { fetch(SUPABASE_URL + '/rest/v1/rpc/registrar_travadas', { method: 'POST', keepalive: true, headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_versao: VERSION, p_placa: placa, p_dados: dados }) }).catch(() => { }); },
   pedirAmizade(nick) { if (!this.user) falha('Entre na sua conta.'); return rpc('pedir_amizade', { p_nick: nick }); },
   responder(id, aceita) { return rpc('responder_amizade', { p_id: id, p_aceita: !!aceita }); },
   remover(id) { return rpc('remover_amigo', { p_id: id }); },

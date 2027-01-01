@@ -12,7 +12,7 @@ export class Bots {
   perto(a) { let m = 1e9; for (const h of this.j.atores) if (!h.bot) { const c = h === this.j.eu && this.j.cam.z < 3000 ? this.j.cam : this.j.atores[h.olha] || h; m = Math.min(m, Math.hypot(c.x - a.x, c.z - a.z)); } return m; }
   update(dt) {
     this.fr = (this.fr || 0) + 1; let n = 0; for (const a of this.L) { if (!this.j.vivo(a)) continue; const b = a.b; b.dt = (b.dt || 0) + dt; if ((this.fr + a.id) % 20 === 0 || b.d === undefined) { const o = b.d; b.d = this.perto(a); if (o > 230 && b.d <= 230) this.assentar(a); } if (b.d < 230) { this.pleno(a, b.dt); b.dt = 0; n++; } else if ((this.fr + a.id) % 12 === 0) { this.longe(a, b.dt); b.dt = 0; } }
-    this.ativos = n; this.cam.update();
+    this.ativos = n; this.cam.update(Math.min(1.2, .08 + dt * 60)); // em FPS alto, menos por quadro: por segundo dá no mesmo
   }
   assentar(a) { const W = this.j.W, h = a.cav !== null ? this.j.cavalos[a.cav] : null, p = h || a; for (let k = 0; k < 20 && W.blocked(p.x, p.z); k++) { p.x += (R() - .5) * 9; p.z += (R() - .5) * 9; } p.y = W.height(p.x, p.z); a.x = p.x; a.z = p.z; a.y = p.y; a.chao = true; a.b.fila = []; a.b.meta = null; a.b.monta = a.b.giro = a.b.v = null; this.solta(a.b); }
   // ---------- eventos ----------

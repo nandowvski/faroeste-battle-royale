@@ -218,8 +218,15 @@ export function initHud(settings) {
     for (let i = 0; i < rotulos.length; i++) { const q = s.nomes?.[i], e = rotulos[i]; ver(e, q); if (q) { txt(e.firstChild, q.t); txt(e.lastChild, q.sub || ''); est(e, 'color', q.cor || '#fff'); est(e, 'transform', `translate(${q.x | 0}px,${q.y | 0}px) translate(-50%,-100%)`); est(e, 'opacity', String(q.a ?? 1)); } }
   }
 
+  // mostra tudo por um instante, quase transparente, enquanto o mapa da abertura cobre a tela: o navegador só prepara a pintura de cada peça no primeiro uso
+  function ensaio() { setTimeout(() => { // espera o primeiro quadro, que esconde o que não está em uso
+    if (raiz.hidden) return; const L = [cav, acao, visto, dica, fora, duelo, telando, zona, nomeAlvo, mira, municao].map(e => [e, e.hidden]), D = [...danos, marca, ...nums, sangue, chuva, aviso, premio], T = [[duelo, 'DUELO'], [telando, 'Assistindo'], [zona, '0:00'], [nomeAlvo, 'Nome']].filter(([e]) => !e.textContent); raiz.classList.add('ensaio'); for (const [e] of L) e.hidden = false; for (const [e, t] of T) e.textContent = t;
+    const C = ['', ' cabeca', ' cura', ' chuva']; nums.forEach((n, i) => { n.textContent = '-' + 1234567890 * (i + 1) % 1e4; n.className = 'h-num' + C[i % 4]; n.style.left = n.style.top = '50%'; }); premio.children[0].innerHTML = '<span class="moeda">★</span>'; for (const e of D) e.style.opacity = 1; const F = Object.keys(ITENS).map((n, i) => { const e = el('h-kill' + (i % 2 ? ' meu' : ''), feed, '<b>Nome</b><i></i><b>Nome</b>'); e.children[1].innerHTML = item(n); return e; });
+    setTimeout(() => { raiz.classList.remove('ensaio'); for (const [e, h] of L) e.hidden = e._h ?? h; for (const [e] of T) e.textContent = e._t ?? ''; for (const e of D) e.style.opacity = e === sangue ? e._opacity ?? '' : ''; for (const n of nums) n.textContent = ''; for (const e of F) e.remove(); }, 700);
+  }, 150); }
+
   return {
-    arrasta,
+    arrasta, ensaio,
     show(b) { raiz.hidden = !b; if (!b) { this.mapa(false); ultYaw = 9; for (const e of rotulos) ver(e, false); feed.textContent = ''; aviso.classList.remove('on'); premio.classList.remove('on'); ver(ficha, false); assinatura.ficha = ''; } document.body.classList.toggle('emjogo', !!b); },
     update,
     killfeed(quem, vitima, arma, meu) {
