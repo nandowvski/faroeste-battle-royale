@@ -9,6 +9,7 @@ const qe = (q, x, y, z) => q.setFromEuler(E.set(x, y, z)), UA = .29, FA = .26, M
 const a = V(), b = V(), c = V(), d = V(), e = V(), f = V(), q1 = Q(), q2 = Q(), q3 = Q();
 const RX90 = qe(Q(), Math.PI / 2, 0, 0), LFORE = Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)));
 
+const C0 = -.62, B0 = r => r.mesh.skeleton.bones[0];
 const br0 = t => Math.sin(t * 1.7) * .004, TAU = Math.PI * 2, wrap = v => v - Math.floor(v), Zf = V(0, 0, -1), h0 = V(), h1 = V(), h2 = V(), h3 = V(), h4 = V(), h5 = V(), h6 = V(), q4 = Q(), q5 = Q(), q6 = Q(), q7 = Q();
 export const meiaPassada = (v, cr) => tab(PASSADA, v) * (1 - cr * .16) / 2;
 const tab = (T, v) => { let i = 1; while (i < T.length - 1 && v > T[i][0]) i++; const [a, b] = T[i - 1], [c, d] = T[i]; return lerp(b, d, clamp((v - a) / (c - a), 0, 1)); };
@@ -31,6 +32,12 @@ const QUEDAS = [
   { P: [.22, .18, .1], R: [.12, .35, -1.42], c: [-.16, -.18, .1], h: [-.22, -.2, .2], m: [[.3, -.42], [.02, -.44]], f: [[-.5, .08, -.12], [-.44, .12, .2]] },
   { P: [.1, .16, -.42], R: [-1.42, .5, .16], c: [.08, .1, .1], h: [.15, -.9, 0], m: [[.42, .22], [-.36, .3]], f: [[.22, .1, .36], [-.04, .11, .38]], joelho: 1 },
 ];
+// pose de quem está parado e sem arma na mão (menu, fotos): mão na fivela, na cintura ou perto do coldre
+const dedos = (fx, fy, fz, ax, ay, az) => { const f = V(fx, fy, fz).normalize(), a = V(ax, ay, az); a.addScaledVector(f, -a.dot(f)).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(f, a), f.negate(), a.negate())); };
+const CALMA = {
+  cowboy: [[V(.285, .965, -.02), dedos(.02, -1, -.18, -.1, -.1, -1), V(.9, 0, .55)], null], xerife: [[V(.29, .97, .0), dedos(.03, -1, -.15, -.1, -.1, -1), V(.9, 0, .6)], [V(-.155, 1.02, -.185), dedos(.9, -.22, -.35, .2, .95, -.1), V(-1, -.3, .5)]],
+  foradalei: [[V(.285, .97, -.03), dedos(.02, -1, -.22, -.1, -.1, -1), V(.9, 0, .5)], [V(-.285, .97, -.04), dedos(-.02, -1, -.22, .1, -.1, -1), V(-.9, 0, .5)]], cowgirl: [[V(.215, 1.03, -.035), dedos(-.32, -.5, -.8, 0, .85, -.55), V(1, .1, .35)], null], jaqueta: [[V(.30, .965, .0), dedos(.03, -1, -.15, -.1, -.1, -1), V(.9, 0, .6)], [V(-.30, .965, .0), dedos(-.03, -1, -.15, .1, -.1, -1), V(-.9, 0, .6)]],
+};
 export class Rig {
   constructor(char, hat, { fp = false, jacket = '', gear = '' } = {}) {
     this.fp = fp; this.char = char; this.group = new THREE.Group(); this.look(hat, jacket, gear);
@@ -47,7 +54,7 @@ export class Rig {
   hold(key, geo) { if (this.viva && key[0] !== 'w') this.viva.some(); if (this.key === key) return; this.key = key; this.held.visible = !!geo; if (geo) this.held.geometry = geo; }
   // braço por dois ossos. side 1 = direito
   arm(side, T, hand, pole, w = 1) {
-    const B = this.mesh.skeleton.bones, i = side > 0 ? 4 : 7, z = side > 0 && this.ombro || 0, S = a.set(side * .195 + .09 * z, .182 - .1 * z, .3 * z).applyQuaternion(this.cq).add(this.cp); const D = b.subVectors(T, S); let L = clamp(D.length(), .12, UA + FA - .004); D.normalize();
+    const B = this.mesh.skeleton.bones, i = side > 0 ? 4 : 7, z = side > 0 && this.ombro || 0, S = a.set(side * .178 + .09 * z, .18 - .1 * z, .3 * z).applyQuaternion(this.cq).add(this.cp); const D = b.subVectors(T, S); let L = clamp(D.length(), .12, UA + FA - .004); D.normalize();
     const ca = clamp((UA * UA + L * L - FA * FA) / (2 * UA * L), -1, 1), P = c.copy(pole).addScaledVector(D, -pole.dot(D)).normalize(), up = d.copy(D).multiplyScalar(ca).addScaledVector(P, Math.sqrt(1 - ca * ca)); // direção do braço
     const el = e.copy(S).addScaledVector(up, UA), fd = f.copy(S).addScaledVector(D, L).sub(el).normalize(), hx = a.crossVectors(up, fd); if (hx.lengthSq() < 1e-6) hx.set(1, 0, 0).applyQuaternion(this.cq); hx.normalize();
     const mk = (dir, out) => { const y = c.copy(dir).negate(), z = b.crossVectors(hx, y); return out.setFromRotationMatrix(M4.makeBasis(hx, y, z)); };
@@ -76,32 +83,42 @@ export class Rig {
         const sd = n ? -1 : 1, i = n ? 13 : 10, wq = wrap(ph / TAU + n * .5 - .5 + d / 2), o = volta(W.o[n], wq, d, F, D, Lc, lerp(.075, .2 + sp * .02, rn), lerp(.3, .06, rn), lerp(.72, .95, rn) * (1 - s.crouch * .3), lerp(.7, .3, rn));
         if (sp > .3 && (this.wq ||= [0, 0])[n] > .55 && wq < .45) this.pisou = (this.pisou || 0) + 1; if (this.wq) this.wq[n] = wq;
         if (mv < .3 && sp < .15 && dt > 0) { W.of[n] -= this.dyw; if (W.st[n] >= 1 && Math.abs(W.of[n]) > .5 && W.st[1 - n] >= .7) { W.st[n] = 0; W.de[n] = W.of[n]; } if (W.st[n] < 1) { W.st[n] = Math.min(1, W.st[n] + dt / .24); W.of[n] = W.de[n] * (1 - smooth(0, 1, W.st[n])); } } else { W.of[n] = damp(W.of[n], 0, 14, dt); W.st[n] = 1; }
-        const pas = W.st[n] < 1 ? Sn(W.st[n] * Math.PI) * .07 : 0, mir = Math.max(s.aim, s.crouch), rx = sd * lerp(.112 + mir * .02, lerp(.075, .045, rn) + s.crouch * .035, mv), rz = lerp(n ? -.03 - mir * .13 : .035 + mir * .13, 0, mv), of = W.of[n] * (1 - mv), a0 = yF + of; let gg2 = lerp(-s.crouch * (n ? 0 : .55), o.g, mv), fy = o.y * mv + pas + (n === (o.s > 0 ? 1 : 0) ? 1 : .3) * (sp < .15 ? mv * (1 - mv) * .16 : 0), yaw = a0 - sd * lerp(.2, .06, mv);
+        const pas = W.st[n] < 1 ? Sn(W.st[n] * Math.PI) * .07 : 0, mir = Math.max(s.aim, s.crouch), rx = sd * lerp(.112 + mir * .02 + (p.weapon ? .012 : .05), lerp(.075, .045, rn) + s.crouch * .035, mv), rz = lerp(n ? -.03 - mir * .13 : .035 + mir * .13, 0, mv), of = W.of[n] * (1 - mv), a0 = yF + of; let gg2 = lerp(-s.crouch * (n ? 0 : .55), o.g, mv), fy = o.y * mv + pas + (n === (o.s > 0 ? 1 : 0) ? 1 : .3) * (sp < .15 ? mv * (1 - mv) * .16 : 0), yaw = a0 - sd * lerp(.2, .06, mv);
         const P = W.A[n].set(rx * C(a0) + rz * Sn(a0), 0, -rx * Sn(a0) + rz * C(a0)); P.x += dx * o.s * mv; P.z += dz * o.s * mv; if (W.kn > .01) { P.lerp(h0.set(sd * .12, 0, n ? .36 : -.34), W.kn); gg2 = lerp(gg2, n ? -1.25 : 0, W.kn); }
         const pz = gg2 > 0 ? .075 : -.15, cg = C(gg2), sg = Sn(gg2), oy = -.062 - (-.062 * cg - pz * sg), oz = pz - (-.062 * sg + pz * cg); P.y = .062 + fy + oy; P.x += oz * Sn(yaw); P.z += oz * C(yaw); qe(W.fq[n], gg2, yaw, 0);
         if (s.ride > .01) { const yy = s.yaw; P.lerp(h0.set(sd * .315, .262 - Sn(gf - .6) * gg * .02, -.12).applyAxisAngle(h1.set(0, 1, 0), yy), s.ride); W.fq[n].slerp(qe(q6, .12, yy - sd * .28, 0), s.ride); }
         const H = W.H[n].set(sd * .095, -.03, 0).applyQuaternion(this.hipQ), dh = Math.hypot(P.x - H.x - this.hipP.x, P.z - H.z - this.hipP.z); teto = Math.min(teto, P.y + Math.sqrt(Math.max(.02, .8575 ** 2 - dh * dh)) - H.y + o.u * mv * 1.1 + pas * 4);
       }
       this.hipP.y = lerp(Math.min(this.hipP.y, teto), this.hipP.y, Math.max(s.air, s.ride)); if (p.dead) this.morre(dt, p, W); else this.mt = 0; B[0].position.copy(this.hipP); B[0].quaternion.copy(this.hipQ);
-      for (const n of [0, 1]) { const i = n ? 13 : 10, sd = n ? -1 : 1, P = h6.copy(W.P); if (s.ride > .01) P.addScaledVector(h5.set(sd * .9, .25, 0).applyAxisAngle(h4.set(0, 1, 0), s.yaw), s.ride); else P.x += sd * (.1 + s.crouch * .22) * C(s.yaw); W.H[n].add(this.hipP); perna(B, i, this.hipQ, W.H[n], W.A[n], h6.clone(), .44, .42); B[i + 2].quaternion.copy(q5).invert().multiply(W.fq[n]); if (this.mt) B[i + 2].quaternion.slerp(qe(q6, this.morte % 2 ? -1.25 : -.42, 0, 0), smooth(.1, .4, this.mt)); }
+      const mo = p.mon, mk = this.mk = mo && !this.mt && s.down < .2 ? mo.k : 0; if (mk) this.montando(mo, W, mk); for (const n of [0, 1]) { const i = n ? 13 : 10, sd = n ? -1 : 1, P = h6.copy(W.P); if (mk > .5) P.copy(mo.P[n]); else if (s.ride > .01) P.addScaledVector(h5.set(sd * .9, .25, 0).applyAxisAngle(h4.set(0, 1, 0), s.yaw), s.ride); else P.x += sd * (.1 + s.crouch * .22) * C(s.yaw); W.H[n].add(this.hipP); perna(B, i, this.hipQ, W.H[n], W.A[n], h6.clone(), .44, .42); B[i + 2].quaternion.copy(q5).invert().multiply(W.fq[n]); if (this.mt) B[i + 2].quaternion.slerp(qe(q6, this.morte % 2 ? -1.25 : -.42, 0, 0), smooth(.1, .4, this.mt)); }
       if (s.air > .01 && !this.mt) { // salto: impulso com a perna de trás esticada, joelhos recolhidos no alto, pernas abertas para a chegada
         const sb = clamp(this.vv / 4.5, 0, 1), ds = clamp(-this.vv / 5, 0, 1), md = 1 - Math.max(sb, ds); W.jc = p.air ? damp(W.jc || 0, smooth(1, 3.5, sp), 6, dt) : W.jc; const j = W.jc || 0;
         for (const n of [0, 1]) { const i = n ? 13 : 10, dir = [1.05 * sb + 1.02 * md + .52 * ds, -1.35 * sb - 1.5 * md - .6 * ds, -.5 * sb - .35 * md + .1 * ds], esq = [-.42 * sb + .3 * md + .1 * ds, -.5 * sb - 1.35 * md - .42 * ds, -.7 * sb - .5 * md + .12 * ds], pe = [.25 * sb + .95 * md + .42 * ds, -.3 * sb - 1.45 * md - .62 * ds, -.7 * sb - .45 * md + .12 * ds], v = n ? esq : dir; for (let c = 0; c < 3; c++) { const pe2 = pe[c] * (n ? .86 : 1); qe(q6, lerp(pe2, v[c], j) - (c ? 0 : lean * .4), 0, c ? 0 : (n ? -1 : 1) * (.06 + ds * .07) - pR); B[i + c].quaternion.slerp(q6, s.air); } } }
-      const pt = (p.pitch || 0) * nr + (p.pitch || 0) * s.ride * .6, br = Math.sin(this.t * 1.7) * .02, tw = -s.yaw * yn, cY = Sn(phb - .4) * A * .3 * nr * fir, cR = C(phb - .55) * A * .1 * nr * fir - ps * .05, bal2 = Sn(phb * 2 - .7) * A * .06 * nr + (gc ? Sn(gf - 1.2) * gg * .05 * s.ride : 0), lag = clamp(this.tr * -.035, -.16, .16) * nr;
+      const pt = (p.pitch || 0) * nr + (p.pitch || 0) * s.ride * .6, br = Math.sin(this.t * 1.7) * .02, tw = -s.yaw * yn * (1 - mk), cY = Sn(phb - .4) * A * .3 * nr * fir, cR = C(phb - .55) * A * .1 * nr * fir - ps * .05, bal2 = Sn(phb * 2 - .7) * A * .06 * nr + (gc ? Sn(gf - 1.2) * gg * .05 * s.ride : 0), lag = clamp(this.tr * -.035, -.16, .16) * nr;
       qe(B[1].quaternion, lean * .3 + pt * .18 + br + bal2 + fl * .1, tw * .5 - pY * .7 - cY * .45 + lag + fz * .12, -pR * .8 + cR * .5 + vira * .4 + fz * .06); qe(B[2].quaternion, lean * .3 + pt * .22 + fl * .16 - br * .5 + bal2 * .7, tw * .5 + (p.type === 'long' && p.weapon ? -.28 * s.aim : 0) - pY * .3 - cY * .55 + lag + fz * .22, -pR * .2 + cR * .6 + vira * .3);
+      if (mk) { qe(q6, -mo.dobra * .28 * mk, 0, 0); B[1].quaternion.multiply(q6); B[2].quaternion.multiply(q6); }
       if (this.mt) for (const [i, k] of [[1, 1], [2, 1]]) B[i].quaternion.slerp(qe(q6, ...QUEDAS[this.morte].c.map(v => v * k)), smooth(.15, .7, this.mt));
       this.cq = this.cq || Q(); this.cp = this.cp || V(); const sq = q1.copy(this.hipQ).multiply(B[1].quaternion); this.tc = cY; this.cp.set(0, .12, 0).applyQuaternion(this.hipQ).add(this.hipP).add(a.set(0, .2, 0).applyQuaternion(sq)); this.cq.copy(sq).multiply(B[2].quaternion);
       const dr = act?.k === 'drink' ? smooth(.12, .25, u) * smooth(1, .85, u) : 0; qe(B[3].quaternion, pt * .55 - lean * .75 + dr * .38 - (act?.k === 'reload' ? .28 * smooth(0, .15, u) * smooth(1, .85, u) : 0) - Sn(phb * 2 - 1.5) * A * .07 * nr - fl * .28, (p.type === 'long' && p.weapon ? .28 * s.aim : 0) + (sp < .3 && !p.aim ? Math.sin(this.t * .5) * .18 : 0) + cY * .75 - lag * 1.4 - fz * .25, -cR * .8 - vira * .9 + Sn(phb - 1.2) * A * .05 * nr * fir + (p.type === 'long' && s.ads > .3 ? -.13 * s.ads : 0));
       if (this.mt) B[3].quaternion.slerp(qe(q6, ...QUEDAS[this.morte].h), smooth(.2, .75, this.mt));
       if (s.down > .01 && !this.mt) this.caido(dt, p, sp, s.down);
     } else { this.cp = this.cp || V(); this.cq = this.cq || Q(); { const z = damp(this.fz ?? .1, p.weapon && p.type === 'long' ? -.12 : .06, 14, dt); this.fz = z; this.cp.set(0, -.41 + s.ads * .05, z); this.cq.identity(); B[0].position.set(0, -.73 + s.ads * .05, z); } }
-    this.arms(dt, p, act, u, A, ph, sp);
+    this.arms(dt, this.mk > .45 ? { ...p, weapon: null } : p, act, u, A, ph, sp);
+    if (this.mk && p.mon.pega > .01) { // mãos no arção e na patilha da sela
+      const m = p.mon, g = this.bq ||= [4, 5, 6, 7, 8, 9].map(() => Q()); g.forEach((q, i) => q.copy(B[4 + i].quaternion)); for (const n of [0, 1]) this.arm(n ? -1 : 1, h6.copy(m.mao[n]).applyMatrix4(m.M).clone(), null, V(n ? -.8 : .8, -.7, .5).applyQuaternion(this.hipQ)); g.forEach((q, i) => B[4 + i].quaternion.copy(q.slerp(B[4 + i].quaternion, m.pega)));
+    }
     if (!fp && B[17]) { // quatro dedos de cada mão: fecham na arma, nas rédeas e no que estiver na mão
       const vivo = !this.mt && s.down < .5, seg = vivo && !!p.weapon, it = vivo && ['drink', 'bandage', 'come', 'throw', 'reload', 'whistle'].includes(act?.k) || vivo && !!SEG[act?.k], D = this.ded ||= [.2, .2], solto = .12 + s.run * .55, k2 = 1 - Math.exp(-12 * dt);
       D[0] += ((seg || it ? .85 : p.ride ? .8 : solto) - D[0]) * k2; D[1] += ((seg && (p.type === 'long' || s.aim > .5) ? .75 : p.ride ? .95 : it ? .6 : solto) - D[1]) * k2; qe(B[16].quaternion, 0, 0, -D[0]); qe(B[17].quaternion, 0, 0, D[1]); B[18].quaternion.identity().slerp(B[10].quaternion, .38); B[18].scale.setScalar(p.weapon && p.type === 'rev' ? .001 : 1); // o revólver some do coldre quando está na mão
     }
     if (!fp) { // guarda a última pose viva: a queda sai dela, sem salto
       const G = this.G = this.G || B.map(() => Q()); if (this.mt) { const k = smooth(.32, 0, this.mt); if (k > 0) for (let i = 1; i < 16; i++) B[i].quaternion.slerp(G[i], k); } else for (let i = 1; i < 16; i++) G[i].copy(B[i].quaternion); (this.GP = this.GP || V()).copy(this.mt ? this.GP : this.hipP); (this.GQ = this.GQ || Q()).copy(this.mt ? this.GQ : this.hipQ); }
+  }
+  // subindo ou descendo do cavalo: quadril e pés seguem o caminho, as pernas dobram atrás deles
+  montando(m, W, k) {
+    m.grupo(this.group); m.corpo(m.w); this.hipP.lerp(h0.copy(m.hq).applyMatrix4(m.M), k); const gy = m.giro + m.hy - this.group.rotation.y; this.hipQ.slerp(qe(q6, -m.dobra * .55, gy, 0), k); m.membros(m.w); m.P ||= [V(), V()];
+    for (const n of [0, 1]) { const sd = n ? -1 : 1, longe = n !== m.perto, alto = smooth(C0 + .1, .5, m.pe[n].y); W.A[n].lerp(h0.copy(m.pe[n]).applyMatrix4(m.M), k); W.fq[n].slerp(qe(q6, longe ? -1.1 * alto * smooth(.98, .8, m.w) - .5 * smooth(.3, .45, m.w) * (1 - alto) : .1 * alto, gy * (1 - alto * .7), 0), k); m.P[n].set(sd * (.25 + alto * .5), longe ? -.9 * alto * smooth(1, .85, m.w) : .35, -1).applyQuaternion(qe(q7, 0, gy, 0)); W.H[n].set(sd * .095, -.03, 0).applyQuaternion(this.hipQ); }
+    B0(this).position.copy(this.hipP); B0(this).quaternion.copy(this.hipQ);
   }
   // morte: as pernas cedem com os pés no chão, o corpo tomba (de costas, de bruços, de lado ou de joelhos) e assenta
   morre(dt, p, W) {
@@ -142,6 +159,7 @@ export class Rig {
     if (k === 'throw') { this.hold(''); this.arm(1, fp ? V(.1, -.1, -.6).lerp(V(.25, -.5, -.2), smooth(.6, 1, u)) : abs(.12, 1.55, -.5).lerp(abs(.26, .95, 0), smooth(.6, 1, u)), null, poleR); fp ? this.arm(-1, V(-.24, -.55, -.2), null, poleL) : this.free(-1, swing, s); return; }
     if (k === 'revive') { this.hold(''); const pr = Math.abs(Math.sin(u * 40)) * .05; for (const sd of [1, -1]) this.arm(sd, fp ? V(sd * .08, -.2 - pr, -.5) : V(sd * .08, .42 - pr, -.42), null, V(sd, 0, .4)); return; }
     if (k === 'mapa') { this.hold(''); for (const sd of [1, -1]) { const lh = qe(Q(), 1.35, sd * .35, sd * -.35); fp ? this.arm(sd, V(sd * .385, -.17, -.46), lh, V(sd * .8, -1, .3)) : this.arm(sd, abs(sd * .2, 1.22, -.36), null, V(sd * .6, -1, .2)); } return; }
+    if (!W && !fp && !k && !p.ride && sp < .2 && !p.air && !s.dead) { this.hold(''); const C = CALMA[this.char] || CALMA.cowboy, r = Math.sin(this.t * 1.7) * .003; for (const n of [0, 1]) { const c = C[n], sd = n ? -1 : 1; if (c) this.arm(sd, V(c[0].x, c[0].y + r, c[0].z).applyQuaternion(this.hipQ).add(h1.set(this.hipP.x - 0, this.hipP.y - .946, this.hipP.z)), c[1], c[2]); else this.free(sd, swing * sd * -1, s); } return; }
     if (!W) { this.hold(''); if (k === 'whistle') this.arm(-1, fp ? V(-.13, -.27, -.42) : abs(0, 1.6, -.15), null, poleL); else fp ? this.arm(-1, V(-.26, -.6, -.1 + swing * .1), null, poleL) : this.free(-1, swing, s); if (p.ride) this.arm(1, fp ? V(.05, -.4, -.4) : V(.06, 1.12, -.36), null, poleR); else fp ? this.arm(1, V(.26, -.6, -.1 - swing * .1), null, poleR) : this.free(1, -swing, s); return; }
     // ---- arma na mão ----
     this.hold('w' + W + p.skin, weaponGeo(W, p.skin, this.lod)); const hip = p.type === 'rev' ? (fp ? V(.155, -.175, -.4) : V(.12, .06, -.47)) : fp ? V(.13, -.175, -.25) : V(.1, -.03, -.37), hq = Q(), P = V(), q = Q();
@@ -171,13 +189,13 @@ export class Rig {
     const rh = q2.copy(q).multiply(RX90).clone(), wr = V(0, long ? 0 : -.012, long ? .035 : .012).applyQuaternion(q).add(P).sub(V(-.022, -.055, 0).applyQuaternion(rh)); if (rot) wr.add(V(0, -.05 * rot, .02 * rot)); Rh ? this.arm(1, Rh, null, poleR) : this.arm(1, wr, rh, poleR);
     if (Lh) this.arm(-1, Lh, null, poleL);
     else if (long) { // a mão esquerda segura o guarda-mato da frente no ponto mais longe que o braço alcança
-      const lh = q.clone().multiply(LFORE), T = V(), O = V(-.195, .182, 0).applyQuaternion(this.cq).add(this.cp), pu = V(.03, -.05, 0).applyQuaternion(lh); for (let d = fp ? .3 : .36; d > .17; d -= .03) { T.set(0, .028, -d).applyQuaternion(q).add(P).sub(pu); if (fp || T.distanceTo(O) < UA + FA - .012) break; } this.arm(-1, T, lh, poleL); }
+      const lh = q.clone().multiply(LFORE), T = V(), O = V(-.178, .18, 0).applyQuaternion(this.cq).add(this.cp), pu = V(.03, -.05, 0).applyQuaternion(lh); for (let d = fp ? .3 : .36; d > .17; d -= .03) { T.set(0, .028, -d).applyQuaternion(q).add(P).sub(pu); if (fp || T.distanceTo(O) < UA + FA - .012) break; } this.arm(-1, T, lh, poleL); }
     else if (p.ride && !fp) { const y = clamp(p.hy || 0, -1.15, 1.15), c = Math.cos(y), n = Math.sin(y); this.arm(-1, V(-.05 * c - .4 * n, 1.14 - s.crouch * .1, .05 * n - .4 * c), null, poleL); this.redea = 1; }
     else if (s.ads > .25 || (fp && !p.ride && !s.run > .3)) { const lh = rh.clone(); this.arm(-1, V(-.004, -.045, -.0).applyQuaternion(q).add(P).sub(V(.036, -.05, .0).applyQuaternion(lh)), lh, poleL); }
     else fp ? this.arm(-1, V(-.26, -.6, -.1), null, poleL) : this.free(-1, swing, s);
   }
   free(side, sw, s) { // braço solto: ombro, cotovelo e punho atrasados um do outro
-    const B = this.mesh.skeleton.bones, i = side > 0 ? 4 : 7, A = this.A || 0, f = -side, a = Math.sin(this.ph - .3) * f, b = Math.sin(this.ph - .95) * f, c = Math.sin(this.ph - 1.5) * f, r = s.run, id = Math.sin(this.t * .9 + side) * .03 * (1 - Math.min(1, A * 3)); const sb = s.air * clamp(this.vv / 4.5, 0, 1), ds = s.air * clamp(.35 - this.vv / 5, 0, 1); qe(B[i].quaternion, (a * A * lerp(.95, 1.25, r) - r * .15 + id) * (1 - s.air) + sb * 1.15 + ds * .55, a * A * -.18 * side, side * (.09 + sb * .35 + ds * 1.05 + r * .06 - a * A * .1)); qe(B[i + 1].quaternion, .24 + r * .95 + (b * .5 + .5) * A * lerp(.95, .8, r), 0, side * -.06); qe(B[i + 2].quaternion, c * A * .35 + .08, 0, 0); }
+    const B = this.mesh.skeleton.bones, i = side > 0 ? 4 : 7, A = this.A || 0, f = -side, a = Math.sin(this.ph - .3) * f, b = Math.sin(this.ph - .95) * f, c = Math.sin(this.ph - 1.5) * f, r = s.run, id = Math.sin(this.t * .9 + side) * .03 * (1 - Math.min(1, A * 3)); const sb = s.air * clamp(this.vv / 4.5, 0, 1), ds = s.air * clamp(.35 - this.vv / 5, 0, 1); qe(B[i].quaternion, (a * A * lerp(.95, 1.25, r) - r * .15 + id) * (1 - s.air) + sb * 1.15 + ds * .55, a * A * -.18 * side, side * (.055 + sb * .35 + ds * 1.05 + r * .06 - a * A * .1)); qe(B[i + 1].quaternion, .24 + r * .95 + (b * .5 + .5) * A * lerp(.95, .8, r), 0, side * -.06); qe(B[i + 2].quaternion, c * A * .35 + .08, 0, 0); }
 }
 
 // começo do apoio de cada pata (fração do ciclo) no passo, no trote e no galope: dianteira direita e esquerda, traseira direita e esquerda

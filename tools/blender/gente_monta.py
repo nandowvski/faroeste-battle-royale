@@ -34,15 +34,22 @@ def so_fora(L): # só o lado de fora das peças de duas faces
     o = []
     for p in L: q = dict(p); q['F'] = p['F'][:len(p['F']) // 2] if p.get('duplo') else p['F']; o.append(q)
     return o
-def recolhe(p, S, folga=.006, alcance=.030, vezes=2): # o que está por baixo de outra peça vai um pouco para dentro
-    p['P'] = p['P'].copy()
+def recolhe(p, S, folga=.006, alcance=.030, vezes=2): # o que está por baixo de outra peça vai um pouco para dentro; folga: metros, ou um valor por vértice
+    p['P'] = p['P'].copy(); fo = np.broadcast_to(folga, len(p['P']))
     for i in list(range(len(p['P']))) * vezes:
         q = p['P'][i]
         a, nn, t, d = S['b'].find_nearest(Vector(q), alcance)
         if a is None: continue
         a, nn = np.array(a), np.array(nn); h = (q - a) @ nn
-        if h > -folga and np.linalg.norm(q - a - nn * h) < .007: p['P'][i] = q - nn * (h + folga)
+        if h > -fo[i] and np.linalg.norm(q - a - nn * h) < .001 + fo[i]: p['P'][i] = q - nn * (h + fo[i])
     return p
+def sob(R, ca, co): # camisa por baixo do colete: no peito só encosta, na manga recua mais, para não furar a cava quando o braço desce
+    S = bvh(so_fora(co))
+    for q in ca[:2]:
+        P0 = q['P'].copy(); recolhe(q, S, .006 + .010 * ss(.10, .45, q['W'][:, list(BR)].sum(1)), .05, 3); D = q['P'] - P0; k, inv = np.unique(np.round(P0 / 1e-4).astype(int), axis=0, return_inverse=True); inv = inv.reshape(-1); m = len(k); d = np.zeros((m, 3)); d[inv] = D; fixo = np.linalg.norm(d, axis=1) > 1e-6; E = inv[np.concatenate([q['F'][:, [0, 1]], q['F'][:, [1, 2]], q['F'][:, [2, 0]]])]
+        for _ in range(4): s_ = np.zeros((m, 3)); c = np.zeros(m); np.add.at(s_, E[:, 0], d[E[:, 1]]); np.add.at(s_, E[:, 1], d[E[:, 0]]); np.add.at(c, E[:, 0], 1); np.add.at(c, E[:, 1], 1); d = np.where(fixo[:, None], d, s_ / np.maximum(c, 1)[:, None] * 1.05) # o pano mergulha aos poucos antes da beirada do colete
+        q['P'] = P0 + d[inv]
+    some_debaixo(ca[0], co, .06)
 def cava(R, p, sobra=.0, desce=.16): # cava sem manga: corte reto do ombro até debaixo do braço
     P, W = p['P'], p['W']
     for s, sg in (('R', 1), ('L', -1)): A = R.Rd[s][2]; b = W[:, list((4, 5, 6, 16) if sg > 0 else (7, 8, 9, 17))].sum(1); f = np.minimum(sg * P[:, 0] - (sg * A[0] + sobra) + .10 * (P[:, 1] - A[1]) * (P[:, 1] < A[1]) * -1. * 0 - .0, b - .04); p = corta(p, f); P, W = p['P'], p['W']
@@ -50,6 +57,15 @@ def cava(R, p, sobra=.0, desce=.16): # cava sem manga: corte reto do ombro até 
 def centro(p): return p['P'][p['F']].mean(1)
 def pw(p, ossos): return p['W'][p['F']].mean(1)[:, list(ossos)].sum(1)
 BR = (4, 5, 6, 7, 8, 9, 16, 17)
+def justa(R, p, f, folga=.004, suave=8): # roupa de gente magra: a distância até o corpo encolhe (f), as dobras ficam
+    if not hasattr(R, 'so_corpo'): F = X.tri(R.c['F'], R.c['FU'])[0]; R.so_corpo = BVHTree.FromPolygons([tuple(q) for q in R.P], [tuple(int(i) for i in t) for t in F if (t < 13380).all()])
+    n = len(p['P']); D = np.zeros((n, 3))
+    for i in range(n):
+        q = p['P'][i]; a, nn, t, d = R.so_corpo.find_nearest(Vector(q)); a = np.array(a); s = (q - a) @ np.array(nn)
+        if s > 0 and d > folga: D[i] = (a - q) / d * (d - folga) * (1 - f)
+    k, inv = np.unique(np.round(p['P'] / 1e-4).astype(int), axis=0, return_inverse=True); inv = inv.reshape(-1); m = len(k); c = np.bincount(inv, minlength=m)[:, None]; d = np.stack([np.bincount(inv, D[:, j], m) for j in range(3)], 1) / c; E = inv[np.concatenate([p['F'][:, [0, 1]], p['F'][:, [1, 2]], p['F'][:, [2, 0]]])]
+    for _ in range(suave): s = np.zeros((m, 3)); c = np.zeros(m); np.add.at(s, E[:, 0], d[E[:, 1]]); np.add.at(s, E[:, 1], d[E[:, 0]]); np.add.at(c, E[:, 0], 1); np.add.at(c, E[:, 1], 1); d = d * .4 + s / np.maximum(c, 1)[:, None] * .6
+    p['P'] = p['P'] + d[inv]; return p
 def afasta(p, S, off, suave=3, geral=0): # geral: alisa a própria peça antes (colete não copia as dobras da camisa) # empurra a peça para fora da superfície S
     n = len(p['P']); viz = [[] for _ in range(n)]; E = np.unique(np.sort(np.concatenate([p['F'][:, [0, 1]], p['F'][:, [1, 2]], p['F'][:, [2, 0]]]), 1), axis=0)
     for it in range(3):
@@ -74,7 +90,7 @@ def cinturao(S, cor, y=.992, incl=.035, balas=14, fiv=LATAO, larg=.046, a0=.3): 
     b = []; la = []; n = 72
     for i in range(balas):
         a = math.pi * (1.02 + i * .052) if i < balas // 2 else math.pi * (.02 + (i - balas // 2) * .052 - .9); k = (a / (2 * math.pi) * n) % n; j = int(k); f = k - j; p = C[j] * (1 - f) + C[(j + 1) % n] * f; d = Dd[j]; p = p + d * .0098; b.append(torno([(-.020, .0), (-.020, .0060), (-.018, .0060), (-.0178, .0050), (.006, .0050), (.0072, .0046), (.013, .0040), (.018, .0022), (.0192, 0)], p + cima * .004, cima, 8)); la.append(caixa(p - d * .001, np.stack([np.cross(cima, d), cima, d], 1), (.0068, .0075, .0062), .5, 1))
-    L.append(geo('balas', junta_geo(b), S, LATAO, 1, w0)); L.append(geo('presilhas', junta_geo(la), S, tuple(v * .8 for v in cor), 4, w0))
+    if b: L.append(geo('balas', junta_geo(b), S, LATAO, 1, w0)); L.append(geo('presilhas', junta_geo(la), S, tuple(v * .8 for v in cor), 4, w0))
     j = int(.25 * n); p = C[j] + Dd[j] * .008; d = un(Dd[j]); h = un(np.cross(cima, d)); q = [(-1, -1), (-1, 1), (1, 1), (1, -1)]; anel = []
     for i in range(4):
         a, b_ = A3(*q[i]), A3(*q[(i + 1) % 4])
@@ -142,20 +158,65 @@ def corta_manga(R, p, lado, t): # tira o que passa do corte
 def sobe_barra(p, y0, y1, yh): # encurta a peça: y abaixo de y0 é espremido até a barra ficar em y1 (estava em yh)
     y = p['P'][:, 1]; k = (y0 - y1) / (y0 - yh); p['P'][:, 1] = np.where(y < y0, y0 + (y - y0) * k, y); return p
 def colete_rancho(R, S, cor, yb=1.045, bolsos=(4, 5, 7, 8, 10, 11, 13, 14)): # de couro, aberto, com bolsos: tronco da jaqueta
-    v = R.roupa['male_casualsuit05']; p = parte(v, bolsos + (2, 3, 9), 'colete', cor, 4, 'casaco', 'casaco'); p = cava(R, p); sobe_barra(p, 1.30, yb, p['P'][:, 1].min()); return [nos_dois_lados(afasta(p, S, .007, 10, 2), .004)]
-def colete_fino(R, S, cor, sx='male', yb=1.02, sup=5): # fechado, de alfaiate
-    v = R.roupa['male_elegantsuit01']; p = parte(v, (2, 4, 5), 'colete', cor, sup, 'terno', 'casaco'); p = cava(R, p, -.006); y = p['P'][:, 1]; yh = np.percentile(y, 1); sobe_barra(p, 1.30, yb, yh); return [afasta(p, S, .0065, 12, 5)]
-def casaco(R, S, cor, y_fim, sup=5, folhas=1., gola=True, so_manga=False): # casaco aberto; a barra desce até y_fim
-    v = R.roupa['male_casualsuit05']; il = (2, 3, 9, 7, 8, 13, 14, 4, 5, 10, 11); tr = parte(v, il, 'casaco', cor, sup, 'casaco', 'casaco'); mg = parte(v, (6, 12), 'manga', cor, sup, 'casaco', 'casaco'); lp = parte(v, (0, 1), 'golacasaco', cor, sup, 'casaco', 'casaco'); tr, mg, lp = (afasta(p, S, .0105 if p is not lp else .017) for p in (tr, mg, lp)); L = [nos_dois_lados(tr, .004), nos_dois_lados(mg, .003), nos_dois_lados(lp, .003)]
+    v = R.roupa['male_casualsuit05']; p = parte(v, bolsos + (2, 3, 9), 'colete', cor, 4, 'casaco', 'casaco'); p = justa(R, cava(R, p), .30); sobe_barra(p, 1.30, yb, p['P'][:, 1].min()); return [nos_dois_lados(afasta(p, S, .007, 10, 2), .004)]
+def tapa(p, maximo=.45): # fecha buracos pequenos da malha (o bolso do paletó é um furo)
+    k, inv = np.unique(np.round(p['P'] / 2e-4).astype(int), axis=0, return_inverse=True); inv = inv.reshape(-1); D = {}
+    for t, f in enumerate(p['F']):
+        for a in range(3): D[(inv[f[a]], inv[f[(a + 1) % 3]])] = (t, a)
+    livre = {a: (b, t, c) for (a, b), (t, c) in D.items() if (b, a) not in D}; feito = set(); nf, nu, np_, nw = [], [], [], []; n = len(p['P'])
+    for a0 in list(livre):
+        if a0 in feito: continue
+        L = []; a = a0
+        while a in livre and a not in feito and len(L) < 4000: feito.add(a); b, t, c = livre[a]; L.append((t, c)); a = b
+        if a != a0 or len(L) < 3: continue
+        iv = [p['F'][t][c] for t, c in L]; Q = p['P'][iv]; per = np.linalg.norm(Q - np.roll(Q, 1, 0), axis=1).sum()
+        if per > maximo: continue
+        uv = np.array([p['U'][t][c] for t, c in L]); w = p['W'][iv].mean(0); np_.append(Q.mean(0)); nw.append(w); ce = n + len(np_) - 1; m = len(L); print('   tapou', m, round(per, 3), Q.mean(0).round(2))
+        for i in range(m): j = (i + 1) % m; nf.append((iv[j], iv[i], ce)); nu.append((uv[j], uv[i], uv.mean(0)))
+    if nf: p['P'] = np.concatenate([p['P'], np_]); p['W'] = np.concatenate([p['W'], nw]); p['F'] = np.concatenate([p['F'], np.array(nf)]); p['U'] = np.concatenate([p['U'], np.array(nu)])
+    return p
+def some_debaixo(p, L, margem=.028, alcance=.034): # tira da peça o que fica coberto por L longe da beirada: não fura a roupa de cima quando o braço desce
+    from mathutils.kdtree import KDTree; L = so_fora([q for q in (L if isinstance(L, list) else [L])]); S = bvh(L); B = []
+    for q in L:
+        k, inv = np.unique(np.round(q['P'] / 2e-4).astype(int), axis=0, return_inverse=True); inv = inv.reshape(-1); v = np.concatenate([q['F'][:, [0, 1]], q['F'][:, [1, 2]], q['F'][:, [2, 0]]]); s = np.sort(inv[v], 1); _, i, c = np.unique(s, axis=0, return_index=True, return_counts=True); e = v[i[c == 1]]; [B.append(q['P'][e[:, 0]] * (1 - t) + q['P'][e[:, 1]] * t) for t in (0, .5)]
+    B = np.concatenate(B); kd = KDTree(len(B)); [kd.insert(b, i) for i, b in enumerate(B)]; kd.balance(); dentro = np.zeros(len(p['P']), bool)
+    for i, q in enumerate(p['P']):
+        a, nn, t, d = S['b'].find_nearest(Vector(q), alcance)
+        if a is None: continue
+        a, nn = np.array(a), np.array(nn); h = (q - a) @ nn
+        if h < .001 and (np.linalg.norm(q - a - nn * h) < .004 or kd.find(Vector(a))[2] > margem) and kd.find(Vector(q))[2] > margem: dentro[i] = 1
+    m = ~dentro[p['F']].all(1); print('   debaixo', p['g'], len(m), '->', m.sum()); q = filtra(p, m); o = dict(p); p.clear(); p.update(q); p['cheia'] = o; return p
+def abre(p, vao): # abre a frente: some a faixa do meio, |x| < vao(y)
+    P = p['P']; return corta(p, np.where(P[:, 2] < .01, vao(P[:, 1]) - abs(P[:, 0]), -1.))
+def colete_aberto(R, S, cor, yb=1.035, sup=4): # de couro liso, aberto na frente
+    v = R.roupa['male_elegantsuit01']; p = tapa(parte(v, (2, 4, 5), 'colete', cor, sup, 'terno', 'casaco')); p = justa(R, cava(R, p, -.006), .30); y = p['P'][:, 1]; sobe_barra(p, 1.30, yb, np.percentile(y, 1)); p = abre(p, lambda y: np.interp(y, [1.0, 1.10, 1.30, 1.42, 1.50], [.088, .066, .056, .062, .045])); return [nos_dois_lados(afasta(p, S, .0065, 10, 3), .004)]
+def bolso(S, x, y, cor, larg=.062, alt=.020): # aba de bolso na altura do quadril
+    o = A3(0, y, .01); d = un(A3(x, 0, -math.sqrt(max(1 - x * x, .01)))); r = raio(S, o, d); la = un(np.cross(A3(0, 1, 0), d)); C = np.array([o + d * ((raio(S, o + la * t, d) or r) + .004) + la * t for t in np.linspace(-larg, larg, 7)]); return geo('presilhas', tira(C, np.tile(d, (7, 1)), alt * 2, .004)[:2], S, tuple(v * .82 for v in cor), 5, None, 'casaco')
+def colete_fino(R, S, cor, sx='male', yb=1.02, sup=5, f=.30): # fechado, de alfaiate
+    v = R.roupa['male_elegantsuit01']; p = tapa(parte(v, (2, 4, 5), 'colete', cor, sup, 'terno', 'casaco')); p = justa(R, cava(R, p, -.006), f); y = p['P'][:, 1]; yh = np.percentile(y, 1); sobe_barra(p, 1.30, yb, yh); return [afasta(p, S, .0065, 12, 5)]
+def casaco(R, S, cor, y_fim, sup=5, folhas=1., gola=True, so_manga=False, liso=False, ombros=False): # casaco aberto; a barra desce até y_fim. liso: tronco de alfaiate, sem bolsos no peito
+    v = R.roupa['male_casualsuit05']; il = (2, 3, 9, 7, 8, 13, 14, 4, 5, 10, 11); tr = parte(v, il, 'casaco', cor, sup, 'casaco', 'casaco'); mg = parte(v, (6, 12), 'manga', cor, sup, 'casaco', 'casaco'); lp = parte(v, (0, 1), 'golacasaco', cor, sup, 'casaco', 'casaco'); 
+    if liso: # tronco e mangas do mesmo paletó: uma peça só, sem emenda no ombro
+        q = tapa(parte(R.roupa['male_elegantsuit01'], (2, 4, 5, 7, 8, 9, 10), 'casaco', cor, sup, 'terno', 'casaco')); q = abre(justa(R, q, .32), lambda y: np.interp(y, [.95, 1.10, 1.30, 1.42, 1.50], [.10, .082, .070, .068, .045])); tr = afasta(q, S, .0085, 10, 3); cp = capa(R, [tr], cor) if ombros else []; L = []
+        if y_fim: cs = 1.085; so = sem_bracos(tr); L.append(saia(R, bvh([so, sem_bracos(dict(P=S['P'], F=S['F'], W=S['W'], U=None))]), cor, sup, cs, y_fim, so)); br = tr['W'][:, [4, 5, 6, 7, 8, 9, 16, 17]].sum(1); tr = corta(tr, np.minimum(cs - .018 - tr['P'][:, 1], .30 - br))
+        return [nos_dois_lados(tr, .004)] + L + cp
+    tr, mg, lp = (afasta(justa(R, p, .32), S, .0085 if p is not lp else .014) for p in (tr, mg, lp)); L = [nos_dois_lados(tr, .004), nos_dois_lados(mg, .003), nos_dois_lados(lp, .003)]
     if y_fim: L.append(saia(R, bvh([tr, sem_bracos(dict(P=S['P'], F=S['F'], W=S['W'], U=None))]), cor, sup, tr['P'][:, 1].min() + .062, y_fim))
     return L
-def saia(R, S, cor, sup, y0, y1): # barra comprida do casaco: abre na frente e em fendas atrás, acompanha as coxas
-    nl = max(6, int((y0 - y1) / .05)); ys = np.linspace(y0, y1, nl); ab = .40; P, a = pano_volta(S, A3(0, 0, .01), ys, 58, .0085, lambda x, k: k * (.042 + .012 * math.sin(x * 9 + 1) + .008 * math.sin(x * 17)) + .010 * k * math.sin(x * 5 + k * 3), math.pi / 2 + ab, math.pi / 2 + 2 * math.pi - ab, False, .992); V, F = malha_grade(P); F = orienta(V, F, lambda c: c * A3(1, 0, 1)); W = np.zeros((len(V), NO)); k = ss(.98, .55, V[:, 1]); d = ss(-.10, .10, V[:, 0]); fr = ss(.10, -.10, V[:, 2]); c = k * (.42 + .30 * fr); W[:, 10] = c * d; W[:, 13] = c * (1 - d); W[:, 0] = 1 - c
+def saia(R, S, cor, sup, y0, y1, tr=None): # barra comprida do casaco: abre na frente e em fendas atrás, acompanha as coxas
+    nl = max(6, int((y0 - y1) / .05)); ys = np.linspace(y0, y1, nl); ab = .62 if tr else .40; P, a = pano_volta(S, A3(0, 0, .01), ys, 58, .0035 if tr else .0150, lambda x, k: (.0115 * ss(0, .16, k) if tr else 0) + k * (.046 + .012 * math.sin(x * 9 + 1) + .008 * math.sin(x * 17)) + .010 * k * math.sin(x * 5 + k * 3), math.pi / 2 + ab, math.pi / 2 + 2 * math.pi - ab, False, .992); V, F = malha_grade(P); F = orienta(V, F, lambda c: c * A3(1, 0, 1)); W = np.zeros((len(V), NO)); k = ss(.98, .55, V[:, 1]); d = ss(-.10, .10, V[:, 0]); fr = ss(.10, -.10, V[:, 2]); c = k * (.42 + .30 * fr); W[:, 10] = c * d; W[:, 13] = c * (1 - d); W[:, 0] = 1 - c
+    if tr: m = ss(y0 - .11, y0 - .01, V[:, 1])[:, None]; W = W * (1 - m) + pesos_perto(bvh([tr]), V) * m # costura da cintura: dobra junto com o tronco
     v = R.roupa['male_casualsuit05']; m = v.setdefault('il', ilhas(v)) == 2; s, d_ = ATL[('male_casualsuit05', 2)]; q = v['UV'][v['FU'][m]].reshape(-1, 2).copy(); q[:, 1] = 1 - q[:, 1]; q = q * s + d_; a_, b_ = q.min(0), q.max(0); h = b_ - a_; onda = lambda t: abs((t + 1) % 2 - 1) # a mesma fazenda das costas do casaco, espelhada em volta
     j = np.arange(len(V)) % P.shape[1]; i = np.arange(len(V)) // P.shape[1]; uu = a_[0] + h[0] * (.17 + .66 * onda(j / (P.shape[1] - 1) * 4)); vv = b_[1] - h[1] * (.07 + .60 * onda((y0 - ys[i]) / .635 / .60)); U = np.stack([uu, vv], 1)[F]
     return nos_dois_lados(peca('aba', V, F, W, cor, sup, U, 'casaco', 'casaco', fl=(y0, y1)), .004)
-def capa(S, cor, sup=5): # capa curta por cima dos ombros
-    ys = np.linspace(1.475, 1.275, 9); P, a = pano_volta(S, lambda y: A3(0, y, .012), ys, 60, .012, lambda x, k: .010 * k * math.sin(x * 11) + .006 * k * math.sin(x * 19 + 2), math.pi / 2 + .42, math.pi / 2 + 2 * math.pi - .42, False, 1.0); topo, _ = pano_volta(S, lambda y: A3(0, y, .012), np.array([1.515, 1.495]), 60, .016, lambda x, k: 0, math.pi / 2 + .42, math.pi / 2 + 2 * math.pi - .42, False, 1.0); P = np.concatenate([topo, P]); V, F = malha_grade(P); F = orienta(V, F, lambda c: c * A3(1, 0, 1) + A3(0, .05, 0)); return nos_dois_lados(geo('capa', (V, F), S, cor, sup, t='casaco'), .004)
+def capa(R, L, cor): # capa curta dos ombros: segunda camada do próprio casaco, mexe junto com ele e não é furada pelo braço
+    o = []; S = bvh(L)
+    for p in L:
+        q = dict(p, P=p['P'].copy()); P, W = q['P'], q['W']; f = 1.300 - P[:, 1]
+        for lado, sg in (('R', 1), ('L', -1)):
+            d1, d2, A, B, C = R.Rd[lado]; e = W[:, list((4, 5, 6, 16) if sg > 0 else (7, 8, 9, 17))].sum(1); k = ss(.25, .75, e); f = f * (1 - k) + ((P - A) @ d1 - .165) * k
+        f = np.maximum(f, .062 - np.minimum(*[np.linalg.norm(P - R.Rd[x][2] + A3(0, .105, 0), axis=1) for x in 'RL'])); N = normais(P, q['F']); q['P'] = P + N * (.0085 + .0145 * ss(-.17, 0, f))[:, None]; q = corta(q, f); q['g'] = 'capa'; o.append(nos_dois_lados(q, .004))
+    return o
 def afina(R, p, y1, k=.80): # a calça entra no cano: perna mais fina daí para baixo
     p['P'] = p['P'].copy()
     for s, sg in (('R', 1), ('L', -1)): A, B = R.j('lowerleg01.' + s), R.j('foot.' + s); m = p['P'][:, 0] * sg > 0; q = p['P'][m]; e = B + (A - B) * ((q[:, 1] - B[1]) / (A[1] - B[1]))[:, None]; f = 1 - (1 - k) * ss(y1 + .05, y1 - .03, q[:, 1])[:, None]; v = q - e; v[:, 1] = 0; p['P'][m] = q - v * (1 - f)
@@ -228,6 +289,8 @@ def camada_pele(R, nome, png, olho, barba=0., cor_barba=(.05, .035, .028), sujo=
         if n == 'olho': C[M] = np.clip(q * .5, 0, 1)[M]; Rg[M] = .10; MT |= M; H[M] = .5; continue
         x, y, z = A[..., 2], A[..., 3], A[..., 4]
         if ref is None: fr = M & (z < m['nariz'][2] + .05) & (y < m['olho'][1] + .05) & (y > m['queixo'][1]); ref = np.median(q[fr], 0); print('   pele mediana', ref.round(3))
+        if n == 'pescoco': yb = y[M].max(); fx = M & (y > yb - .03); q = q * np.clip(med_p / np.median(q[fx], 0), .6, 1.2) # o pescoço é outro pedaço do mapa: mesma cor do rosto na emenda
+        elif n == 'rosto': yb = y[M].min(); fx = M & (y < yb + .03); med_p = np.median(q[fx], 0); print('   emenda', yb.round(3), med_p.round(3))
         t = q / ref; g = t.mean(-1, keepdims=True); t = g + (t - g) * 1.12; rug = .52 + .10 * np.clip(1 - g[..., 0], -.5, 1)
         if n == 'rosto' and barba > 0: # sombra de barba: pontinhos no queixo, bigode e maxilar
             ax = abs(x); dy = y - m['boca'][1]; lab = (x / .028) ** 2 + ((dy) / .0115) ** 2 < 1; topo = .010 + .046 * ss(.030, .072, ax); d = ss(.012, -.006, dy - topo) * ss(-.100, -.055, dy) * ss(.045, .015, z); d = np.where(lab, 0, d); d *= 1 - .75 * ss(.020, .0, abs(dy - .016)) * ss(.006, .0, ax) * 0; ru = rg.random((N, N)); ru = (ru + np.roll(ru, 1, 0) * .6 + np.roll(ru, 2, 0) * .3) / 1.9; p = np.clip(ss(.38, .75, X.bor(ru, .6) * 1.15 - .05) * .42 + .46, 0, 1) * np.clip(d, 0, 1) * barba; cb = np.array(cor_barba) / .5 * 1.; t = t * (1 - p[..., None]) + cb * 1.1 * p[..., None]; rug = rug + .15 * p
@@ -278,7 +341,7 @@ VISTAS = [((.9, 1.35, -4.2, 0, .92, 0), 70), ((-3.4, 1.35, 2.6, 0, .92, 0), 70),
 def chapeu_y(R): return R.marco['olho'][1] + .052 # altura em que o chapéu assenta
 def cabelo(R, nome, cor, aperta=True, corta=None): # cabelo do MakeHuman; o que fica debaixo do chapéu encolhe para dentro da copa
     v = R.roupa[nome]; p = parte(v, None, 'cabelo', cor, 8, 'cabelo', 'cabelo', nome); y0 = chapeu_y(R) - .012; c = A3(0, y0, -.062)
-    if aperta: d = p['P'] - c; h = d[:, 1]; k = ss(-.01, .025, h)[:, None]; r = np.linalg.norm(d * A3(1 / .083, 1 / .085, 1 / .105), axis=1)[:, None]; alvo = np.minimum(1, 1.0 / np.maximum(r, 1e-3)); p['P'] = c + d * (1 - k + k * alvo)
+    if aperta: d = p['P'] - c; h = d[:, 1]; k = ss(-.01, .025, h)[:, None]; r = np.linalg.norm(d * A3(1 / .0888, 1 / .091, 1 / .1123), axis=1)[:, None]; alvo = np.minimum(1, 1.0 / np.maximum(r, 1e-3)); p['P'] = c + d * (1 - k + k * alvo)
     if corta: p = filtra(p, corta(centro(p)))
     return p
 def fios_no(R, n_faixas, pos, larg, comp, direcao, cor, curva=.3, solta=.004, grupo='barba', segs=3, dupla=True, S=None, rg=None): # tufos da camada das mechas presos na pele
@@ -301,9 +364,11 @@ def bigode(R, cor, n=70, comp=.034): # pontas caídas
     return fios_no(R, 0, L, .012, lambda a: comp * (.75 + .5 * ss(0, .025, abs(a[0]))), lambda a, n_: A3(np.sign(a[0]) * (.9 if abs(a[0]) > .006 else .5), -.62 - .8 * ss(.014, .03, abs(a[0])), 0), cor, .35, .004, 'bigode', 3, rg=rg)
 def barba(R, cor, n=420, comp=.030, baixo_=.0): # cobre queixo e maxilar
     b = R.marco['boca']; rg = np.random.default_rng(5)
-    def t(c): ax = abs(c[:, 0]); dy = c[:, 1] - b[1]; topo = -.014 + .062 * ss(.030, .070, ax); return (dy < topo) & (dy > -.085) & (c[:, 2] < .0) & ~((ax < .030) & (abs(dy) < .012)) & (c[:, 2] < b[2] + .092)
-    L = espalha(R, t, n, rg); return fios_no(R, 0, L, .013, lambda a: comp * (1 - .45 * ss(.03, .07, abs(a[0]))), lambda a, n_: A3(a[0] * 1.5, -1, -.35), cor, .32, .005, 'barba', 3, rg=rg)
-def sobrancelha(R, nome, cor): v = R.roupa[nome]; p = parte(v, None, 'sobrancelha', cor, 8, 'cabelo', 'cabelo', nome); N = normais(p['P'], p['F']); p['P'] = p['P'] + A3(0, 0, -.0012); return p
+    def t(c): ax = abs(c[:, 0]); dy = c[:, 1] - b[1]; topo = -.014 + .062 * ss(.030, .070, ax); return (dy < topo) & (dy > -.058) & (c[:, 2] < .0) & ~((ax < .030) & (abs(dy) < .012)) & (c[:, 2] < b[2] + .092)
+    L = espalha(R, t, n, rg); return fios_no(R, 0, L, .0078, lambda a: comp * (1 - .30 * ss(.03, .07, abs(a[0]))), lambda a, n_: A3(a[0] * .8, -1, -.10), cor, .05, .0016, 'barba', 2, rg=rg)
+def cilios(R, cor, k=.5): # cílios curtos: encolhem para a pálpebra
+    p = parte(R.roupa['eyelashes/eyelashes01'], None, 'sobrancelha', cor, 8, 'cabelo', 'cabelo', 'eyelashes/eyelashes01'); S = bvh(R.peca_rosto[:1]); p['P'] = np.array([np.array(a := S['b'].find_nearest(Vector(q))[0]) * (1 - k) + q * k for q in p['P']]) + A3(0, 0, -.0004); return p
+def sobrancelha(R, nome, cor, grossa=1.): v = R.roupa[nome]; p = parte(v, None, 'sobrancelha', cor, 8, 'cabelo', 'cabelo', nome); y = p['P'][:, 1]; m = np.array([y[abs(p['P'][:, 0] - x) < .006].mean() for x in p['P'][:, 0]]); p['P'] = p['P'] + A3(0, 1, 0) * ((y - m) * (grossa - 1))[:, None] + A3(0, 0, -1) * (abs(y - m) * (grossa - 1) * .25)[:, None]; N = normais(p['P'], p['F']); p['P'] = p['P'] + A3(0, 0, -.0012); return p
 # ---------------------------------------------------------------- bota e bolsas
 def botina(R, cor, y=.125): p = parte(R.roupa['shoes01'], None, 'botas', cor, 4, 'cabelo', '', 'shoes01'); return corta(p, p['P'][:, 1] - y)
 def mochila(S, cor=(.16, .070, .030), rolo=(.20, .05, .035)): # nas costas: saco de couro com aba, fivelas, bolso e cobertor enrolado
@@ -322,14 +387,14 @@ def alcas(S, cor, x=.118): # alças da mochila: por cima do ombro e por baixo do
     return L
 def juntas_braco(R, lado): return R.Rd[lado]
 def camisa(R, S0, cor, lados='RL', t=None, gola=True): # camisa do suit01: tronco, mangas (arregaçadas quando t) e dobras
-    v = R.roupa['male_casualsuit01']; p = parte(v, (0, 1, 4, 5), 'camisa', cor, 5, 'camisa', '', 'male_casualsuit01'); m = pw(p, BR) > .5; L = []; tr = filtra(p, ~m); mg = filtra(p, m); mg['g'] = 'manga'; L.append(tr)
+    v = R.roupa['male_casualsuit01']; p = justa(R, parte(v, (0, 1, 4, 5), 'camisa', cor, 5, 'camisa', '', 'male_casualsuit01'), .42); m = pw(p, BR) > .5; L = []; tr = filtra(p, ~m); mg = filtra(p, m); mg['g'] = 'manga'; L.append(tr)
     if t is not None:
         for s in lados: mg = corta_manga(R, mg, s, t)
         L.append(mg)
         for s in lados: L.append(dobra_manga(R, mg, s, t, tuple(c * 1.12 for c in cor)))
     else: L.append(mg)
     return L
-def calca(R, cor): return parte(R.roupa['male_casualsuit01'], (2, 3), 'calca', cor, 5, 'calca', '', 'male_casualsuit01')
+def calca(R, cor, f=.50): return justa(R, parte(R.roupa['male_casualsuit01'], (2, 3), 'calca', cor, 5, 'calca', '', 'male_casualsuit01'), f)
 def barras(S, R, cor, y=.115, alt=.055): # barra da calça dobrada
     L = []
     for s, o in (('R', 11), ('L', 14)):
@@ -340,7 +405,7 @@ def barras(S, R, cor, y=.115, alt=.055): # barra da calça dobrada
 def vivas(*L): # achata listas
     o = []; [o.extend(vivas(*x)) if isinstance(x, (list, tuple)) else o.append(x) for x in L if x is not None]; return o
 # ---------------------------------------------------------------- chapéus: feltro de uma peça só, com vinco, beliscões e aba curvada; origem no centro da base da copa
-def chapeu(cor, fita, estrela=0, top=.128, w=.200, l=.215, c=.060, vinco=.020, mole=0., frente=.018, couro=0, fiv=1, rx=.0875, rz=.1075, chato=0):
+def chapeu(cor, fita, estrela=0, top=.128, w=.208, l=.224, c=.060, vinco=.020, mole=0., frente=.018, couro=0, fiv=1, rx=.0935, rz=.1150, chato=0):
     na = 60; a = np.arange(na) / na * 2 * np.pi; cx, cz = np.cos(a), np.sin(a); L = []; w3 = um(o3=1); ond = mole * (.006 * np.sin(a * 3 + 1) + .004 * np.sin(a * 5 + 2)); P = []
     def copa(t, q=1.): # t: altura 0..1; q: recuo para o centro no topo
         k = 1 - .15 * t ** 1.6; x = cx * rx * k * q; z = cz * rz * k * q; y = np.full(na, top * t); return x, y, z
@@ -396,38 +461,38 @@ def faixas_bota(S, R, cor, alturas, grupo='botas'): # tiras de pano e couro enro
     return L
 def presilha_coxa(S, R, cor, y=.80): # tira do coldre na perna direita
     A, B = R.j('upperleg01.R'), R.j('lowerleg01.R'); c = B + (A - B) * (y - B[1]) / (A[1] - B[1]); C, Dd, _ = volta(S, c, A3(1, 0, 0), un(A3(0, .05, -1)), 32, .003, longe=.16); return geo('coldrealca', tira(C, Dd, .020, .0035, True)[:2], S, cor, 4, um(o10=1))
-def punhos(R, S, cor, t=.215, larg=.034): # punho da camisa aparecendo na manga do casaco
+def punhos(R, S, cor, t=.232, larg=.020): # punho da camisa aparecendo na manga do casaco
     L = []
     for s, o in (('R', 5), ('L', 8)):
-        d1, d2, A, B, C = R.Rd[s]; q = B + d2 * t; u = un(np.cross(d2, A3(0, 0, 1))); v = np.cross(d2, u); n = 26; a = np.arange(n) / n * 2 * np.pi; r = np.array([raio(S, q, u * math.cos(x) + v * math.sin(x), .12) or .035 for x in a]); P = [q + d2 * h + (u * np.cos(a)[:, None] + v * np.sin(a)[:, None]) * (r + e)[:, None] for h, e in ((-larg, .004), (-larg * .5, .0062), (larg * .6, .0060), (larg, .0045), (larg, .0005))]; V, F = malha_grade(np.array(P), roda_v=True); F = orienta(V, F, lambda c: (c - q) - d2 * ((c - q) @ d2)[:, None]); L.append(geo('punho', (V, F), S, cor, 5))
+        d1, d2, A, B, C = R.Rd[s]; q = B + d2 * t; u = un(np.cross(d2, A3(0, 0, 1))); v = np.cross(d2, u); n = 26; a = np.arange(n) / n * 2 * np.pi; r = np.array([raio(S, q, u * math.cos(x) + v * math.sin(x), .12) or .035 for x in a]); P = [q + d2 * h + (u * np.cos(a)[:, None] + v * np.sin(a)[:, None]) * (r + e)[:, None] for h, e in ((-larg, .0005), (-larg * .5, .0025), (larg * .6, .0040), (larg, .0032), (larg, .0002))]; V, F = malha_grade(np.array(P), roda_v=True); F = orienta(V, F, lambda c: (c - q) - d2 * ((c - q) @ d2)[:, None]); L.append(geo('punho', (V, F), S, cor, 5))
     return L
 def gravata(S, cor): # laço fino de fita no colarinho
     c = A3(0, 1.487, 0); h = raio(S, c, FR); c = c + FR * (h + .010); L = [caixa(c, np.eye(3), (.008, .008, .006), .9, 2)]
     for s in (1, -1): L.append(caixa(c + A3(s * .024, .001, .003), G.gira((0, 0, 1), s * .12), (.019, .011, .004), .9, 2)); t = np.linspace(0, 1, 7); C = np.stack([s * (.006 + .016 * t), 1.482 - .085 * t, np.array([-(raio(S, A3(s * (.006 + .016 * k), 1.482 - .085 * k, 0), FR) or .1) - .006 for k in t])], 1); L.append(tira(C, np.repeat(FR[None], 7, 0), .011, .003)[:2])
     return geo('gravata', junta_geo(L), S, cor, 5)
 # ---------------------------------------------------------------- personagens
-def velho(k): return [('macrodetails/caucasian-male-young', 1 - k), ('macrodetails/caucasian-male-old', k), ('macrodetails/universal-male-young-averagemuscle-averageweight', .45 * (1 - k)), ('macrodetails/universal-male-young-maxmuscle-averageweight', .55 * (1 - k)), ('macrodetails/universal-male-old-averagemuscle-averageweight', .45 * k), ('macrodetails/universal-male-old-maxmuscle-averageweight', .55 * k)]
+def velho(k): return [(n.replace('-young', '-' + i), q * v) for i, v in (('young', 1 - k), ('old', k)) for n, q in G.MASC if 'macrodetails' in n] + [(n, q) for n, q in G.MASC if 'macrodetails' not in n]
 def lr(n, k): return [(n.replace('/', '/' + s, 1), k) for s in ('l-', 'r-')]
-FIRME = [('chin/chin-prominent-incr', .35), ('chin/chin-width-incr', .35), ('head/head-square', .35), ('eyebrows/eyebrows-trans-down', .5)] + lr('cheek/cheek-bones-incr', .5)
+FIRME = [('chin/chin-prominent-incr', .45), ('chin/chin-width-incr', .5), ('chin/chin-bones-incr', .45), ('head/head-square', .45), ('eyebrows/eyebrows-trans-down', .7), ('eyebrows/eyebrows-trans-forward', .5), ('mouth/mouth-scale-horiz-incr', .3), ('mouth/mouth-upperlip-volume-decr', .5), ('head/head-fat-decr', .5), ('eyebrows/eyebrows-angle-down', .45)] + lr('cheek/cheek-bones-incr', .6) + lr('cheek/cheek-inner-decr', .3)
 GENTE = {
-  'cowboy': dict(rosto=G.MASC + FIRME, pele=(.50, .30, .205), tex='young_lightskinned_male_diffuse2.png', olho='brownlight_eye.png', barba=.42),
+  'cowboy': dict(rosto=velho(.15) + FIRME, pele=(.53, .305, .195), tex='young_lightskinned_male_diffuse2.png', olho='brownlight_eye.png', barba=.42),
   'xerife': dict(rosto=velho(.38) + FIRME + [('head/head-square', .3), ('nose/nose-scale-horiz-incr', .35), ('nose/nose-hump-incr', .4), ('mouth/mouth-angles-down', .4)], pele=(.46, .262, .168), tex='middleage_lightskinned_male_diffuse2.png', olho='brown_eye.png', barba=.62),
   'foradalei': dict(rosto=G.MASC + FIRME + [('eyebrows/eyebrows-angle-down', .6), ('eyes/l-eye-height2-decr', .5), ('eyes/r-eye-height2-decr', .5)], pele=(.42, .235, .15), tex='young_lightskinned_male_diffuse3.png', olho='brown_eye.png', barba=.5),
   'cowgirl': dict(corpo=G.FEM, rosto=None, pele=(.56, .35, .255), tex='young_lightskinned_female_diffuse2.png', olho='green_eye.png', barba=0),
-  'jaqueta': dict(rosto=velho(.62) + FIRME + [('head/head-rectangular', .35), ('nose/nose-hump-incr', .5), ('mouth/mouth-angles-down', .6), ('eyebrows/eyebrows-trans-down', .4)], pele=(.50, .295, .20), tex='old_lightskinned_male_diffuse2.png', olho='grey_eye.png', barba=.5)}
+  'jaqueta': dict(rosto=velho(.62) + FIRME + [('head/head-rectangular', .35), ('nose/nose-hump-incr', .5), ('mouth/mouth-angles-down', .6), ('eyebrows/eyebrows-trans-down', .4)], pele=(.50, .295, .20), tex='old_lightskinned_male_diffuse2.png', olho='grey_eye.png', barba=1.)}
 ROUPAS = ('male_casualsuit01', 'male_casualsuit05', 'male_elegantsuit01', 'shoes01', 'short02', 'short04', 'long01', OLHO, 'eyebrows/eyebrow001', 'eyebrows/eyebrow010', 'eyelashes/eyelashes01')
 def prepara(n): # corpo, pele e superfície do rosto
-    g = GENTE[n]; R = base(g.get('corpo', G.MASC), ROUPAS, rosto=g['rosto']); cb = {'jaqueta': (.16, .15, .14)}.get(n, (.045, .030, .024)); cam = camada_pele(R, 'pele_' + n, g['tex'], g['olho'], g['barba'], cb, sem=len(n) * .1); pe = pele(R, g['pele'], 'pele_' + n); R.peca_rosto = [p for p in pe if p['g'] == 'rosto']; return R, cam, pe
+    g = GENTE[n]; R = base(g.get('corpo', G.MASC), ROUPAS, rosto=g['rosto']); cb = {'jaqueta': (.20, .295, .36)}.get(n, (.045, .030, .024)); cam = camada_pele(R, 'pele_' + n, g['tex'], g['olho'], g['barba'], cb, sem=len(n) * .1); pe = pele(R, g['pele'], 'pele_' + n); R.peca_rosto = [p for p in pe if p['g'] == 'rosto']; return R, cam, pe
 def cowboy(R, pe):
-    az = (.055, .13, .24); ca = camisa(R, None, az, t=.035); cl = calca(R, (.42, .33, .20)); tr = ca[0]; S = bvh([tr, cl] + R.peca_rosto[1:]); co = colete_rancho(R, S, (.19, .075, .03)); [recolhe(q, bvh(so_fora(co))) for q in ca[:2]]; cb, cbi = cinturao(bvh([cl, tr] + co), COURO); ci = cinto(S, 1.045, (.15, .06, .025)); cd = coldre(bvh([cl]), cbi, (.20, .082, .034)); S3 = bvh(co + ca)
-    return [ca, cl, co, cb, ci, cd, geo2(mochila(S3), t='casaco'), geo2(alcas(S3, (.13, .05, .022)), t='casaco'), geo2(bandoleira(S3, COURO, balas=False, larg=.034), t='casaco'), botina(R, (.16, .07, .032)), barras(bvh([cl]), R, (.36, .28, .17)), cabelo(R, 'short02', (.075, .036, .018)), sobrancelha(R, 'eyebrows/eyebrow001', (.05, .025, .014)), sobrancelha(R, 'eyelashes/eyelashes01', (.03, .02, .015))]
+    az = (.055, .13, .24); ca = camisa(R, None, az, t=.035); cl = calca(R, (.42, .33, .20)); tr = ca[0]; S = bvh([tr, cl] + R.peca_rosto[1:]); co = colete_aberto(R, bvh([tr, cl, ca[1]] + R.peca_rosto[1:]), (.19, .075, .03)); sob(R, ca, co); cb, cbi = cinturao(bvh([cl, tr] + co), COURO); ci = cinto(S, 1.045, (.15, .06, .025)); cd = coldre(bvh([cl]), cbi, (.20, .082, .034)); S3 = bvh(co + ca)
+    return [ca, cl, co, cb, ci, cd, geo2(mochila(S3), t='casaco'), geo2(alcas(S3, (.13, .05, .022)), t='casaco'), geo2(bandoleira(S3, COURO, balas=False, larg=.034), t='casaco'), botina(R, (.16, .07, .032)), barras(bvh([cl]), R, (.36, .28, .17)), cabelo(R, 'short02', (.075, .036, .018)), sobrancelha(R, 'eyebrows/eyebrow001', (.05, .025, .014), 1.8), cilios(R, (.03, .02, .015))]
 def geo2(L, **k): [p.update(k) for p in L]; return L
 def xerife(R, pe):
-    cs = (.24, .125, .055); ca = camisa(R, None, (.55, .47, .34)); tr = ca[0]; cl = calca(R, (.095, .050, .030)); S = bvh([tr, cl, ca[1]] + R.peca_rosto[1:]); S0 = bvh([tr, cl] + R.peca_rosto[1:]); cz = casaco(R, S, cs, .60); [recolhe(q, bvh(so_fora(cz[:1]))) for q in ca[:2]]; cb, cbi = cinturao(bvh([cl, tr]), COURO); ci = cinto(S0, 1.05, (.15, .06, .025)); cd = coldre(bvh(so_fora(cz)), cbi, (.20, .082, .034)); Sz = bvh(so_fora(cz[:1] + cz[2:3]))
-    return [tr, cl, cz, punhos(R, bvh([ca[1]]), (.55, .47, .34)), cb, ci, cd, lenco(bvh([tr] + R.peca_rosto[1:]), (.13, .060, .035), off=.014), estrela_peito(Sz), botina(R, (.19, .080, .036)), barras(bvh([cl]), R, (.085, .043, .025)), cabelo(R, 'short02', (.035, .019, .012)), bigode(R, (.040, .022, .014)), sobrancelha(R, 'eyebrows/eyebrow001', (.03, .016, .010)), sobrancelha(R, 'eyelashes/eyelashes01', (.02, .014, .01))]
+    cs = (.24, .125, .055); ca = camisa(R, None, (.55, .47, .34)); tr = ca[0]; cl = calca(R, (.095, .050, .030)); S = bvh([tr, cl, ca[1]] + R.peca_rosto[1:]); S0 = bvh([tr, cl] + R.peca_rosto[1:]); cb, cbi = cinturao(bvh([cl, tr]), COURO, balas=0); ci = cinto(S0, 1.05, (.15, .06, .025)); cz = casaco(R, bvh([tr, cl, ca[1]] + R.peca_rosto[1:] + cb + [ci] if isinstance(ci, dict) else [tr, cl, ca[1]] + R.peca_rosto[1:] + cb + ci), cs, .60, liso=True); [some_debaixo(recolhe(q, bvh(so_fora(cz[:1]))), cz[:1], .028, .07) for q in ca[:2]]; cd = coldre(bvh(so_fora(cz)), cbi, (.20, .082, .034)); Sz = bvh(so_fora(cz[:1]))
+    return [tr, cl, cz, punhos(R, bvh([ca[1].get('cheia', ca[1])]), (.55, .47, .34)), cb, ci, cd, lenco(bvh([tr] + R.peca_rosto[1:] + so_fora(cz[:1])), (.15, .060, .032), y0=1.565, off=.010), estrela_peito(Sz), botina(R, (.19, .080, .036)), barras(bvh([cl]), R, (.085, .043, .025)), cabelo(R, 'short02', (.035, .019, .012)), bigode(R, (.040, .022, .014)), sobrancelha(R, 'eyebrows/eyebrow001', (.03, .016, .010), 2.), cilios(R, (.02, .014, .01))]
 def foradalei(R, pe):
-    pr = (.022, .021, .023); vm = (.33, .018, .014); ca = camisa(R, None, pr, t=.02); tr = ca[0]; cl = afina(R, calca(R, (.055, .050, .046)), .36); S = bvh([tr, cl] + R.peca_rosto[1:]); co = colete_fino(R, S, (.040, .030, .030)); [recolhe(q, bvh(co)) for q in ca[:2]]; S1 = bvh([cl, tr] + co); fx = faixa(S1, vm); cb, cbi = cinturao(bvh([cl]), COURO, y=.955); cd = coldre(bvh([cl]), cbi, (.20, .075, .032)); bs = bvh(co + [tr, cl]); cn = [cano_bota(R, bvh([cl]), s, (.17, .070, .034), .36) for s in 'RL']; Sb = bvh([p for c in cn for p in c] + [cl]); bd = bandoleira(bs, (.19, .072, .030), ombro=-1)
-    return [ca, cl, co, frisos(bvh(co), vm), fx, cb, cd, bd, mascara(bvh([tr] + co + bd + R.peca_rosto), vm), botina(R, (.11, .052, .028)), cn, faixas_bota(Sb, R, [(.15, .070, .036), (.13, .095, .062)], [.115, .138, .160, .255, .300, .322]), luvas(R, (.022, .019, .018)), cabelo(R, 'short04', (.020, .014, .012)), sobrancelha(R, 'eyebrows/eyebrow001', (.02, .013, .010)), sobrancelha(R, 'eyelashes/eyelashes01', (.02, .014, .01))]
+    pr = (.022, .021, .023); vm = (.33, .018, .014); ca = camisa(R, None, pr, t=.02); tr = ca[0]; cl = afina(R, calca(R, (.055, .050, .046), .40), .36, .74); S = bvh([tr, cl] + R.peca_rosto[1:]); co = colete_fino(R, S, (.040, .030, .030)); sob(R, ca, co); S1 = bvh([cl, tr] + co); fx = faixa(S1, vm); cb, cbi = cinturao(bvh([cl]), COURO, y=.955); cd = coldre(bvh([cl]), cbi, (.20, .075, .032)); bs = bvh(co + [tr, cl]); cn = [cano_bota(R, bvh([cl]), s, (.17, .070, .034), .36) for s in 'RL']; Sb = bvh([p for c in cn for p in c] + [cl]); bd = bandoleira(bs, (.19, .072, .030), ombro=-1)
+    return [ca, cl, co, frisos(bvh(co), vm), fx, cb, cd, bd, mascara(bvh([tr] + co + bd + R.peca_rosto), vm), botina(R, (.11, .052, .028)), cn, faixas_bota(Sb, R, [(.15, .070, .036), (.13, .095, .062)], [.115, .138, .160, .255, .300, .322]), luvas(R, (.022, .019, .018)), cabelo(R, 'short04', (.020, .014, .012)), sobrancelha(R, 'eyebrows/eyebrow001', (.02, .013, .010), 2.), cilios(R, (.02, .014, .01))]
 def frisos(S, cor): # risquinhos vermelhos na frente do colete
     L = []
     for x in (-.115, -.085, -.055, .055, .085, .115):
@@ -436,14 +501,14 @@ def frisos(S, cor): # risquinhos vermelhos na frente do colete
         if len(C) > 3: L.append(tira(np.array(C), np.repeat(FR[None], len(C), 0), .0035, .0012)[:2])
     return geo('frisos', junta_geo(L), S, cor, 5, None, 'casaco')
 def cowgirl(R, pe):
-    bl = (.62, .56, .46); ca = camisa(R, None, bl, t=.01); tr = ca[0]; cl = afina(R, calca(R, (.050, .10, .19)), .43, .84); S = bvh([tr, cl] + R.peca_rosto[1:]); co = colete_fino(R, S, (.15, .060, .026), sup=4, yb=.965); [recolhe(q, bvh(co)) for q in ca[:2]]; tr.update(corta(tr, .975 - tr['P'][:, 1])); cb, cbi = cinturao(bvh([cl] + co), COURO, y=.965); cd = coldre(bvh([cl]), cbi, (.20, .082, .034)); cn = [cano_bota(R, bvh([cl]), s, (.20, .065, .028), .43) for s in 'RL']
-    return [ca, cl, co, cb, cd, presilha_coxa(bvh([cl]), R, COURO, .70), botina(R, (.20, .065, .028)), cn, afasta(cabelo(R, 'long01', (.26, .050, .016)), bvh(so_fora(co) + [tr]), .008), sobrancelha(R, 'eyebrows/eyebrow010', (.13, .035, .016)), sobrancelha(R, 'eyelashes/eyelashes01', (.02, .012, .01))]
+    bl = (.62, .56, .46); ca = camisa(R, None, bl, t=.01); tr = ca[0]; cl = afina(R, calca(R, (.050, .10, .19), .30), .43, .72); S = bvh([tr, cl] + R.peca_rosto[1:]); co = colete_fino(R, S, (.15, .060, .026), sup=4, yb=.965); sob(R, ca, co); tr.update(corta(tr, 1.03 - tr['P'][:, 1])); cb, cbi = cinturao(bvh([cl] + co), COURO, y=.965); cd = coldre(bvh([cl]), cbi, (.20, .082, .034)); cn = [cano_bota(R, bvh([cl]), s, (.20, .065, .028), .43) for s in 'RL']
+    return [ca, cl, co, cb, cd, presilha_coxa(bvh([cl]), R, COURO, .70), botina(R, (.20, .065, .028)), cn, afasta(cabelo(R, 'long01', (.26, .050, .016)), bvh(so_fora(co) + [tr]), .008), sobrancelha(R, 'eyebrows/eyebrow010', (.13, .035, .016)), cilios(R, (.02, .012, .01), .9)]
 def jaqueta(R, pe):
-    cs = (.040, .030, .026); ca = camisa(R, None, (.60, .58, .53)); tr = ca[0]; cl = calca(R, (.036, .030, .028)); S0 = bvh([tr, cl] + R.peca_rosto[1:]); co = geo2(colete_fino(R, S0, (.055, .044, .038)), t=''); [recolhe(q, bvh(co)) for q in ca[:2]]; S = bvh([tr, cl, ca[1]] + co + R.peca_rosto[1:]); cz = casaco(R, S, cs, .34); cb, cbi = cinturao(bvh([cl]), COURO); cd = coldre(bvh(so_fora(cz)), cbi, (.20, .082, .034)); Sz = bvh(so_fora(cz[:3]))
-    return [tr, cl, co, cz, capa(Sz, cs), punhos(R, bvh([ca[1]]), (.60, .58, .53)), cb, cd, botina(R, (.085, .042, .025)), cabelo(R, 'short02', (.22, .205, .19)), barba(R, (.30, .28, .26), 380, .021), bigode(R, (.27, .25, .23), 80, .030), sobrancelha(R, 'eyebrows/eyebrow001', (.14, .12, .10)), sobrancelha(R, 'eyelashes/eyelashes01', (.03, .025, .02))]
+    cs = (.040, .030, .026); ca = camisa(R, None, (.60, .58, .53)); tr = ca[0]; cl = calca(R, (.036, .030, .028)); S0 = bvh([tr, cl] + R.peca_rosto[1:]); co = geo2(colete_fino(R, S0, (.055, .044, .038)), t=''); sob(R, ca, co); S = bvh([tr, cl, ca[1]] + co + R.peca_rosto[1:]); cb, cbi = cinturao(bvh([cl]), COURO, balas=0); cz = casaco(R, bvh([tr, cl, ca[1]] + co + R.peca_rosto[1:] + cb), cs, .34, liso=True); [some_debaixo(recolhe(q, bvh(so_fora(cz[:1]))), cz[:1], .028, .07) for q in co + ca[:1]]; [q.update(corta(q, np.minimum(np.maximum(abs(q['P'][:, 0]) - w, q['P'][:, 2] + .02), 1.43 - q['P'][:, 1]))) for q, w in [(c_, .104) for c_ in co] + [(tr, .088)]]; cd = coldre(bvh(so_fora(cz[:2])), cbi, (.20, .082, .034))
+    return [tr, cl, co, cz, punhos(R, bvh([ca[1].get('cheia', ca[1])]), (.60, .58, .53)), cb, cd, botina(R, (.085, .042, .025)), cabelo(R, 'short02', (.22, .205, .19)), barba(R, (.25, .215, .18), 1500, .021), bigode(R, (.27, .25, .23), 80, .030), sobrancelha(R, 'eyebrows/eyebrow001', (.14, .12, .10), 2.), cilios(R, (.03, .025, .02))]
 # ---------------------------------------------------------------- saída: redução, sombra de contato, poeira, arquivo
-ALVO = dict(rosto=2600, pescoco=260, mao=1000, braco=170, camisa=1500, manga=1000, dobra=420, calca=2300, colete=1500, casaco=1900, golacasaco=520, aba=900, capa=700, botas=1000, canobota=230, barra=260, cabelo=2600, chapeu=1700, fita=200, cinturao=420, balas=1000, presilhas=420, fivela=150, cinto=360, fivela2=90, coldre=330, coldreborda=320, cabo=700, mochila=520, rolo=300, alcas=420, bandol=520, bandolb=900, bandolp=420, lenco=1500, mascara=1900, faixa=900, faixaponta=420, luvas=900, punho=240, sobrancelha=368, bigode=10 ** 6, barba=10 ** 6, estrela=400, frisos=200)
-LEVE = dict(rosto=620, pescoco=70, mao=130, braco=40, camisa=330, manga=240, dobra=90, calca=520, colete=300, casaco=420, golacasaco=110, aba=200, capa=150, botas=230, canobota=44, barra=50, cabelo=620, chapeu=380, fita=50, cinturao=80, balas=0, presilhas=0, fivela=24, cinto=60, fivela2=0, coldre=80, coldreborda=0, cabo=110, mochila=130, mochilat=40, mochilaf=0, rolo=90, alcas=90, bandol=110, bandolb=120, bandolp=0, lenco=300, mascara=380, faixa=170, faixaponta=80, luvas=170, punho=50, sobrancelha=0, bigode=420, barba=1700, estrela=60, frisos=0, olhos=60, estr=40, fiv=0, gravata=40, coldrealca=24)
+ALVO = dict(rosto=2600, pescoco=260, mao=1000, braco=170, camisa=1500, manga=1000, dobra=420, calca=2300, colete=1500, casaco=3800, golacasaco=520, aba=900, capa=700, botas=1000, canobota=230, barra=260, cabelo=2600, chapeu=1700, fita=200, cinturao=420, balas=1000, presilhas=420, fivela=150, cinto=360, fivela2=90, coldre=330, coldreborda=320, cabo=700, mochila=520, rolo=300, alcas=420, bandol=520, bandolb=900, bandolp=420, lenco=1500, mascara=1900, faixa=900, faixaponta=420, luvas=900, punho=240, sobrancelha=368, bigode=10 ** 6, barba=10 ** 6, estrela=400, frisos=200)
+LEVE = dict(rosto=620, pescoco=70, mao=130, braco=40, camisa=330, manga=240, dobra=90, calca=520, colete=300, casaco=800, golacasaco=110, aba=200, capa=150, botas=230, canobota=44, barra=50, cabelo=620, chapeu=380, fita=50, cinturao=80, balas=0, presilhas=0, fivela=24, cinto=60, fivela2=0, coldre=80, coldreborda=0, cabo=110, mochila=130, mochilat=40, mochilaf=0, rolo=90, alcas=90, bandol=110, bandolb=120, bandolp=0, lenco=300, mascara=380, faixa=170, faixaponta=80, luvas=170, punho=50, sobrancelha=0, bigode=420, barba=1700, estrela=60, frisos=0, olhos=60, estr=40, fiv=0, gravata=40, coldrealca=24)
 _rum = np.random.default_rng(21); _rd = _rum.normal(0, 1, (24, 3)); _rf = _rum.uniform(0, 6.28, 24)
 def ruido(P, e): return np.sin(P @ _rd.T * e + _rf).sum(1) / math.sqrt(12)
 def nome_alvo(p): return p['n'].rstrip('RL') if p.get('n') else 'canobota' if p['g'] == 'botas' and p['U'] is None else p['g']
@@ -568,7 +633,7 @@ def faz_cabelo():
 def faz_tecidos():
     import pickle; R = base(G.MASC, ROUPAS[:8]); o = {}
     o['camisa'] = faz_camada(R, 'camisa', [('male_casualsuit01', (0, 1, 4, 5), 1)], rug=.86, cinza=.85); o['calca'] = faz_camada(R, 'calca', [('male_casualsuit01', (2, 3), 1)], rug=.84, cinza=.8, gama=.62)
-    o['casaco'] = faz_camada(R, 'casaco', [('male_casualsuit05', tuple(range(15)), 1)], rug=.8, cinza=.9, mn=.5); o['terno'] = faz_camada(R, 'terno', [('male_elegantsuit01', (2, 4, 5), 1)], rug=.8, cinza=.9, mn=.5)
+    o['casaco'] = faz_camada(R, 'casaco', [('male_casualsuit05', tuple(range(15)), 1)], rug=.8, cinza=.9, mn=.5); o['terno'] = faz_camada(R, 'terno', [('male_elegantsuit01', (2, 4, 5), 1), ('male_elegantsuit01', (7, 8, 9, 10), .75)], rug=.8, cinza=.9, mn=.5)
     np.savez_compressed(T + 'gente_roupas.npz', **{k + '_' + a: v[a] for k, v in o.items() for a in 'anr'}); ATL.update(pickle.load(open(T + 'gente_atl_cabelo.pkl', 'rb'))); pickle.dump(ATL, open(T + 'gente_atl.pkl', 'wb'))
 if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] != 'nada':
     m, *r = sys.argv[1:]; bpy.ops.wm.read_factory_settings(use_empty=True)
