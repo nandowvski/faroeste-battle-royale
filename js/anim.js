@@ -19,6 +19,7 @@ function perna(B, i, pq, H, A, P, l1, l2, tras, c1 = 0, c2 = 0) {
   const D = h0.subVectors(A, H), L = clamp(D.length(), .2, l1 + l2 - .0015); D.normalize(); const ca = clamp((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1), pp = h1.copy(P).addScaledVector(D, -P.dot(D)).normalize(), hx = h2.crossVectors(D, pp); if (tras) hx.negate();
   const up = h3.copy(D).multiplyScalar(ca).addScaledVector(pp, Math.sqrt(1 - ca * ca)), jx = h1.copy(up).multiplyScalar(-l1).addScaledVector(D, L).normalize(); eixo(q4, up, hx, c1); B[i].quaternion.copy(pq).invert().multiply(q4); eixo(q5, jx, hx, c2); B[i + 1].quaternion.copy(q4).invert().multiply(q5);
 }
+const SEMCHAO = [0, 0], PE = V();
 const BOCA = { cowgirl: [.035, -.128] }, BOCA0 = [.056, -.140]; // boca em relação ao osso da cabeça
 // volta do pé no ciclo: q 0..1 desde o toque no chão. Parado no chão enquanto apoia (o corpo é que passa), arco no ar. o: {s avanço, y altura, g inclinação da sola}
 function volta(o, q, d, F, T, Lc, alto, gh, gt, k, dobra = 1, t0 = .5) {
@@ -65,7 +66,7 @@ export class Rig {
   update(dt, p) {
     const B = this.mesh.skeleton.bones, s = this.b, fp = this.fp; this.t += dt; this.redea = 0; const k = this.first ? 1e3 : 12; this.first = false;
     s.crouch = damp(s.crouch, p.crouch ? 1 : 0, k, dt); s.aim = damp(s.aim, p.aim ? 1 : 0, 16, dt); s.ads = damp(s.ads, p.ads ? 1 : 0, 15, dt); s.ride = damp(s.ride, p.ride ? 1 : 0, 9, dt); s.down = damp(s.down, p.down ? 1 : 0, 7, dt); s.dead = damp(s.dead, p.dead ? 1 : 0, 6, dt); s.air = damp(s.air, p.air ? 1 : 0, 12, dt); s.run = damp(s.run, p.run ? 1 : 0, 9, dt); this.flinch = damp(this.flinch, 0, 9, dt);
-    const sp = p.speed || 0; if (sp > .15) { const z = p.mz ?? -1; this.re = this.re ? z > .15 : z > .35; } const back = !fp && this.re ? -1 : 1, Lc = tab(PASSADA, sp) * (1 - s.crouch * .16); this.ph += dt * back * (sp < .1 ? 0 : fp ? 4.2 + sp * 1.55 : sp / Lc * TAU); const A = this.A = damp(this.A || 0, (fp ? 1 : 1.12) * Math.sqrt(clamp(sp / 5.5, 0, 1)) * (fp ? .78 : .7), 10, dt), ph = this.ph;
+    const sp = p.speed || 0; if (sp > .15) { const z = p.mz ?? -1; this.re = this.re ? z > .15 : z > .35; } const back = !fp && this.re ? -1 : 1, curta = 1 - Math.min(.55, Math.abs(this.sobe || 0)) * .8, Lc = tab(PASSADA, sp) * (1 - s.crouch * .16) * curta; this.ph += dt * back * (sp < .1 ? 0 : fp ? 4.2 + sp * 1.55 : sp / Lc * TAU); const A = this.A = damp(this.A || 0, (fp ? 1 : 1.12) * Math.sqrt(clamp(sp / 5.5, 0, 1)) * (fp ? .78 : .7), 10, dt), ph = this.ph;
     { const y = this.group.rotation.y, g = Math.max(dt, .001), dy = this.dyw = Math.atan2(Math.sin(y - (this.yA ?? y)), Math.cos(y - (this.yA ?? y))); this.yA = y; this.tr = damp(this.tr || 0, clamp(dy / g, -5, 5), 7, dt); this.ac = damp(this.ac || 0, clamp((sp - (this.spA ?? sp)) / g, -14, 14), 6, dt); this.spA = sp; const gy = this.group.position.y; this.vv = damp(this.vv || 0, dt > 0 ? clamp((gy - (this.gyA ?? gy)) / g, -9, 9) : 0, 22, dt); this.gyA = gy; if (p.air) this.voo = (this.voo || 0) + dt; else { if (this.voo > .15) this.cai = Math.min(.8, .3 + this.voo * .5); this.voo = 0; } this.cai = damp(this.cai || 0, 0, 6, dt); }
     const act = p.act, u = act ? clamp(act.t / act.d, 0, 1) : 0, kn = act?.k === 'revive' ? 1 : 0;
     if (!fp) {
@@ -75,21 +76,24 @@ export class Rig {
       const cr = Math.max(s.crouch, W.kn * .4, this.cai * .6), nr = (1 - s.ride) * (1 - s.dead) * (1 - s.down), yn = (1 - s.dead) * (1 - s.down), C = Math.cos, Sn = Math.sin, fir = 1 - s.aim * .55, qt = (1 - mv) * nr * (1 - cr), ps = Sn(this.t * .42) * qt * fir, phb = ph - rn * .35;
       // bacia: gira com a perna que avança, cai do lado que está no ar e desloca o peso para o pé de apoio
       const pY = Sn(phb) * A * .3 * nr, pR = (-C(phb) * A * .12 + ps * .05) * nr, pX = (-C(phb) * A * .04 + ps * .028) * nr, vira = clamp(this.tr * sp * .012, -.16, .16) * nr, ace = clamp(this.ac * .016, -.12, .14) * nr + s.air * nr * (this.vv > 0 ? -.1 : .2) * Math.min(1, Math.abs(this.vv) / 4), run = s.run, gc = p.cav, gg = gc ? gc.gal || 0 : 0, gA = gc ? gc.A || 0 : 0, gf = gc ? gc.f * TAU : 0;
-      const lean = -(A * .16 * back + run * .16 + ace) * nr - cr * .2 - W.kn * .75 - s.ride * (gg * .3 + gA * .05 + (gc?.arf || 0) * .55 - Sn(gf - .6) * gg * .05);
+      const lean = -(A * .16 * back + run * .16 + ace + (this.sobe || 0) * .34) * nr - cr * .2 - W.kn * .75 - s.ride * (gg * .3 + gA * .05 + (gc?.arf || 0) * .55 - Sn(gf - .6) * gg * .05);
       const bob = (C(2 * ph) * .016 * (1 - rn) - C(2 * ph - .35) * .034 * rn) * mv; let hy = .946 - (.02 + .018 * rn) * mv - s.crouch * (.315 - .03 * mv) - this.cai * .24 - (1 - s.crouch) * run * .012 + bob * (1 - s.crouch * .4) - ps * ps * .012 - fl * .03 + br0(this.t) * qt;
       hy = lerp(lerp(lerp(hy, .53, W.kn), .95, s.ride), .95, s.air * .7 * nr); this.hipP = this.hipP || V(); this.hipP.set(pX, hy, cr * .05 * nr + lean * -.12 * nr); qe(this.hipQ = this.hipQ || Q(), lean * .4 + fl * .06, s.yaw * yn + pY + fz * .08, pR + vira * .5);
       // pés: presos ao chão no apoio, passo de ajuste quando gira parado
-      const D = tab(ANDA, sp) * (1 - s.crouch * .16), d = D / Lc, F = lerp(.335, .27, rn) * D / tab(ANDA, sp), yF = s.yaw * .92 * yn; let teto = 9; W.P.set(0, 0, -1).applyQuaternion(this.hipQ);
+      const D = tab(ANDA, sp) * (1 - s.crouch * .16) * curta, d = D / Lc, F = lerp(.335, .27, rn) * D / tab(ANDA, sp), yF = s.yaw * .92 * yn; let teto = 9; W.P.set(0, 0, -1).applyQuaternion(this.hipQ);
       for (const n of [0, 1]) {
         const sd = n ? -1 : 1, i = n ? 13 : 10, wq = wrap(ph / TAU + n * .5 - .5 + d / 2), o = volta(W.o[n], wq, d, F, D, Lc, lerp(.075, .2 + sp * .02, rn), lerp(.3, .06, rn), lerp(.72, .95, rn) * (1 - s.crouch * .3), lerp(.7, .3, rn));
         if (sp > .3 && (this.wq ||= [0, 0])[n] > .55 && wq < .45) this.pisou = (this.pisou || 0) + 1; if (this.wq) this.wq[n] = wq;
         if (mv < .3 && sp < .15 && dt > 0) { W.of[n] -= this.dyw; if (W.st[n] >= 1 && Math.abs(W.of[n]) > .5 && W.st[1 - n] >= .7) { W.st[n] = 0; W.de[n] = W.of[n]; } if (W.st[n] < 1) { W.st[n] = Math.min(1, W.st[n] + dt / .24); W.of[n] = W.de[n] * (1 - smooth(0, 1, W.st[n])); } } else { W.of[n] = damp(W.of[n], 0, 14, dt); W.st[n] = 1; }
         const pas = W.st[n] < 1 ? Sn(W.st[n] * Math.PI) * .07 : 0, mir = Math.max(s.aim, s.crouch), rx = sd * lerp(.112 + mir * .02 + (p.weapon ? .012 : .05), lerp(.075, .045, rn) + s.crouch * .035, mv), rz = lerp(n ? -.03 - mir * .13 : .035 + mir * .13, 0, mv), of = W.of[n] * (1 - mv), a0 = yF + of; let gg2 = lerp(-s.crouch * (n ? 0 : .55), o.g, mv), fy = o.y * mv + pas + (n === (o.s > 0 ? 1 : 0) ? 1 : .3) * (sp < .15 ? mv * (1 - mv) * .16 : 0), yaw = a0 - sd * lerp(.2, .06, mv);
         const P = W.A[n].set(rx * C(a0) + rz * Sn(a0), 0, -rx * Sn(a0) + rz * C(a0)); P.x += dx * o.s * mv; P.z += dz * o.s * mv; if (W.kn > .01) { P.lerp(h0.set(sd * .12, 0, n ? .36 : -.34), W.kn); gg2 = lerp(gg2, n ? -1.25 : 0, W.kn); }
-        const pz = gg2 > 0 ? .075 : -.15, cg = C(gg2), sg = Sn(gg2), oy = -.062 - (-.062 * cg - pz * sg), oz = pz - (-.062 * sg + pz * cg); P.y = .062 + fy + oy; P.x += oz * Sn(yaw); P.z += oz * C(yaw); qe(W.fq[n], gg2, yaw, 0);
+        const ch = nr > .5 && s.air < .5 && p.solo ? this.chao(n, P, yaw, o, d, wq, dx * Lc * back, dz * Lc * back, mv, back, dt, p) : this.semChao(n); gg2 += (this.ladeira || 0) * (o.u ? .5 : 1) * ch[1];
+        const pz = gg2 > 0 ? .075 : -.15, cg = C(gg2), sg = Sn(gg2), oy = -.062 - (-.062 * cg - pz * sg), oz = pz - (-.062 * sg + pz * cg); P.y = .062 + fy + oy + ch[0]; P.x += oz * Sn(yaw); P.z += oz * C(yaw); qe(W.fq[n], gg2, yaw, 0);
         if (s.ride > .01) { const yy = s.yaw; P.lerp(h0.set(sd * .315, .262 - Sn(gf - .6) * gg * .02, -.12).applyAxisAngle(h1.set(0, 1, 0), yy), s.ride); W.fq[n].slerp(qe(q6, .12, yy - sd * .28, 0), s.ride); }
         const H = W.H[n].set(sd * .095, -.03, 0).applyQuaternion(this.hipQ), dh = Math.hypot(P.x - H.x - this.hipP.x, P.z - H.z - this.hipP.z); teto = Math.min(teto, P.y + Math.sqrt(Math.max(.02, .8575 ** 2 - dh * dh)) - H.y + o.u * mv * 1.1 + pas * 4);
       }
+      this.assenta(dt, mv, Lc, p.solo && nr > .5 && s.air < .5, p.y);
+      { const q = Math.max(0, this.hipP.y - teto), v = this.baixa || 0; this.baixa = q >= v ? q : damp(v, q, lerp(70, 11, Math.min(1, Math.abs(this.sobe || 0) * 4)), dt); teto = this.hipP.y - this.baixa; } // solta a perna esticada aos poucos
       this.hipP.y = lerp(Math.min(this.hipP.y, teto), this.hipP.y, Math.max(s.air, s.ride)); if (p.dead) this.morre(dt, p, W); else this.mt = 0; B[0].position.copy(this.hipP); B[0].quaternion.copy(this.hipQ);
       const mo = p.mon, mk = this.mk = mo && !this.mt && s.down < .2 ? mo.k : 0; if (mk) this.montando(mo, W, mk); for (const n of [0, 1]) { const i = n ? 13 : 10, sd = n ? -1 : 1, P = h6.copy(W.P); if (mk > .5) P.copy(mo.P[n]); else if (s.ride > .01) P.addScaledVector(h5.set(sd * .9, .25, 0).applyAxisAngle(h4.set(0, 1, 0), s.yaw), s.ride); else P.x += sd * (.1 + s.crouch * .22) * C(s.yaw); W.H[n].add(this.hipP); perna(B, i, this.hipQ, W.H[n], W.A[n], h6.clone(), .44, .42); B[i + 2].quaternion.copy(q5).invert().multiply(W.fq[n]); if (this.mt) B[i + 2].quaternion.slerp(qe(q6, this.morte % 2 ? -1.25 : -.42, 0, 0), smooth(.1, .4, this.mt)); }
       if (s.air > .01 && !this.mt) { // salto: impulso com a perna de trás esticada, joelhos recolhidos no alto, pernas abertas para a chegada
@@ -116,6 +120,25 @@ export class Rig {
     if (!fp) { // guarda a última pose viva: a queda sai dela, sem salto
       const G = this.G = this.G || B.map(() => Q()); if (this.mt) { const k = smooth(.32, 0, this.mt); if (k > 0) for (let i = 1; i < 16; i++) B[i].quaternion.slerp(G[i], k); } else for (let i = 1; i < 16; i++) G[i].copy(B[i].quaternion); (this.GP = this.GP || V()).copy(this.mt ? this.GP : this.hipP); (this.GQ = this.GQ || Q()).copy(this.mt ? this.GQ : this.hipQ); }
   }
+  // cada pé pisa na altura do degrau ou do morro que está debaixo dele. Devolve [altura em relação ao grupo, quanto acompanha a ladeira]
+  semChao(n) { const g = this.pc; if (g) { g[n].h = null; g[n].r[0] = damp(g[n].r[0], 0, 14, .016); g[n].r[1] = 0; return g[n].r; } return SEMCHAO; }
+  chao(n, P, yaw, o, d, wq, ax, az, mv, back, dt, p) {
+    const g = (this.pc ||= [0, 1].map(() => ({ h: null, de: 0, alvo: 0, ar: 0, x: 1e9, z: 0, inc: 0, r: [0, 0] })))[n], G = this.group, c = Math.cos(G.rotation.y), s = Math.sin(G.rotation.y), fx = P.x - Math.sin(yaw) * .05, fz = P.z - Math.cos(yaw) * .05, x = G.position.x + fx * c + fz * s, z = G.position.z - fx * s + fz * c, gy = G.position.y;
+    const le = (x, z, b = p.y + .12) => { const y = p.solo.ground(PE.set(x, b, z), .05, .5); g.inc = Math.abs(y - p.solo.height(x, z)) < .03 ? 1 : 0; return clamp(y, p.y - .9, p.y + .9); };
+    if (g.h === null || Math.abs(g.h - gy) > .9) { g.h = g.alvo = g.de = le(x, z); g.ar = 0; g.x = x; g.z = z; }
+    if (mv > .3) {
+      if (wq >= d) { const u = back > 0 ? (wq - d) / (1 - d) : (1 - wq) / (1 - d); if (!g.ar) { g.ar = 1; g.de = g.h; const k = 1 - u, vx = (ax * c + az * s) * k, vz = (-ax * s + az * c) * k, m = Math.ceil(Math.hypot(vx, vz) / .6); g.alvo = g.h; for (let i = 1; i <= m; i++) g.alvo = le(x + vx * i / m, z + vz * i / m, g.alvo + .02); } const D = g.alvo - g.de; g.h = g.de + D * (D > 0 ? smooth(0, .5, u) : smooth(.2, .95, u)) + (Math.abs(D) > .08 ? Math.sin(u * Math.PI) * .05 : 0); }
+      else { if (g.ar) { g.ar = 0; g.alvo = le(x, z); } g.h = damp(g.h, g.alvo, 30, dt); } g.x = 1e9;
+    } else { g.ar = 0; if (Math.abs(x - g.x) + Math.abs(z - g.z) > .03) { g.x = x; g.z = z; g.alvo = le(x, z); } g.h = damp(g.h, g.alvo, 16, dt); }
+    g.r[0] = g.h - gy; g.r[1] = damp(g.r[1], g.inc, 12, dt); return g.r;
+  }
+  // o corpo sobe liso entre os dois pés, sem pular de degrau em degrau
+  assenta(dt, mv, Lc, liga, py) {
+    const g = this.pc; if (!liga || !g || g[0].h === null || g[1].h === null) { this.wy = undefined; this.sobe = damp(this.sobe || 0, 0, 9, dt); this.ladeira = damp(this.ladeira || 0, 0, 9, dt); return; }
+    const t = Math.min(g[0].r[1], g[1].r[1]), al = lerp((g[0].h + g[1].h) * .35 + Math.min(g[0].h, g[1].h) * .3, py, Math.max(mv, t)); this.wy = damp(this.wy ?? this.group.position.y, al, lerp(10, 70, t * t), dt);
+    let v = 0; for (const q of g) if (q.ar) v = (q.alvo - q.de) / Lc; this.sobe = damp(this.sobe || 0, clamp(v, -.5, .7) * mv, 5, dt);
+  }
+  alto(y) { return this.wy === undefined ? y : clamp(this.wy, y - .34, y + .16); } // altura em que o grupo fica
   // subindo ou descendo do cavalo: quadril e pés seguem o caminho, as pernas dobram atrás deles
   montando(m, W, k) {
     m.grupo(this.group); m.corpo(m.w); this.hipP.lerp(h0.copy(m.hq).applyMatrix4(m.M), k); const gy = m.giro + m.hy - this.group.rotation.y; this.hipQ.slerp(qe(q6, -m.dobra * .55, gy, 0), k); m.membros(m.w); m.P ||= [V(), V()];
