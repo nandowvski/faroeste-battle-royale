@@ -8,6 +8,7 @@ Object.assign(Site.prototype, {
   colCil(x, y0, y1, z, r) { const p = this.w(x, y0, z); this.cols.push({ cyl: 1, x: p[0], z: p[2], r, y0: p[1], y1: p[1] + y1 - y0, x0: p[0] - r, x1: p[0] + r, z0: p[2] - r, z1: p[2] + r }); },
   // parede grossa de pedra em fiadas (ou tijolo): eixo, posição, de a até b, aberturas [u0,u1,y0,y1,arco]
   blocos(eixo, fixo, a, b, y0, y1, ops, { t = .5, fora = 1, tij = 0, dentro = 0xcfc0a2, trim = 0xa08d6e } = {}) {
+    a -= t / 2; b += t / 2; // a parede passa pela grossura da vizinha: sem isso sobra uma fresta em cada quina
     const face = (g, s, u0, u1, v0, v1, c, k, rec = 0) => { const f = fixo + s * (t / 2 - rec), P = (u, v) => eixo === 'x' ? [u, v, f] : [f, v, u], q = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]; if ((eixo === 'x') !== (s > 0)) q.reverse(); g.quad(q[0], q[1], q[2], q[3], c, k); }, A = 1.12, L = .56, sd = fixo * 3.7 + a;
     const rect = (u0, u1, v0, v1) => {
       if (u1 - u0 < .02 || v1 - v0 < .02) return; const c = (u0 + u1) / 2, m = (v0 + v1) / 2; eixo === 'x' ? this.col(c, m, fixo, u1 - u0, v1 - v0, t) : this.col(fixo, m, c, t, v1 - v0, u1 - u0);
@@ -46,7 +47,7 @@ Object.assign(Site.prototype, {
     for (const s of [1, -1]) for (let k = 0; k < 5; k++) this.col(s * W * (1 - (k + .5) / 5), e + (H + S - e) * (k + .5) / 5, 0, W / 5, 1.7, 41);
     for (const s of [1, -1]) { const q = [[s * W, e, -Z - ov], [s * W, e, Z + ov], [0, H + S, Z + ov], [0, H + S, -Z - ov]]; if (s > 0) q.reverse(); this.far.quad(...q, TELHA, 1); }
     g.box(0, H + S + .06, 0, .5, .16, 41.8, 0x6a5040);
-    this.com(K.cimento, () => { for (const s of [1, -1]) for (const G of [g, this.far]) { const z = s * (Z + .25), i = s * (Z - .25), T = [[-X, H - .1, z], [X, H - .1, z], [0, H + S, z]], U = [[-X, H - .1, i], [X, H - .1, i], [0, H + S, i]]; if (s < 0) T.reverse(); else U.reverse(); G.tri(...T, 0xc4b28c, .98); G.tri(...U, 0xb8a888, .75); } });
+    this.com(K.cimento, () => { for (const s of [1, -1]) for (const G of [g, this.far]) { const z = s * (Z + .25), i = s * (Z - .25), zi = z - s * .03, T = [[-X - .25, H - .3, zi], [X + .25, H - .3, zi], [0, H + S, zi]], U = [[-X, H - .1, i], [X, H - .1, i], [0, H + S, i]]; if (s < 0) T.reverse(); else U.reverse(); G.tri(...T, 0xc4b28c, .98); G.tri(...U, 0xb8a888, .75); } });
     for (const s of [1, -1]) for (let i = 0; i < 14; i++) { const t = (i + .5) / 14; for (const q of [1, -1]) this.viga(q * X * (1 - i / 14) , H + S * i / 14 - .14, s * (Z + .34), q * X * (1 - (i + 1) / 14), H + S * (i + 1) / 14 - .14, s * (Z + .34), .34, t * 7 % 1 > .5 ? 0xb09c76 : 0xa3906b, g); }
     // rosácea
     for (const s of [1]) for (let r = 0; r < 3; r++) for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + .94) / 12 * 6.283, r0 = .25 + r * .52, r1 = r0 + .47, z = Z + s * .27, y = H + 2.7, P = (q, w, d) => [Math.cos(q) * w, y + Math.sin(q) * w, d], c = VIDRO[(r * 2 + i % 2) % 6]; g.kind = 0; g.quad(P(a, r0, z), P(a, r1, z), P(b, r1, z), P(b, r0, z), c, .5); g.kind = 1; this.gv.quad(P(a, r0, Z - .27), P(b, r0, Z - .27), P(b, r1, Z - .27), P(a, r1, Z - .27), c, 1); }
