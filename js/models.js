@@ -37,4 +37,4 @@ export function skeleton(def) {
   const bones = def.map(([p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; }); def.forEach(([p], i) => { if (p >= 0) bones[p].add(bones[i]); });
   bones[0].updateMatrixWorld(true); return { bones, inv: bones.map(b => b.matrixWorld.clone().invert()) };
 }
-export function skinned(geo, def, mat = CHARMAT) { const s = skeleton(def), m = new THREE.SkinnedMesh(geo, mat); m.add(s.bones[0]); m.bind(new THREE.Skeleton(s.bones, s.inv), new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; return m; }
+export function skinned(geo, def, mat = CHARMAT) { const s = skeleton(def), m = new THREE.SkinnedMesh(geo, mat); m.add(s.bones[0]); m.bind(new THREE.Skeleton(s.bones, s.inv), new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; return m; }

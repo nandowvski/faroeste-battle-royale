@@ -49,7 +49,7 @@ const PINCA = ponta(G.pinca, 0).add(ponta(G.pinca, 4)).multiplyScalar(.5);
 
 export class Maos {
   constructor(char, hat, { jacket = '' } = {}) {
-    this.group = new THREE.Group(); this.mesh = skinned(braco(char, jacket.split('-')[0]), OSSOS); this.mesh.castShadow = false; this.group.add(this.mesh); this.held = new THREE.Mesh(itemGeo('cantil'), CHARMAT); this.held.visible = false; this.held.frustumCulled = false; this.group.add(this.held); this.arma = new ArmaViva(this.group, false);
+    this.group = new THREE.Group(); this.mesh = skinned(braco(char, jacket.split('-')[0]), OSSOS); this.mesh.castShadow = true; this.group.add(this.mesh); this.held = new THREE.Mesh(itemGeo('cantil'), CHARMAT); this.held.visible = false; this.held.frustumCulled = false; this.held.castShadow = this.held.receiveShadow = true; this.group.add(this.held); this.arma = new ArmaViva(this.group, true);
     this.t = 0; this.ph = 0; this.b = { ads: 0, run: 0, down: 0 }; this.gp = V(.2, -.5, -.3); this.gq = Q(); this.H = [1, -1].map(s => ({ s, p: V(s * .3, -.6, -.2), q: Q(), ip: V(), iq: Q(), d: G.solta.map(a => [...a]), k: '', an: V(s * .36, -.44, .04) })); this.primeiro = true; this.kA = 0; this.rolo = 0;
   }
   // põe a mão: P e R no espaço da câmera; R já no lado certo; ped: gesto; an: de onde vem o cotovelo; k: troca de gesto (suaviza)
