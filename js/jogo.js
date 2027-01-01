@@ -277,7 +277,7 @@ export class Jogo {
   }
   quadroAtor(a, dt, fr) {
     if (a !== this.eu && !(a.bot && this.host) && a.alvo) { const q = a.alvo, k = 14; if (Math.hypot(q.x - a.x, q.z - a.z) > 12) { a.x = q.x; a.y = q.y; a.z = q.z; } const ox = a.x, oz = a.z; a.x = damp(a.x, q.x, k, dt); a.y = damp(a.y, q.y, k, dt); a.z = damp(a.z, q.z, k, dt); a.yaw = dampAng(a.yaw, q.yaw, k, dt); a.pitch = damp(a.pitch, q.pitch, k, dt); if (dt > 0) { a.vx = damp(a.vx, (a.x - ox) / dt, 12, dt); a.vz = damp(a.vz, (a.z - oz) / dt, 12, dt); } }
-    if (a.mon) { const m = a.mon, pr = m.preso; if (!m.passo(dt) || a.st !== 'vivo' || m.sobe && a.cav !== m.h.id) { a.mon = null; if (!m.sobe && a.rig) a.rig.cai = .4; } if (pr && !m.preso && a.st === 'vivo' && !a.act) this.acao(a, 'draw'); }
+    if (a.mon) { const m = a.mon, pr = m.preso; if (!m.passo(dt) || a.st !== 'vivo' || m.sobe && a.cav !== m.h.id) { a.mon = null; if (!m.sobe && a.rig) a.rig.cai = .4; } if (pr && !m.preso && a.st === 'vivo' && !a.act) this.acao(a, 'draw', WEAPONS[a.arma]?.draw || .34); }
     if (a.act && a !== this.eu) { a.act.t += dt; if (a.act.t >= a.act.d && a.act.k !== 'mapa') a.act = null; } a.kick = damp(a.kick, 0, 13, dt); if (a.spin < 1) a.spin = Math.min(1, a.spin + dt / .36); a.tiroT = Math.max(0, (a.tiroT || 0) - dt);
     const m = a.corpo, p = m || a; if (m) { m.t += dt; if (m.t > 14 && a.rig) { this.S.remove(a.rig.group); a.rig.solta(); a.rig = null; } } const d = Math.hypot(p.x - this.cam.x, p.z - this.cam.z), on = (this.vivo(a) || (m && m.t < 14)) && d < 270 && !(a === this.eu && this.primeira);
     if (!on) { if (a.rig) a.rig.group.visible = false; return; }
