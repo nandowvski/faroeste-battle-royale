@@ -100,8 +100,8 @@ export class Maquete {
   retratar(R, n, lado) {
     const th = .5, cs = Math.cos(th), sn = Math.sin(th), tg = Math.tan(th), L = HALF, o = new THREE.OrthographicCamera(-L, L, L * cs, -L * cs, 10, 16000), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = n * lado;
     this.S.traverse(m => { const p = m.geometry?.attributes.position; if (!p) return; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + this.y(p.getX(i), p.getZ(i)) * tg); });
-    o.position.set(0, 7000 * cs, 7000 * sn); o.lookAt(0, 0, 0); o.updateMatrixWorld(); R.setPixelRatio(1); R.setSize(lado, lado, false);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { o.setViewOffset(n * lado, n * lado, i * lado, j * lado, lado, lado); R.clear(); R.render(this.S, o); x.drawImage(R.domElement, i * lado, j * lado, lado, lado); }
+    o.position.set(0, 7000 * cs, 7000 * sn); o.lookAt(0, 0, 0); o.updateMatrixWorld(); R.setPixelRatio(1); R.setSize(lado, lado, false); const gl = R.getContext(), px = new Uint8Array(lado * lado * 4), im = new ImageData(lado, lado), W = lado * 4;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { o.setViewOffset(n * lado, n * lado, i * lado, j * lado, lado, lado); R.clear(); R.render(this.S, o); /* lê direto da placa: copiar a tela com drawImage repetia o mesmo pedaço nos quatro cantos em alguns PCs */ gl.readPixels(0, 0, lado, lado, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let k = 0; k < lado; k++) im.data.set(px.subarray((lado - 1 - k) * W, (lado - k) * W), k * W); x.putImageData(im, i * lado, j * lado); }
     return c;
   }
   // u: 0 = mapa inteiro, 1 = chegando ao lugar onde a pessoa nasce

@@ -558,5 +558,5 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .efs b{color:var(--c);font-size:1.1rem}.efs em{color:var(--c);font-style:normal;font-size:.85rem}.efs p{display:flex;align-items:center;gap:.55rem;margin:.1rem 0 0;color:#a8e08a;font-size:.95rem}.efs p .ic{width:1.4rem;height:1.4rem;color:#e0ab5e}.efs small{display:block;color:#cdb48e;font-size:.78rem}
 .item>small{flex:1 0 auto!important}.item>:last-child{margin-top:auto}
 
-.abrindo #hud{opacity:0}#hud{transition:opacity .4s}
+.abrindo #hud{opacity:0}#hud.ensaio{opacity:.012!important;transition:none!important}.h-dano,.h-acerto,.h-num,.h-sangue,.h-aviso{will-change:opacity,transform}#hud{transition:opacity .4s}
 .fi .eq small span{display:flex;align-items:center;justify-content:center;gap:.25rem;font-size:.85rem}.fi .eq small .ic{width:1rem;height:1rem;color:#e0ab5e}

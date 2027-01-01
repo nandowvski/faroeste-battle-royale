@@ -1,7 +1,10 @@
-// Móveis e objetos realistas (assets/moveis.bin): cada construção perto junta os seus numa malha só; longe, somem.
+// Móveis e objetos realistas (assets/moveis.bin). Cada peça existe uma vez só na placa e é desenhada em cópias; a posição de todas as cópias do mundo
+// fica numa textura, montada antes da partida. Andando, só muda a lista de quem aparece: nada é criado nem enviado no meio do jogo.
 import { THREE, REFLEXO, LUZES, CUBO, LAMPS, QL, nevoa } from './geo.js';
 import { GI, giU } from './gi.js';
-export const PECA = new Map(), VIDRO = new Set(), PM = { a: { value: null }, b: { value: null }, c: { value: null }, tecla: { value: new Float32Array(89) } };
+export const PECA = new Map(), VIDRO = new Set(), PM = { a: { value: null }, b: { value: null }, c: { value: null }, tecla: { value: new Float32Array(89) }, lugar: { value: null }, quem: { value: null } };
+const COPIA = `attribute float vaga; uniform highp sampler2D lugar; uniform highp usampler2D quem;
+  mat4 copia(){ int v=int(vaga+.5), i=int(texelFetch(quem,ivec2(v&127,v>>7),0).r)*3; vec4 a=texelFetch(lugar,ivec2(i&127,i>>7),0), b=texelFetch(lugar,ivec2((i+1)&127,(i+1)>>7),0), c=texelFetch(lugar,ivec2((i+2)&127,(i+2)>>7),0); return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.); }`;
 // Texturas vão direto para a placa, uma por vez, sem passar pela memória do jogo; ate a última chegar, os móveis esperam.
 export async function pilha(R, baixa, n, lado, aniso, srgb, cada) {
   const t = new THREE.DataArrayTexture(null, lado, lado, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.mipmaps = []; t.needsUpdate = true;
@@ -25,8 +28,8 @@ let corpo; export async function carregaCorpo(R, dir, lado, aniso, alvo, cada) {
 }
 export function material(op = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...op }); m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { pa: PM.a, pb: PM.b, pc: PM.c, tecla: PM.tecla, lamps: LAMPS, ...CUBO }); nevoa(s); giU(s);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aU, aC; varying vec2 vU; varying float vC; varying vec3 vWP, vWN; uniform float tecla[89];').replace('#include <begin_vertex>', '#include <begin_vertex>\n vU=aU; vC=aC.x; int kt=int(aC.y+.5); if(kt>0&&kt<89) transformed.y-=tecla[kt]*.0085; vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=mat3(modelMatrix)*normal;');
+    Object.assign(s.uniforms, { pa: PM.a, pb: PM.b, pc: PM.c, tecla: PM.tecla, lugar: PM.lugar, quem: PM.quem, lamps: LAMPS, ...CUBO }); nevoa(s); giU(s);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aU, aC; varying vec2 vU; varying float vC; varying vec3 vWP, vWN; uniform float tecla[89]; ' + COPIA).replace('#include <beginnormal_vertex>', 'mat4 cp=copia(); vec3 objectNormal=normalize(mat3(cp)*(normal/vec3(dot(cp[0],cp[0]),dot(cp[1],cp[1]),dot(cp[2],cp[2]))));').replace('#include <begin_vertex>', 'vec3 transformed=(cp*vec4(position,1.)).xyz;\n vU=aU; vC=aC.x; int kt=int(aC.y+.5); if(kt>0&&kt<89) transformed.y-=tecla[kt]*.0085; vWP=transformed; vWN=objectNormal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LN ${QL.lamps}\nuniform highp sampler2DArray pa, pb, pc; uniform vec4 lamps[6]; varying vec2 vU; varying float vC; varying vec3 vWP, vWN; ${REFLEXO} ${GI}`)
       .replace('#include <color_fragment>', 'vec3 uC=vec3(vU,floor(vC+.5)); diffuseColor.rgb=texture(pa,uC).rgb; vec3 bT=texture(pb,uC).rgb, cT=texture(pc,uC).rgb; diffuseColor.rgb*=mix(.55,1.,bT.b);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(cT.r,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=cT.g;')
@@ -37,24 +40,35 @@ export function material(op = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight=vec3(outgoingLight.r>=0.?min(outgoingLight.r,24.):0.,outgoingLight.g>=0.?min(outgoingLight.g,24.):0.,outgoingLight.b>=0.?min(outgoingLight.b,24.):0.);\n#include <opaque_fragment>');
   }; m.customProgramCacheKey = () => 'movel' + QL.lamps + !!op.transparent; return m;
 }
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
-// L: [{n: nome, m: Matrix4}] -> uma geometria, relativa ao centro c
-export function junta(L, c = [0, 0, 0]) {
-  let n = 0, ni = 0; const P = L.filter(q => PECA.has(q.n)); for (const q of P) { const g = PECA.get(q.n); n += g.n; ni += g.i; } const p = new Float32Array(n * 3), nr = new Int8Array(n * 4), uv = new Float32Array(n * 2), cm = new Uint8Array(n * 4), ix = new Uint32Array(ni); let o = 0, k = 0, kv = ni;
-  for (const q of P) { const g = PECA.get(q.n), e = q.m.elements, s = [0, 1, 2].map(i => (g.hi[i] - g.lo[i]) / 65535), us = (g.u1[0] - g.u0[0]) / 65535, vs = (g.u1[1] - g.u0[1]) / 65535, K = [0, 4, 8].map(i => 1 / (e[i] ** 2 + e[i + 1] ** 2 + e[i + 2] ** 2));
-    for (let i = 0; i < g.n; i++) { const a = g.p[i * 3] * s[0] + g.lo[0], b = g.p[i * 3 + 1] * s[1] + g.lo[1], d = g.p[i * 3 + 2] * s[2] + g.lo[2], j = o + i, x = g.nr[i * 3] * K[0], y = g.nr[i * 3 + 1] * K[1], w = g.nr[i * 3 + 2] * K[2], N0 = e[0] * x + e[4] * y + e[8] * w, N1 = e[1] * x + e[5] * y + e[9] * w, N2 = e[2] * x + e[6] * y + e[10] * w, tz = Math.hypot(N0, N1, N2), z = 127 / (tz || 1); p[j * 3] = e[0] * a + e[4] * b + e[8] * d + e[12] - c[0]; p[j * 3 + 1] = e[1] * a + e[5] * b + e[9] * d + e[13] - c[1]; p[j * 3 + 2] = e[2] * a + e[6] * b + e[10] * d + e[14] - c[2]; nr[j * 4] = N0 * z; nr[j * 4 + 1] = tz ? N1 * z : 127; nr[j * 4 + 2] = N2 * z; uv[j * 2] = g.uv[i * 2] * us + g.u0[0]; uv[j * 2 + 1] = g.uv[i * 2 + 1] * vs + g.u0[1]; cm[j * 4] = g.cm[i * 2]; cm[j * 4 + 1] = g.cm[i * 2 + 1]; }
-    for (let i = 0; i < g.i; i += 3) { const a = g.ix[i]; if (VIDRO.has(g.cm[a * 2])) { kv -= 3; ix[kv] = a + o; ix[kv + 1] = g.ix[i + 1] + o; ix[kv + 2] = g.ix[i + 2] + o; } else { ix[k++] = a + o; ix[k++] = g.ix[i + 1] + o; ix[k++] = g.ix[i + 2] + o; } } o += g.n; }
-  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nr, 4, true)); G.setAttribute('aU', new THREE.BufferAttribute(uv, 2)); G.setAttribute('aC', new THREE.BufferAttribute(cm, 4)); G.setIndex(new THREE.BufferAttribute(ix, 1)); G.computeBoundingSphere(); if (k) G.addGroup(0, k, 0); if (kv < ni) G.addGroup(kv, ni - kv, 1); return G;
-}
+const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), LADO = 128;
+// material da sombra: a mesma conta de lugar
+const sombra = () => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, { lugar: PM.lugar, quem: PM.quem }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + COPIA).replace('#include <begin_vertex>', 'vec3 transformed=(copia()*vec4(position,1.)).xyz;'); }; m.customProgramCacheKey = () => 'movelsombra'; return m; };
 export const monta = (x, y, z, ry = 0, e = 1, rx = 0, rz = 0) => new THREE.Matrix4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), typeof e === 'number' ? S.setScalar(e) : S.set(...e));
+const esc = (e, i) => Math.hypot(e[i * 4], e[i * 4 + 1], e[i * 4 + 2]);
+// a malha de uma peça, com o vidro dela no fim
+function malhaPeca(g) {
+  const s = [0, 1, 2].map(i => (g.hi[i] - g.lo[i]) / 65535), us = (g.u1[0] - g.u0[0]) / 65535, vs = (g.u1[1] - g.u0[1]) / 65535, p = new Float32Array(g.n * 3), nr = new Int8Array(g.n * 4), uv = new Float32Array(g.n * 2), cm = new Uint8Array(g.n * 4), ix = new (g.n < 65536 ? Uint16Array : Uint32Array)(g.i); let k = 0, kv = g.i;
+  for (let i = 0; i < g.n; i++) { for (let j = 0; j < 3; j++) { p[i * 3 + j] = g.p[i * 3 + j] * s[j] + g.lo[j]; nr[i * 4 + j] = g.nr[i * 3 + j]; } if (!g.nr[i * 3] && !g.nr[i * 3 + 1] && !g.nr[i * 3 + 2]) nr[i * 4 + 1] = 127; uv[i * 2] = g.uv[i * 2] * us + g.u0[0]; uv[i * 2 + 1] = g.uv[i * 2 + 1] * vs + g.u0[1]; cm[i * 4] = g.cm[i * 2]; cm[i * 4 + 1] = g.cm[i * 2 + 1]; }
+  for (let i = 0; i < g.i; i += 3) { const v = VIDRO.has(g.cm[g.ix[i] * 2]); if (v) kv -= 3; for (let j = 0; j < 3; j++) ix[v ? kv + j : k++] = g.ix[i + j]; }
+  const G = new THREE.InstancedBufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nr, 4, true)); G.setAttribute('aU', new THREE.BufferAttribute(uv, 2)); G.setAttribute('aC', new THREE.BufferAttribute(cm, 4)); G.setIndex(new THREE.BufferAttribute(ix, 1)); if (k) G.addGroup(0, k, 0); if (kv < g.i) G.addGroup(kv, g.i - kv, 1); return G;
+}
 export class Moveis {
-  constructor(scene) { this.S = scene; this.G = []; this.mat = [material(), material({ transparent: true, depthWrite: false })]; }
-  // grupo: {x, y, z, r, L, alc}; alc = até onde aparece
-  poe(g) { this.G.push(g); }
-  malha(g, L, sombra) { if (!L.length) return; const m = new THREE.Mesh(junta(L, [g.x, g.y, g.z]), this.mat); m.position.set(g.x, g.y, g.z); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.castShadow = sombra; m.receiveShadow = true; g.mesh.add(m); m.matrixWorldNeedsUpdate = true; }
-  // tudo que está bem perto já virou malha?
-  pronto(p) { return PECA.size && this.G.every(g => g.mesh || Math.hypot(p.x - g.x, p.z - g.z) - g.r > 6); }
-  update(p) {
-    if (!PECA.size) return; let fez = false; for (const g of this.G) { const d = Math.hypot(p.x - g.x, p.z - g.z) - g.r, ve = d < g.alc; if (ve && !g.mesh && !fez) { fez = true; g.mesh = new THREE.Group(); const gr = q => { const p = PECA.get(q.n), e = q.m.elements; return p && Math.max(...[0, 1, 2].map(i => (p.hi[i] - p.lo[i]) * Math.hypot(e[i * 4], e[i * 4 + 1], e[i * 4 + 2]))) > .42 && !q.n.startsWith('quadro') && q.n !== 'tapete' && q.n !== 'piano_teclas'; }; this.malha(g, g.L.filter(gr), true); this.malha(g, g.L.filter(q => !gr(q)), false); this.S.add(g.mesh); g.mesh.updateMatrixWorld(true); } if (g.mesh) { g.mesh.visible = ve; if (d > g.alc + 60) { this.S.remove(g.mesh); g.mesh.children.forEach(m => m.geometry.dispose()); g.mesh = null; } } }
+  constructor(scene) { this.S = scene; this.G = []; this.mat = [material(), material({ transparent: true, depthWrite: false })]; this.g = new THREE.Group(); this.g.name = 'moveis'; this.g.matrixAutoUpdate = false; this.T = []; scene.add(this.g); }
+  // G: grupos {x, y, z, r, alc, L: [{n: nome, m: Matrix4}]}; alc = até onde aparece. Chamado uma vez, com as peças já carregadas
+  prepara(G = this.G) {
+    this.G = G; const D = new Map(); let n = 0; for (const g of G) { g.q = []; for (const q of g.L) { const P = PECA.get(q.n); if (!P) continue; let t = D.get(q.n); if (!t) D.set(q.n, t = { P, n: 0, maior: 0, i0: n }); const e = q.m.elements; t.maior = Math.max(t.maior, ...[0, 1, 2].map(i => (P.hi[i] - P.lo[i]) * esc(e, i))); t.n++; g.q.push(t, n++); } }
+    const H = Math.max(1, Math.ceil(n * 3 / LADO)), L = new Float32Array(LADO * H * 4); let i = 0; for (const g of G) for (const q of g.L) if (PECA.has(q.n)) { const e = q.m.elements, o = i++ * 12; for (let l = 0; l < 3; l++) for (let c = 0; c < 4; c++) L[o + l * 4 + c] = e[c * 4 + l]; }
+    const tx = PM.lugar.value = new THREE.DataTexture(L, LADO, H, THREE.RGBAFormat, THREE.FloatType); tx.needsUpdate = true; this.Q = new Uint16Array(LADO * Math.max(1, Math.ceil(n / LADO))); const tq = PM.quem.value = new THREE.DataTexture(this.Q, LADO, this.Q.length / LADO, THREE.RedIntegerFormat, THREE.UnsignedShortType); tq.internalFormat = 'R16UI'; tq.unpackAlignment = 2; tq.needsUpdate = true;
+    const so = sombra(); let v = 0; for (const [nome, t] of D) { const g = malhaPeca(t.P), a = new Float32Array(t.n); for (let j = 0; j < t.n; j++) a[j] = v + j; g.setAttribute('vaga', new THREE.InstancedBufferAttribute(a, 1)); g.instanceCount = 0; const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = t.maior > .42 && !nome.startsWith('quadro') && nome !== 'tapete' && nome !== 'piano_teclas'; m.customDepthMaterial = so; m.visible = false; m.name = nome; t.m = m; t.v = v; t.k = 0; v += t.n; this.T.push(t); this.g.add(m); }
+    for (const g of G) g.L = null; this.ve = new Uint8Array(G.length); this.pr = true;
   }
+  // tudo que está bem perto já aparece? (desde que as peças carregaram, sempre)
+  pronto() { return this.pr; }
+  // fr: o que a câmera enxerga. Perto entra sempre, porque a sombra e o reflexo também usam
+  update(p, fr) {
+    if (!this.pr) return; const { G, ve } = this; let mudou = false; for (let i = 0; i < G.length; i++) { const g = G[i], d = Math.hypot(p.x - g.x, p.z - g.z) - g.r; let v = d < g.alc ? 1 : 0; if (v && d > 16 && fr) { const s = this.s ||= new THREE.Sphere(); s.center.set(g.x, g.y, g.z); s.radius = g.r + 6; if (!fr.intersectsSphere(s)) v = 0; } if (v !== ve[i]) { ve[i] = v; mudou = true; } }
+    if (!mudou) return; for (const t of this.T) t.k = 0; for (let i = 0; i < G.length; i++) if (ve[i]) { const q = G[i].q; for (let j = 0; j < q.length; j += 2) { const t = q[j]; this.Q[t.v + t.k++] = q[j + 1]; } } for (const t of this.T) { t.m.visible = t.k > 0; t.m.geometry.instanceCount = t.k; } PM.quem.value.needsUpdate = true;
+  }
+  // todas as peças na lista, para a placa receber tudo na tela de carregar
+  todas() { for (const t of this.T) { this.Q[t.v] = t.i0; t.m.visible = true; t.m.geometry.instanceCount = 1; } if (this.pr) { this.ve.fill(2); PM.quem.value.needsUpdate = true; } }
 }

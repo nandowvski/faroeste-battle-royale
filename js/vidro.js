@@ -54,6 +54,7 @@ export class Vidros {
   }
   chave(x, z) { return Math.floor(x / 8) * 4096 + Math.floor(z / 8); }
   zera() { for (const q of this.L) { q.q = 0; this.Q.array[q.i * 4 + 2] = 0; } this.Q.needsUpdate = true; this.k = 0; this.c.geometry.instanceCount = 0; this.cA.array.fill(-1e6); }
+  ensaio() { this.c.geometry.instanceCount = 3; }
   // por onde o segmento atravessa vidro inteiro: [{q, u, v}]
   corta(x0, y0, z0, x1, y1, z1, L = this.L) {
     const R = []; for (const q of L) { if (q.q) continue; const e = q.e, a = e ? x0 - q.x : z0 - q.z, b = e ? x1 - q.x : z1 - q.z; if (a > 0 === b > 0) continue; const f = a / (a - b), u = e ? z0 + (z1 - z0) * f - q.z : x0 + (x1 - x0) * f - q.x, v = y0 + (y1 - y0) * f - q.y; if (Math.abs(u) < q.w / 2 && Math.abs(v) < q.h / 2) R.push({ q, u, v }); } return R;

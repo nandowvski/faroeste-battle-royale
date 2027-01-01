@@ -3,7 +3,7 @@
 import { THREE, VENTO } from './geo.js'; import { CHARMAT, CAVALO, SOMBRACAVALO } from './render.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 import { SEG } from './data.js';
-import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { HB, QB, charGeo, horseGeo, skinned, weaponGeo, itemGeo } from './models.js';
+import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { HB, QB, charGeo, usaRoupa, horseGeo, skinned, weaponGeo, itemGeo } from './models.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ');
 const qe = (q, x, y, z) => q.setFromEuler(E.set(x, y, z)), UA = .29, FA = .26, M4 = new THREE.Matrix4();
 const a = V(), b = V(), c = V(), d = V(), e = V(), f = V(), q1 = Q(), q2 = Q(), q3 = Q();
@@ -39,10 +39,11 @@ export class Rig {
     this.ph = 0; this.hp = V(0, 1, 0); this.hq = Q(); this.first = true; this.b = { crouch: 0, aim: 0, ads: 0, ride: 0, down: 0, dead: 0, run: 0, air: 0, yaw: 0 }; this.t = Math.random() * 9; this.flinch = 0;
   }
   look(hat, jacket = '', gear = '') {
-    this.lk = [hat, jacket, gear]; const g = charGeo(this.char, hat, jacket.split('-')[0], this.fp, gear.replace(/\d/g, ''), this.lod || 0); if (this.mesh) { this.mesh.geometry = g; return; }
+    this.lk = [hat, jacket, gear]; const g = charGeo(this.char, hat, jacket.split('-')[0], this.fp, gear.replace(/\d/g, ''), this.lod || 0); usaRoupa(g, 1); if (this.mesh) { usaRoupa(this.mesh.geometry, -1); this.mesh.geometry = g; return; }
     this.mesh = skinned(g, HB); this.mesh.castShadow = !this.fp; this.group.add(this.mesh);
   }
   setLod(l) { if (l === (this.lod || 0)) return; this.lod = l; this.look(...this.lk); }
+  solta() { usaRoupa(this.mesh.geometry, -1); this.mesh.skeleton.dispose(); }
   hold(key, geo) { if (this.viva && key[0] !== 'w') this.viva.some(); if (this.key === key) return; this.key = key; this.held.visible = !!geo; if (geo) this.held.geometry = geo; }
   // braço por dois ossos. side 1 = direito
   arm(side, T, hand, pole, w = 1) {

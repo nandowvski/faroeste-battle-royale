@@ -11,15 +11,19 @@ export async function loadAssets(files, base = './assets/', onp) {
     } onp?.(f);
   }));
 }
-// junta grupos: parts = [{m: nome, keep: g => bool, at: [x,y,z], bone, rot: Matrix4}]
+// junta grupos: parts = [{m: nome, keep: g => bool, at: [x,y,z], bone, rot: Matrix4}]. Corre no meio da partida (roupa trocada), então só copia blocos prontos
+const abre = g => { if (g.P) return g; const n = g.n * 3, P = g.P = new Float32Array(n), a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < n; i++) { const v = P[i] = g.p[i] / g.e, k = i % 3; if (v < a[k]) a[k] = v; if (v > b[k]) b[k] = v; } g.cx = [a, b]; return g; };
 export function merge(parts, skin = true) {
-  const L = []; for (const p of parts) for (const g of models.get(p.m) || []) if (!p.keep || p.keep(g)) L.push([g, p]);
-  const n = L.reduce((a, [g]) => a + g.n, 0), P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint16Array(n * 4), SI = skin && new Uint8Array(n * 4), SW = skin && new Uint8Array(n * 4), U = L.some(([g]) => g.u) && new Float32Array(n * 3); let o = 0; const v = new THREE.Vector3(), r = new THREE.Matrix3();
+  const L = []; for (const p of parts) for (const g of models.get(p.m) || []) if (!p.keep || p.keep(g)) L.push([abre(g), p]);
+  const n = L.reduce((a, [g]) => a + g.n, 0), P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint16Array(n * 4), SI = skin && new Uint8Array(n * 4), SW = skin && new Uint8Array(n * 4), U = L.some(([g]) => g.u) && new Float32Array(n * 3); let o = 0; const v = new THREE.Vector3(), r = new THREE.Matrix3(), cx = new THREE.Box3(), c1 = new THREE.Box3();
   for (const [g, p] of L) {
-    const m = p.rot; if (m) r.setFromMatrix4(m); const [ax, ay, az] = p.at || [0, 0, 0];
-    for (let i = 0; i < g.n; i++) { v.set(g.p[i * 3] / g.e, g.p[i * 3 + 1] / g.e, g.p[i * 3 + 2] / g.e); if (m) v.applyMatrix4(m); P[(o + i) * 3] = v.x + ax; P[(o + i) * 3 + 1] = v.y + ay; P[(o + i) * 3 + 2] = v.z + az; if (m) { v.set(g.nr[i * 4], g.nr[i * 4 + 1], g.nr[i * 4 + 2]).applyMatrix3(r); N[(o + i) * 4] = v.x; N[(o + i) * 4 + 1] = v.y; N[(o + i) * 4 + 2] = v.z; } }
-    if (!m) N.set(g.nr, o * 4); C.set(g.c, o * 4); if (g.u) for (let i = 0; i < g.n; i++) { U[(o + i) * 3] = g.u[i * 2] / 65535; U[(o + i) * 3 + 1] = g.u[i * 2 + 1] / 65535; U[(o + i) * 3 + 2] = g.l + (g.f ? g.f[i] / 255 * .45 : 0); } if (skin) { if (p.bone !== undefined || !g.si) for (let i = 0; i < g.n; i++) { SI[(o + i) * 4] = p.bone || 0; SW[(o + i) * 4] = 255; } else { SI.set(g.si, o * 4); SW.set(g.sw, o * 4); } } o += g.n;
+    const m = p.rot, f = g.n * 3, k = o * 3; c1.min.fromArray(g.cx[0]); c1.max.fromArray(g.cx[1]); P.set(g.P, k); N.set(g.nr, o * 4); C.set(g.c, o * 4);
+    if (m) { c1.applyMatrix4(m); r.setFromMatrix4(m); for (let i = 0; i < g.n; i++) { v.fromArray(g.P, i * 3).applyMatrix4(m).toArray(P, k + i * 3); v.set(g.nr[i * 4], g.nr[i * 4 + 1], g.nr[i * 4 + 2]).applyMatrix3(r).toArray(N, (o + i) * 4); } }
+    if (p.at) { const [x, y, z] = p.at; c1.min.x += x; c1.max.x += x; c1.min.y += y; c1.max.y += y; c1.min.z += z; c1.max.z += z; for (let i = k; i < k + f; i += 3) { P[i] += x; P[i + 1] += y; P[i + 2] += z; } } cx.union(c1);
+    if (g.u) for (let i = 0, j = k; i < g.n; i++, j += 3) { U[j] = g.u[i * 2] / 65535; U[j + 1] = g.u[i * 2 + 1] / 65535; U[j + 2] = g.l + (g.f ? g.f[i] / 255 * .45 : 0); }
+    if (skin) { if (p.bone !== undefined || !g.si) for (let i = o * 4, e = i + g.n * 4; i < e; i += 4) { SI[i] = p.bone || 0; SW[i] = 255; } else { SI.set(g.si, o * 4); SW.set(g.sw, o * 4); } } o += g.n;
   }
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); G.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
-  if (U) G.setAttribute('aU', new THREE.BufferAttribute(U, 3)); if (skin) { G.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4, true)); } G.computeBoundingSphere(); return G;
+  if (U) G.setAttribute('aU', new THREE.BufferAttribute(U, 3)); if (skin) { G.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4, true)); } G.boundingBox = cx; G.boundingSphere = cx.getBoundingSphere(new THREE.Sphere()); return G;
 }
+export const abreTudo = () => { for (const L of models.values()) L.forEach(abre); };

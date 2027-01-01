@@ -111,6 +111,8 @@ export class Papel {
     if (m) { const l = [m.nome, ...m.info], ch = l.join('|'), x = this.dx; if (ch !== this.dk) { this.dk = ch; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 640, 256); x.scale(E, E); x.font = '700 21px BSC, sans-serif'; const lw = this.dw = Math.max(...l.map(t => x.measureText(t).width)) + 28, lh = this.dh = l.length * 26 + 16; x.fillStyle = 'rgba(28,19,13,.95)'; x.strokeStyle = '#e0ab5e'; x.lineWidth = 2; x.beginPath(); x.roundRect(2, 2, lw - 4, lh - 4, 8); x.fill(); x.stroke(); x.textAlign = 'left'; l.forEach((t, i) => { x.fillStyle = i ? '#a6e88f' : '#ffe2a0'; x.fillText(t, 14, 30 + i * 26); }); this.td.needsUpdate = true; } const bx = Math.min(X(m.x) + 24, MX + MS - this.dw - 6), by = clamp(Y(m.z) - this.dh / 2, MY + 6, MY + MS - this.dh - 6); this.D.poe(bx + 320 / E, by + 128 / E, 640 / E, 256 / E, 0, 0, 1, 1, 0); this.D.fim(); }
     this.cola(this.K, this.mira(), u, v); this.K.fim(); return true;
   }
+  // um adesivo de cada tipo na folha, só para a placa montar os desenhos do mapa antes da partida
+  ensaio() { const m = this.malha(); for (const a of [this.A, this.B, this.D, this.K]) { a.poe(PW / 2, PH / 2, 20, 20, 0, 0, .1, .1, 0); a.fim(); a.m.visible = true; } return m; }
   malha() { // folha dobrada no meio, segurada pelas mãos
     const n = 24, P = [], U = [], I = []; for (let i = 0; i <= n; i++) { const u = i / n, X = (u - .5) * FW, Z = dobra(u); P.push(X, FH / 2, Z, X, -FH / 2, Z); U.push(u, 1, u, 0); if (i) { const a = (i - 1) * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);

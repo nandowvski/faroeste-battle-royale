@@ -267,9 +267,9 @@ export class World {
   blocked(x, z) { const a = this.cells.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)); if (a) for (const c of a) if (x > c.x0 - .2 && x < c.x1 + .2 && z > c.z0 - .2 && z < c.z1 + .2) return true; return false; }
   // escolhe o detalhe por distância
   update(p) {
-    const V = this.view; for (const c of this.chunks) { const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)); c.near.visible = d < 400; c.far.visible = !c.near.visible && d < V + 200; }
+    const V = this.view, u = this.ulod ||= [1e9, 1e9, 0]; if (Math.hypot(p.x - u[0], p.z - u[1]) > 1 || V !== u[2]) { u[0] = p.x; u[1] = p.z; u[2] = V; for (const c of this.chunks) { const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)); c.near.visible = d < 400; c.far.visible = !c.near.visible && d < V + 200; }
     for (const s of this.sites) { const d = Math.hypot(p.x - s.x, p.z - s.z) - s.r; s.near.visible = d < 160; s.far.visible = !s.near.visible && d < V; s.inn.visible = d < 25 && s.near.visible; if (s.sg) s.sg.visible = d < 200; }
-    for (const c of this.propCells) c.m.visible = Math.hypot(p.x - c.x, p.z - c.z) < V * .42 + 140;
+    for (const c of this.propCells) c.m.visible = Math.hypot(p.x - c.x, p.z - c.z) < V * .42 + 140; }
     if (this.lampL && (this.lt = (this.lt || 0) + 1) % 12 === 1) { const L = []; for (const l of this.lampL) { const d = Math.hypot(l[0] - p.x, (l[1] - p.y) * 1.5, l[2] - p.z); if (d < 60) L.push([d - l[3], l]); } L.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 6; i++) L[i] ? LAMPS.value[i].set(...L[i][1]) : LAMPS.value[i].set(0, -999, 0, 0); }
     this.rede.update(p); this.relva.R = this.grassR; this.relva.update(p); this.skyG.position.set(p.x, 0, p.z);
   }

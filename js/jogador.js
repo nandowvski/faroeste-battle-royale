@@ -10,7 +10,6 @@ import { clamp, damp, dampAng, TAU } from './util.js';
 const V = new THREE.Vector3(), nomeTecla = c => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'SHIFT').replace('ControlLeft', 'CTRL').replace('ControlRight', 'CTRL').replace('Space', 'ESPAÇO').toUpperCase(), minSeg = s => `${s / 60 | 0}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 // símbolo, chave, nome e o que faz; a ordem é a do inventário
 const EFEITOS = [['revolver', 'draw', 'Saque', 'puxa a arma mais rápido'], ['caveira', 'critd', 'Dano crítico', 'cabeça e crítico machucam mais'], ['estrela', 'crit', 'Chance de crítico', 'tiro com 50% a mais'], ['bota', 'vel', 'Movimento a pé', 'anda e corre mais rápido'], ['alvo', 'prec', 'Precisão de longe', 'tiro longo mais certeiro'], ['recarga', 'reload', 'Recarga', 'recarrega mais rápido'], ['raio', 'rate', 'Disparo', 'atira mais rápido'], ['escudo', 'def', 'Defesa', 'recebe menos dano'], ['coracao', 'heal', 'Cura', 'cura mais e mais rápido'], ['folego', 'stam', 'Fôlego a pé', 'você cansa menos'], ['cavalo', 'gal', 'Velocidade do cavalo', 'só montado'], ['chuva', 'tox', 'Chuva tóxica', 'a chuva machuca menos'], ['passo', 'sil', 'Passo silencioso', 'ouvem menos seus passos'], ['olho', 'mira', 'Mira estável', 'a arma balança menos']];
-const bolinha = () => { const c = document.createElement('canvas'); c.width = c.height = 32; const k = c.getContext('2d'); k.arc(16, 16, 13, 0, 7); k.fillStyle = '#fff'; k.fill(); return new THREE.CanvasTexture(c); };
 const SLOT = ['arma1', 'arma2', 'arma3', 'dinamite', 'cantil', 'bandagem', 'bife']; // tecla de cada espaço da barra; o que vai em cada um é this.ordem
 const lerOrdem = () => { try { const o = JSON.parse(localStorage.getItem('faroeste_slots')); if (Array.isArray(o) && [...o].sort().join() === '0,1,2,3,4,5,6') return o; } catch { } return [0, 1, 2, 3, 4, 5, 6]; };
 const NOVO = () => ({ armas: [{ id: 'revolver', p: 6 }, null, null], sel: 0, res: { rev: 60, win: 0, esc: 0 }, band: 1, bife: 0, din: 0, gole: 3, cantil: true });
@@ -32,7 +31,7 @@ export class Jogador {
   refazMaos() { if (this.maos) this.F.remove(this.maos.group); this.maos = new Maos(this.a.char, this.a.hat, { jacket: this.a.jaqueta }); this.maos.som = n => this.somArma(n); this.F.add(this.maos.group); }
   // cada peça da recarga toca na hora em que se mexe: o som próprio, se existir, ou o parecido mais próximo
   somArma(n) { this.audio.tocar(n); }
-  destruir() { if (this.arco) this.j.S.remove(this.arco); this.F.remove(this.maos.group, this.folha); this.hud.mapa(false); if (this.duelo) this.j.S.remove(this.duelo.rig.group); }
+  destruir() { this.fx.arco.visible = false; this.F.remove(this.maos.group, this.folha); this.hud.mapa(false); if (this.duelo) this.j.S.remove(this.duelo.rig.group); }
   tecla(n) { return this.k.has(this.settings.teclas[n]); }
   apertou(n) { return this.ap.has(this.settings.teclas[n]); }
   slot(c) { return this.apertou(SLOT[this.ordem.indexOf(c)]); }
@@ -149,8 +148,7 @@ export class Jogador {
   lance() { const a = this.a, f = this.mira3().f, p = a.chao || a.cav !== null ? 1 : 1.15, h = a.cav !== null ? Math.max(0, a.vx * f[0] + a.vz * f[2]) * .6 : 0, F = 17 * p + h; return { o: [a.x + f[0] * .5, this.j.olho(a) + .1, a.z + f[2] * .5], v: [f[0] * F, f[1] * F + 4.2 * p, f[2] * F] }; }
   // com a dinamite na mão, pontinhos mostram por onde ela vai voar
   trajeto() {
-    const on = this.a.act?.k === 'segura' && !this.esp && this.a.st === 'vivo' && !this.abreMapa; if (!on) { if (this.arco) this.arco.visible = false; return; }
-    if (!this.arco) { this.arco = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(96), 3)), new THREE.PointsMaterial({ color: 0xffd98a, size: 9 * Math.min(2, devicePixelRatio || 1), sizeAttenuation: false, map: bolinha(), transparent: true, opacity: .9, depthWrite: false })); this.arco.frustumCulled = false; this.j.S.add(this.arco); }
+    const on = this.a.act?.k === 'segura' && !this.esp && this.a.st === 'vivo' && !this.abreMapa; this.arco = this.fx.arco; if (!on) { this.arco.visible = false; return; }
     const { o, v } = this.lance(), P = this.arco.geometry.attributes.position; let [x, y, z] = o, n = 0; for (let i = 0; i < 160 && n < 32; i++) { v[1] -= 13 * .02; const L = Math.hypot(...v), q = L * .02; if (this.W.ray(x, y, z, v[0] / L, v[1] / L, v[2] / L, q + .08, false) < q + .08) break; x += v[0] * .02; y += v[1] * .02; z += v[2] * .02; if (i > 6 && i % 4 === 3) P.setXYZ(n++, x, y, z); if (y < this.W.height(x, z) + .05) break; } this.arco.geometry.setDrawRange(0, n); P.needsUpdate = true; this.arco.visible = true;
   }
   // inimigo exatamente sob a mira (deixa a mira vermelha e mostra o nome)
