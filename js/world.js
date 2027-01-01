@@ -72,7 +72,14 @@ export class World {
     return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   }
   waterAt(x, z) { for (const l of LAKES) if (Math.hypot(x - l.x, z - l.z) < l.r * 1.15) return l.level; if (z < 3000 && riverDist(x, z) < 17) return bedRaw(x, z); return -1e9; }
-  nearWater(p, d = 2.4) { for (const l of LAKES) if (Math.hypot(p.x - l.x, p.z - l.z) < l.r * 1.08) return true; if (p.z < 3000 && riverDist(p.x, p.z) < 17) return true; for (const w of this.water) if (Math.hypot(p.x - w[0], p.z - w[1]) < d) return true; return false; }
+  // água que se vê no ponto: rio e lago onde o chão já está coberto, ou o cocho e o poço ao lado
+  agua(x, z) { for (const w of this.water) if (Math.hypot(x - w[0], z - w[1]) < 1.15) return this.height(w[0], w[1]) + (w[2] || .83); const a = this.waterAt(x, z); return a > this.height(x, z) + .02 ? a : null; }
+  // ponto de água mais perto, para o cavalo ir até lá beber
+  margem(h, max = 9) {
+    let m = null, md = 1e9; for (const w of this.water) { const d = Math.hypot(h.x - w[0], h.z - w[1]); if (d < 6 && d < md) { md = d; m = [w[0], w[1], 1]; } } if (m) return m;
+    for (let r = 0; r <= max; r += .5) for (let k = 0; k < 20; k++) { const a = h.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .314, x = h.x - Math.sin(a) * (1.5 + r), z = h.z - Math.cos(a) * (1.5 + r), w = this.waterAt(x, z); if (w > this.height(x, z) + .13 && !this.blocked(x, z)) return [x, z]; } return null;
+  }
+  nearWater(p, d = 2.4) { const m = d > 3 ? 5 : 0; for (const l of LAKES) if (Math.hypot(p.x - l.x, p.z - l.z) < l.r * 1.08 + m) return true; if (p.z < 3000 && riverDist(p.x, p.z) < 17 + m) return true; for (const w of this.water) if (Math.hypot(p.x - w[0], p.z - w[1]) < d) return true; return false; }
 
   // ---------- montagem ----------
   *generate(quality) {
@@ -165,7 +172,7 @@ export class World {
       });
       t.postes = t.postes.map(([x, z]) => { const p = s.w(x, 0, z); return [p[0], p[2]]; });
       const W = (x, z) => { const p = s.w(x, 0, z); this.water.push([p[0], p[2]]); };
-      s.at(-22, 0, 8.4, 0, () => s.trough()); W(-22, 8.4); s.at(26, 0, -8.6, 0, () => s.trough()); W(26, -8.6); s.at(64, 0, 0, 0, () => s.well()); W(64, 0);
+      s.at(-22, 0, 8.4, 0, () => s.trough()); W(-22, 8.4); s.at(26, 0, -8.6, 0, () => s.trough()); W(26, -8.6); s.at(64, 0, 0, 0, () => s.well()); W(64, 0); this.water.at(-1)[2] = .98;
       s.at(-58, 0, -24, 0, () => s.tower()); s.at(54, 0, 27, 0, () => s.windmill()); s.at(38, 0, 7.5, 0, () => s.wagon()); s.at(-46, 0, -7, 2, () => s.wagon());
       s.fence(-84, 9.5, -66, 9.5); s.fence(-84, -9.5, -66, -9.5); s.fence(72, 9.5, 88, 9.5); s.fence(72, -9.5, 88, -9.5);
       for (const x of [-34, 4, 46]) { s.barrel(x, 7.6); s.barrel(x + .8, 7.9); s.crate(x - 1.1, 7.8, .8); }
@@ -174,7 +181,7 @@ export class World {
     this.finish(s, t.x, t.z, 110);
   }
   ranch(t, i) {
-    const s = new Site(4000 + i * 17), novo = { igrejona: [() => s.igrejona(), 40], usina: [() => s.usina(), 44], poco: [() => { s.descanso(i); const p = s.w(3, 0, -5.2); this.water.push([t.x, t.z], [p[0], p[2]]); }, 16] }[t.kind];
+    const s = new Site(4000 + i * 17), novo = { igrejona: [() => s.igrejona(), 40], usina: [() => s.usina(), 44], poco: [() => { s.descanso(i); const p = s.w(3, 0, -5.2); this.water.push([t.x, t.z, .98], [p[0], p[2]]); }, 16] }[t.kind];
     if (novo) { s.at(t.x, t.y, t.z, t.k, novo[0]); (this.sitesNovos ||= []).push(s); if (s.porticos) this.porticos = s.porticos; return this.finish(s, t.x, t.z, novo[1]); }
     s.at(t.x, t.y, t.z, t.k, () => { s.at(0, 0, t.kind === 'rancho' ? -4 : -6, 0, () => this.put(s, t.kind === 'rancho' ? 'house' : t.kind)); if (t.kind !== 'rancho') { s.hay(10, 8); s.hay(11.1, 8.1); s.barrel(-9, 5); s.crate(-10, 6, .9); s.at(13, 0, 12, 0, () => s.trough()); const q = s.w(13, 0, 12); this.water.push([q[0], q[2]]); return; } s.at(13, 0, -6, 0, () => i % 3 ? s.windmill() : s.tower()); s.at(-9, 0, 6, 1, () => s.wagon()); s.fence(-14, 12, 14, 12); s.fence(-14, -14, -14, 12); s.fence(14, 4, 14, 12); s.hay(8, 7); s.hay(9.1, 7.1); s.hay(8.5, 7, .75); s.barrel(6, -.2); s.crate(-6, 2.4); s.at(4, 0, 8, 0, () => s.trough()); const p = s.w(4, 0, 8); this.water.push([p[0], p[2]]); });
     this.finish(s, t.x, t.z, 26);

@@ -45,8 +45,8 @@ const COM_GI = `irradiance=gi(irradiance,vWP,wn,nW,fora);
 const FIO = `
   #ifdef USE_SKINNING
   { float fl=fract(aU.z)/.45; if(fl>.001&&aU.z>1.){ vec3 W=transpose(mat3(modelMatrix))*getBoneMatrix(23.)[3].xyz; float fo=length(W), ra=position.z>.55?1.:0.; mat3 sM=mat3(boneMatX*skinWeight.x+boneMatY*skinWeight.y+boneMatZ*skinWeight.z+boneMatW*skinWeight.w); vec3 d0=normalize(sM*(ra>.5?vec3(0.,-1.,.16):vec3(sign(position.x)*.34,-1.,.05)));
-    float fa=floor(aU.x*5.)*2.1+position.z*6.+position.y*4., o1=sin(tv*(5.+fo*.55)-fl*15.+fa), o2=sin(tv*(8.3+fo*.8)-fl*26.+fa*1.7), cu=.42+.58*min(1.,fl/.28), am=min(1.,.10+fo*.075); W.y+=fo*(ra>.5?.16:.34)*(1.+.25*sin(tv*6.1+position.z*4.)); vec3 t=normalize(d0*(6.+2.*ra)+W*(.58+.24*o1*am)+vec3(sign(position.x+.001)*.5*(1.-ra),0.,0.)*fo*.25);
-    transformed+=fl*(t-d0)*cu*smoothstep(0.,.05,fl)+vec3(o1*.17+o2*.09,o2*.15+o1*.09,o1*.05)*fl*am; } }
+    float fa=floor(aU.x*5.)*2.1+position.z*6.+position.y*4., kq=mix(13.,6.5,ra), o1=sin(tv*(5.+fo*.55)-fl*kq+fa), o2=sin(tv*(8.3+fo*.8)-fl*kq*1.7+fa*1.7), o3=sin(tv*(3.1+fo*.4)-fl*2.+fa*.7), cu=.42+.58*min(1.,fl/.28), am=min(1.,.10+fo*.075); W.y+=fo*(ra>.5?.22-fl*.30:.30)*(1.+.25*sin(tv*6.1+position.z*4.)); vec3 t=normalize(d0*(6.-.8*ra)+W*(.58+.13*o3*am)+vec3(sign(position.x+.001)*.5*(1.-ra),0.,0.)*fo*.25);
+    transformed+=fl*(t-d0)*cu*smoothstep(0.,.05,fl)+vec3(o1*.10+o2*.040,o2*.045+o1*.055,o1*.02)*fl*am; } }
   #endif`;
 export function fios(s) { s.uniforms.tv = TEMPO; s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>' + FIO); if (!/uniform float tv/.test(s.vertexShader)) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float tv;'); }
 export function pele(s, R, frag = '') {
