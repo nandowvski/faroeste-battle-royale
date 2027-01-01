@@ -57,7 +57,7 @@ export class Jogador {
   // depois de morrer de vez, assume o bot que está assistindo, sozinho ou em sala, até acabarem os bots
   podeAssumir() { return this.j.cfg.ctrl && this.esp?.bot && this.esp.st === 'vivo' && this.a.st === 'morto' && !this.j.fim; }
   assumir(d) {
-    const j = this.j, v = this.a, b = j.atores[d.b]; this.somaAb = (this.somaAb || 0) + v.abates; this.proprios ??= v.abates; this.somaDano = (this.somaDano || 0) + v.dano; const i = NOVO(), w = WEAPONS[b.arma]; if (w.type === 'rev') i.armas[0] = { id: b.arma, s: b.ws, p: w.mag }; else { i.armas[1] = { id: b.arma, s: b.ws, p: w.mag }; i.sel = 1; i.res[w.ammo] = AMMO[w.ammo].n; } i.band = Math.min(5, d.n);
+    const j = this.j, v = this.a, b = j.atores[d.b]; this.somaAb = (this.somaAb || 0) + v.abates; this.somaAs = (this.somaAs || 0) + (v.assist || 0); b.assist = 0; this.proprios ??= v.abates; this.somaDano = (this.somaDano || 0) + v.dano; const i = NOVO(), w = WEAPONS[b.arma]; if (w.type === 'rev') i.armas[0] = { id: b.arma, s: b.ws, p: w.mag }; else { i.armas[1] = { id: b.arma, s: b.ws, p: w.mag }; i.sel = 1; i.res[w.ammo] = AMMO[w.ammo].n; } i.band = Math.min(5, d.n);
     this.nomeBot = b.nome.slice(0, -b.dono.length - 3); this.proprio ??= v; b.abates = 0; b.dano = 0; b.stam = 1; this.a = j.camA = b; this.inv = i; this.esp = null; this.colocacao = 0; this.saiu = undefined; this.crt = b.aves; this.livre = true; this.eY = null; this.ping = null; this.refazMaos(); this.sacar(); this.hud.aviso('VOCÊ ASSUMIU ' + this.nomeBot.toUpperCase(), 'Continue a partida no lugar dele. Com o bot você ganha só XP', 3); this.audio.tocar('saque');
   }
   // ficha do inventário: o que o personagem carrega e quanto ganha com isso
@@ -76,7 +76,7 @@ export class Jogador {
   }
   resultado() {
     const a = this.a, j = this.j, eu = this.proprio || a, lugar = j.fim && j.fim.time === eu.time ? 1 : j.col?.[eu.time], pos = this.proprio ? lugar || j.nTimes : this.colocacao || j.nTimes;
-    return { venceu: pos === 1, posicao: pos, posicaoXp: this.colocacao || j.nTimes, lista: j.classifica(eu), abates: a.abates + (this.somaAb || 0), dano: a.dano + (this.somaDano || 0), tempo: Math.max(0, this.saiu ?? j.t), modo: j.cfg.modo, jogadores: j.atores.length, comBot: !!a.dono, proprios: this.proprios ?? null, vale: !j.explorar && j.cfg.bots === 'completar' };
+    return { venceu: pos === 1, posicao: pos, posicaoXp: this.colocacao || j.nTimes, lista: j.classifica(eu), abates: a.abates + (this.somaAb || 0), assist: (a.assist || 0) + (this.somaAs || 0), mortes: eu.mortes || 0, dano: a.dano + (this.somaDano || 0), tempo: Math.max(0, this.saiu ?? j.t), modo: j.cfg.modo, jogadores: j.atores.length, comBot: !!a.dono, proprios: this.proprios ?? null, vale: !j.explorar && j.cfg.bots === 'completar' };
   }
   // ---------- inventário ----------
   sacar(s = this.inv.sel) { const w = this.inv.armas[s]; if (!w) return; this.inv.sel = s; const a = this.a; a.arma = w.id; a.ws = w.s ?? null; const d = WEAPONS[w.id].draw * (1 - this.j.buff(a, 'draw')); this.j.acao(a, 'draw', d); this.cool = d; this.audio.tocar('saque', { vol: .8 }); }
@@ -104,7 +104,7 @@ export class Jogador {
   }
   // placar de quem já morreu e está assistindo
   placar() {
-    const j = this.j, eu = this.proprio || this.a, r = this.resultado(), L = j.classifica(eu); return { vivos: j.vivos, total: j.atores.length, abates: r.abates, dano: Math.round(r.dano), posicao: this.proprio ? j.col?.[eu.time] : this.colocacao || null, tecla: nomeTecla(this.settings.teclas.inventario), grupo: { dupla: 'da sua dupla', trio: 'do seu trio', esquadrao: 'do seu bando' }[j.cfg.modo] || '', L: L.map(b => ({ ...b, t: 0, vendo: this.esp?.nome === b.nome })) };
+    const j = this.j, eu = this.proprio || this.a, r = this.resultado(), L = j.classifica(eu); return { vivos: j.vivos, total: j.atores.length, abates: r.abates, assist: r.assist, dano: Math.round(r.dano), posicao: this.proprio ? j.col?.[eu.time] : this.colocacao || null, tecla: nomeTecla(this.settings.teclas.inventario), grupo: { dupla: 'da sua dupla', trio: 'do seu trio', esquadrao: 'do seu bando' }[j.cfg.modo] || '', L: L.map(b => ({ ...b, t: 0, vendo: this.esp?.nome === b.nome })) };
   }
   cancelar() { const a = this.a; if (a.act) { a.act.som?.parar?.(); a.act = null; } }
   fechar() { if (!this.abreInv && !this.abreMapa) return false; if (this.abreInv) { this.abreInv = false; this.audio.tocar('clique'); } this.mapa(false); return true; }

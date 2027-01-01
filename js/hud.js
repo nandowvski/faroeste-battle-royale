@@ -158,7 +158,7 @@ export function initHud(settings) {
   function abrirPlacar(p) {
     const ob = v => String(v).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;'), num = (n, t) => `<div><b>${n}</b><span>${t}</span></div>`, V = p.L.filter(b => b.v), M = p.L.filter(b => !b.v);
     const linha = b => `<p class="${b.eu ? 'eu' : ''} ${b.g ? 'g' : ''}"><u>${b.v ? '' : b.p ? b.p + 'º' : '-'}</u><b>${b.g ? '<i>★</i>' : ''}${ob(b.nome)}</b>${b.eu ? '<small>você</small>' : b.vendo ? '<small>assistindo</small>' : b.st === 'caido' ? '<small>caído</small>' : b.st === 'duelo' ? '<small>no duelo</small>' : ''}<em>${b.abates || ''}</em></p>`;
-    placar.innerHTML = `<header><h2>PLACAR</h2><span>${p.grupo ? `<i>★</i> ${p.grupo}   ·   ` : ''}<kbd>${p.tecla}</kbd> fechar</span></header><div class="nu">${num(p.vivos, `de ${p.total} ainda vivos`)}${num(p.abates, p.abates === 1 ? 'abate seu' : 'abates seus')}${num(p.dano, 'de dano causado')}${p.posicao ? num(p.posicao + 'º', 'lugar') : ''}</div>
+    placar.innerHTML = `<header><h2>PLACAR</h2><span>${p.grupo ? `<i>★</i> ${p.grupo}   ·   ` : ''}<kbd>${p.tecla}</kbd> fechar</span></header><div class="nu">${num(p.vivos, `de ${p.total} ainda vivos`)}${num(p.abates, p.abates === 1 ? 'abate seu' : 'abates seus')}${num(p.assist, p.assist === 1 ? 'assistência' : 'assistências')}${num(p.dano, 'de dano causado')}${p.posicao ? num(p.posicao + 'º', 'lugar') : ''}</div>
       <div class="co"><section class="vi"><h3>VIVOS  ·  ${V.length}</h3><div>${V.map(linha).join('')}</div></section><section class="mo"><h3>MORTOS  ·  ${M.length}</h3><div>${M.map(linha).join('')}</div></section></div>`;
   }
 

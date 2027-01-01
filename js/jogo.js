@@ -145,14 +145,14 @@ export class Jogo {
   // ---------- dano (anfitrião) ----------
   ped_hit(d) { const by = this.atores[d.i]; if (d.v > 400) return; if (d.h !== undefined) return this.ferirCavalo(this.cavalos[d.h], d.v, by); this.ferir(this.atores[d.a], d.v, by, d.c, d.w, d.p); }
   ferir(a, v, by, cab, w, parte) {
-    if (!a || !this.vivo(a) || this.fim || this.t < 0) return; v = Math.max(1, Math.round(v * (1 - this.buff(a, w === 'chuva' ? 'tox' : 'def')))); a.hp -= v; if (by && by !== a) by.dano += Math.min(v, v + a.hp); if (a.bot && by) this.bots.apanhou(a, by); const mata = a.hp <= 0;
+    if (!a || !this.vivo(a) || this.fim || this.t < 0) return; v = Math.max(1, Math.round(v * (1 - this.buff(a, w === 'chuva' ? 'tox' : 'def')))); a.hp -= v; if (by && by !== a) (a.feriu ||= new Set()).add(by.id); if (by && by !== a) by.dano += Math.min(v, v + a.hp); if (a.bot && by) this.bots.apanhou(a, by); const mata = a.hp <= 0;
     this.avisar('dano', { a: a.id, v, b: by?.id ?? null, c: cab ? 1 : 0, w, h: Math.max(0, a.hp), m: mata ? 1 : 0 }); if (!mata) return;
     if (a.st === 'vivo') { a.por = by?.id ?? null; const pe = a.lev < 2 && this.espera(a) < 22 && this.aliados(a).some(b => b.st === 'vivo'); if (pe) { a.hp = 100; if (by && by !== a) this.abateu(by); a.cont = 1; return this.avisar('cai', { a: a.id, b: by?.id ?? null, w, z: parte ?? (w === 'queda' || w === 'dinamite' ? 1 : 0) }); } }
     this.matar(a, by, w);
   }
   matar(a, by, w) {
     if (!this.vivo(a)) return; const k = a.st === 'caido' && a.por != null ? this.atores[a.por] : by; if (k && k !== a && !a.cont) this.abateu(k); a.cont = 0; const it = this.sobras(a), dl = this.podeDuelo(a); if (a.cav !== null) this.ped_desce({ i: a.id });
-    this.avisar('morre', { a: a.id, b: (by ?? k)?.id ?? null, w, d: dl ? 1 : 0, ab: k ? [k.id, k.abates] : null }); for (const i of it) this.ped_solta({ it: i, x: a.x + (Math.random() - .5) * 1.4, z: a.z + (Math.random() - .5) * 1.4, y: a.y });
+    this.avisar('morre', { a: a.id, b: (by ?? k)?.id ?? null, w, d: dl ? 1 : 0, ab: k ? [k.id, k.abates] : null, as: [...a.feriu || []].filter(i => i !== k?.id && this.atores[i].time !== a.time) }); a.feriu = null; for (const i of it) this.ped_solta({ it: i, x: a.x + (Math.random() - .5) * 1.4, z: a.z + (Math.random() - .5) * 1.4, y: a.y });
     if (dl && a.peer && this.cfg.tipo === 'contra') this.parear(a); if (dl && a.bot) a.volta = this.t + 18 + Math.random() * 16; for (const b of this.aliados(a)) if (b.st === 'caido' && !this.aliados(b).some(c => c.st === 'vivo')) this.matar(b, b.por != null ? this.atores[b.por] : null, w); this.conferir();
   }
   sobras(a) { const o = []; if (a.arma !== 'revolver' && a.bot) o.push({ t: 'arma', id: a.arma, s: a.ws ?? undefined }, { t: 'mun', id: WEAPONS[a.arma].ammo, n: AMMO[WEAPONS[a.arma].ammo].n }); if (a.bot) { o.push(Math.random() < .5 ? { t: 'bandagem', n: 1 } : { t: 'mun', id: 'rev', n: 30 }); } return o; }
@@ -175,7 +175,7 @@ export class Jogo {
   // ---------- fatos ----------
   ev_dano(d) { const a = this.atores[d.a]; a.hp = d.h; if (a.rig) a.rig.flinch = 1; a.apanhou = this.t; }
   ev_cai(d) { const a = this.atores[d.a]; a.mon = null; a.st = 'caido'; a.dor = d.z || 0; a.hp = 100; a.act = null; if (a.cav !== null) this.soltarDoCavalo(a); this.audio.tocar('cair', this.pos(a)); this.feed(d); }
-  ev_morre(d) { const a = this.atores[d.a]; a.st = d.d ? 'duelo' : 'morto'; a.saiuT = this.t; a.hp = 0; a.act = null; a.mt = 0; a.corpo = { x: a.x, y: a.y, z: a.z, t: 0 }; if (d.ab && !this.host) this.atores[d.ab[0]].abates = d.ab[1]; this.audio.tocar('morte', this.pos(a)); this.feed(d); }
+  ev_morre(d) { const a = this.atores[d.a]; a.mortes = (a.mortes || 0) + 1; for (const i of d.as || []) this.atores[i].assist = (this.atores[i].assist || 0) + 1; a.st = d.d ? 'duelo' : 'morto'; a.saiuT = this.t; a.hp = 0; a.act = null; a.mt = 0; a.corpo = { x: a.x, y: a.y, z: a.z, t: 0 }; if (d.ab && !this.host) this.atores[d.ab[0]].abates = d.ab[1]; this.audio.tocar('morte', this.pos(a)); this.feed(d); }
   ev_eliminado(d) { const a = this.atores[d.a]; a.st = 'morto'; a.saiuT = this.t; }
   ev_volta(d) { const a = this.atores[d.a]; Object.assign(a, { st: 'vivo', hp: 100, x: d.x, z: d.z, y: this.W.height(d.x, d.z), vx: 0, vy: 0, vz: 0, arma: 'revolver', jaqueta: '', act: null, corpo: null, cav: null, alvo: null }); a.rig?.look(a.hat, '', a.gear); if (this.camA && a !== this.eu) this.ouv.feed?.('', `${a.nome} voltou do duelo`, '', a.time === this.eu.time); }
   ev_levanta(d) { const a = this.atores[d.a]; a.st = 'vivo'; a.hp = 30; a.act = null; a.lev++; a.levT = this.t; }
@@ -185,7 +185,7 @@ export class Jogo {
   ev_look(d) { const a = this.atores[d.a]; const { pod, ...o } = d.o; Object.assign(a, o); if (pod) Object.assign(a.pod, pod); a.rig?.look(a.hat, a.jaqueta, a.gear); }
   ev_fim(d) { this.fim = d; }
   // todos os jogadores com a colocação: a equipe inteira divide o mesmo lugar. Quem ainda está vivo fica sem número até o fim
-  classifica(eu) { const V = b => this.vivo(b) || b.st === 'duelo', F = this.fim; return this.atores.map(b => { const v = V(b), p = F && F.time === b.time ? 1 : this.col?.[b.time] ?? null; return { nome: b.nome, v, p, abates: b.abates, eu: b === eu, g: !!eu && b.time === eu.time && this.nTimes < this.atores.length, t: b.saiuT, st: b.st }; }).sort((a, b) => (a.p ?? 0) - (b.p ?? 0) || b.v - a.v || b.t - a.t); }
+  classifica(eu) { const V = b => this.vivo(b) || b.st === 'duelo', F = this.fim; return this.atores.map(b => { const v = V(b), p = F && F.time === b.time ? 1 : this.col?.[b.time] ?? null; return { nome: b.nome, v, p, abates: b.abates, assist: b.assist || 0, mortes: b.mortes || 0, eu: b === eu, g: !!eu && b.time === eu.time && this.nTimes < this.atores.length, t: b.saiuT, st: b.st }; }).sort((a, b) => (a.p ?? 0) - (b.p ?? 0) || b.v - a.v || b.t - a.t); }
   ev_time(d) { (this.col ||= {})[d.i] = d.p; }
   feed(d) { this.ouv.feed?.(d.b != null ? this.atores[d.b].nome : '', this.atores[d.a].nome, d.w === 'chuva' ? '' : WEAPONS[d.w]?.type === 'rev' ? 'revolver' : WEAPONS[d.w]?.type || d.w, [d.a, d.b].includes(this.eu.id)); }
   pos(a) { return a === this.camA ? {} : { x: a.x, y: a.y + 1, z: a.z }; }
