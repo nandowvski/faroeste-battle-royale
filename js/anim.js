@@ -1,6 +1,6 @@
 // Animação procedural com cinemática inversa nos braços. As mesmas ações (recarregar, beber,
 // enfaixar, arremessar...) valem em 1ª e 3ª pessoa; só mudam os pontos-alvo das mãos.
-import { THREE } from './geo.js'; import { CHARMAT } from './render.js';
+import { THREE, VENTO } from './geo.js'; import { CHARMAT, CAVALO, SOMBRACAVALO } from './render.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 import { SEG } from './data.js';
 import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { HB, QB, charGeo, horseGeo, skinned, weaponGeo, itemGeo } from './models.js';
@@ -175,9 +175,9 @@ export class Rig {
 }
 
 // começo do apoio de cada pata (fração do ciclo) no passo, no trote e no galope: dianteira direita e esquerda, traseira direita e esquerda
-const PISA = [[.75, .25, .5, 0], [1, .5, .5, 0], [.94, .8, .44, .3]], QUADRIL = [[.13, -.12, -.5], [-.13, -.12, -.5], [.14, -.06, .52], [-.14, -.06, .52]], CRESTA = V(0, .66, -.75).normalize(), CF = Math.atan2(.04, .5), CJ = Math.atan2(.05, .44), LF = Math.hypot(.5, .04), LJ = Math.hypot(.44, .05);
+const W2 = new THREE.Vector3(), PISA = [[.75, .25, .5, 0], [1, .5, .5, 0], [.94, .8, .44, .3]], QUADRIL = [[.168, -.12, -.5], [-.168, -.12, -.5], [.17, -.06, .52], [-.17, -.06, .52]], CRESTA = V(0, .66, -.75).normalize(), CF = Math.atan2(.052, .56), CJ = Math.atan2(.04, .38), LF = Math.hypot(.56, .052), LJ = Math.hypot(.38, .04);
 export class HorseRig {
-  constructor(coat) { this.group = new THREE.Group(); this.mesh = skinned(horseGeo(coat), QB); this.coat = coat; this.group.add(this.mesh); this.f = Math.random(); this.t = Math.random() * 40; this.sp = 0; this.dead = 0; this.g = 0; this.sobe = this.arf = this.gal = this.A = 0; this.o = [{}, {}, {}, {}]; this.of = [0, 0, 0, 0]; this.st = [1, 1, 1, 1]; this.de = [0, 0, 0, 0]; this.hq = [0, 0, 0, 0]; this.toques = []; this.rq = Q(); this.cr = { a: 0, v: 0, y: 0, vy: 0 }; this.rabo = { x: 0, v: 0 }; this.tique = 3; this.or = [0, 0]; }
+  constructor(coat) { this.group = new THREE.Group(); this.mesh = skinned(horseGeo(coat), QB, CAVALO, SOMBRACAVALO); this.mesh.skeleton.bones[23].matrixWorld.identity(); this.vt = V(); this.coat = coat; this.group.add(this.mesh); this.f = Math.random(); this.t = Math.random() * 40; this.sp = 0; this.dead = 0; this.g = 0; this.sobe = this.arf = this.gal = this.A = 0; this.o = [{}, {}, {}, {}]; this.of = [0, 0, 0, 0]; this.st = [1, 1, 1, 1]; this.de = [0, 0, 0, 0]; this.hq = [0, 0, 0, 0]; this.toques = []; this.rq = Q(); this.cr = { a: 0, v: 0, y: 0, vy: 0 }; this.rabo = { x: 0, v: 0 }; this.tique = 3; this.or = [0, 0]; }
   setLod(l) { if (l === (this.lod || 0)) return; this.lod = l; this.mesh.geometry = horseGeo(this.coat, l); }
   get ph() { return this.f * TAU; }
   update(dt, p) {
@@ -195,14 +195,14 @@ export class HorseRig {
       const fr = n < 2, sd = n % 2 ? -1 : 1, c0 = lerp(lerp(PISA[0][n], PISA[1][n], tr), PISA[2][n] + .22, gal), hq = wrap(f - c0), o = volta(this.o[n], hq, duty, T * (fr ? .46 : .5), T, Lc, fr ? lerp(lerp(.1, .2, tr), .34, gal) : lerp(lerp(.075, .15, tr), .27, gal), .1, lerp(.6, .8, gal), lerp(.8, .17, gal), lerp(1.5, 2, Math.max(tr * .5, gal)), .62);
       if (mv > .4 && !D && !p.ar && this.hq[n] > .55 && hq < .45 && this.toques.length < 8) this.toques.push(n); this.hq[n] = hq;
       if (mv < .3 && v < .15 && !D && em < .05) { this.of[n] -= dy; const par = this.st[n ^ 1], di = this.st[n ^ 2]; if (this.st[n] >= 1 && Math.abs(this.of[n]) > .2 && par >= 1 && di >= .6) { this.st[n] = 0; this.de[n] = this.of[n]; } if (this.st[n] < 1) { this.st[n] = Math.min(1, this.st[n] + dt / .3); this.of[n] = this.de[n] * (1 - smooth(0, 1, this.st[n])); } } else { this.of[n] = damp(this.of[n], 0, 12, dt); this.st[n] = 1; }
-      const ps = this.st[n] < 1 ? S(this.st[n] * Math.PI) * .1 : 0, of = this.of[n] * (1 - mv), bx = sd * lerp(.137, .1, gal * mv), bz = (fr ? -.5 : .6) + (n === 1 ? -.03 : n === 0 ? .03 : 0) * (1 - mv) - pas * (n === 0 ? .16 : n === 1 ? -.05 : 0), des = n === 2 ? repouso : 0; let gg = o.g * mv - des * .55, yy = o.y * mv + ps + (o.u > 0 ? mv * (1 - mv) * .2 : 0);
+      const ps = this.st[n] < 1 ? S(this.st[n] * Math.PI) * .1 : 0, of = this.of[n] * (1 - mv), bx = sd * lerp(.165, .12, gal * mv), bz = (fr ? -.5 : .6) + (n === 1 ? -.03 : n === 0 ? .03 : 0) * (1 - mv) - pas * (n === 0 ? .16 : n === 1 ? -.05 : 0), des = n === 2 ? repouso : 0; let gg = o.g * mv - des * .55, yy = o.y * mv + ps + (o.u > 0 ? mv * (1 - mv) * .2 : 0);
       if (em > 0 && !fr) gg = -.72 * em; const P = pu[n].set(bx * C(of) + bz * S(of), 0, -bx * S(of) + bz * C(of) - o.s * mv); if (em > 0 && !fr) { P.y = .3 * em; P.z += .34 * em; } const pz = em > 0 ? -.03 : gg > 0 ? -.01 : -.115, cg = C(gg), sg = S(gg); P.y += .2 + yy + (-.2 - (-.2 * cg - pz * sg)); P.z += pz - (-.2 * sg + pz * cg); qe(ho[n], gg, of, 0);
       // a escápula e a garupa acompanham a pata: dão alcance e tiram a dureza
       const J = B[4 + n * 3], R = QUADRIL[n], k = clamp((P.z - bz) / .5, -1, 1) * (1 - em) * chao; J.position.set(R[0], R[1] + (fr ? Math.abs(k) * .012 + Math.min(.03, o.y * .1) * mv : Math.min(.02, o.y * .08) * mv), R[2] + k * (fr ? .075 : .06)); H.copy(J.position).applyQuaternion(bq); const dh = Math.hypot(P.x - H.x - bp.x, P.z - H.z - bp.z), L = fr ? .879 : LF + LJ - .003; teto = Math.min(teto, P.y + Math.sqrt(Math.max(.05, L * L - dh * dh)) - H.y + o.u * mv * 1.4 + ps * 4 + (fr && em ? 9 : 0));
     }
     if (!D) bp.y = lerp(Math.min(bp.y, teto), bp.y, ar); this.sobe = (bp.y - 1.2) * (1 - ar) + pou * .13; B[0].position.copy(bp); B[0].quaternion.copy(bq); Pf.set(0, 0, -1).applyQuaternion(bq); const frente = (this.Pf = this.Pf || V()).copy(Pf), atras = (this.Pt = this.Pt || V()).copy(Pf).negate();
     for (let n = 0; n < 4; n++) {
-      const i = 4 + n * 3, fr = n < 2, sd = n % 2; H.copy(B[i].position).applyQuaternion(bq).add(bp); fr ? perna(B, i, bq, H, pu[n], frente, .46, .42) : perna(B, i, bq, H, pu[n], atras, LF, LJ, true, CF, CJ); B[i + 2].quaternion.copy(q5).invert().multiply(ho[n]);
+      const i = 4 + n * 3, fr = n < 2, sd = n % 2; H.copy(B[i].position).applyQuaternion(bq).add(bp); fr ? perna(B, i, bq, H, pu[n], frente, .54, .34) : perna(B, i, bq, H, pu[n], atras, LF, LJ, true, CF, CJ); B[i + 2].quaternion.copy(q5).invert().multiply(ho[n]);
       const k = D ? smooth(.12, .6, D) : fr ? Math.max(ar, em) : ar; if (k < .01) continue; // no ar, empinado e caído: ângulos direto nos ossos
       const pt = S(t * 9.5 + sd * 2.7), pd = S(t * 9.5 + sd * 2.7 - .9), X = D ? (fr ? [[.35, -.5, -.3], [.1, -.95, -.5]][sd] : [[-.18, .3, -.2], [.12, .5, -.3]][sd]) : fr ? em > ar ? [.95 + pt * .5, -1.45 + pd * .75, -.75 + pd * .5] : [lerp(1.05 + sd * .14, .62 + sd * .16, de), lerp(-1.95 + sd * .22, -.26, de), lerp(-1.05, .12, de)] : [lerp(-.72 + sd * .1, -.32 + sd * .14, de), lerp(.12, .95 - sd * .1, de), lerp(-.6, -.75, de)];
       for (let c = 0; c < 3; c++) { qe(q6, X[c], 0, D && !c ? sd ? -.03 : -.3 : 0); B[i + c].quaternion.slerp(q6, k); }
@@ -218,6 +218,8 @@ export class HorseRig {
     // cauda e crina: mola com atraso, sobem com o vento do galope
     const R = this.rabo, cr = this.cr, h = Math.min(dt, .05), va = dt > 0 ? clamp((sobe - (cr.y || 0)) / Math.max(dt, .004), -2, 2) : 0; cr.y = sobe; R.v += (-R.x * 26 - R.v * 3.4 - turn * 7 * clamp(v / 5, 0, 1) + S(a1) * (passo * 1.4 + g * .8)) * h; R.x = clamp(R.x + R.v * h, -.9, .9); cr.v += (-cr.a * 70 - cr.v * 7 - va * 9) * h; cr.a = clamp(cr.a + cr.v * h, -.5, .5);
     const er = g * .85 + trote * .22 + ar * .5 + em * .4 + bo * .1; qe(B[3].quaternion, er + cr.a * .5 + S(t * 1.2) * .02 - M * .2, R.x * .25, R.x * .55); qe(B[20].quaternion, g * .34 + S(a1 - .9) * .16 * g + S(2 * a1 - .9) * .05 * trote + cr.a * .5, R.x * .2, R.x * .5 - R.v * .022); qe(B[21].quaternion, g * .1 + S(a1 - 1.9) * .24 * g + S(2 * a1 - 1.8) * .07 * trote, 0, R.x * .3 - R.v * .05);
+    // vento que os fios sentem: o do mundo menos a corrida do cavalo, com um pouco de atraso
+    { const y = this.group.rotation.y, W = VENTO.value, k = 2 + W.z * 9, e = B[23].matrixWorld.elements; W2.set(W.x * k + S(y) * v, -p.vy * .5 || 0, W.y * k + C(y) * v); this.vt.lerp(W2, 1 - Math.exp(-5 * dt)); e[12] = this.vt.x; e[13] = this.vt.y; e[14] = this.vt.z; }
     B[22].quaternion.setFromAxisAngle(CRESTA, -Math.max(0, g * (.42 + S(a1 * 2 - .7) * .16 + S(t * 13) * .06) + Math.abs(cr.a) * .8 + trote * .08 + ar * .3 + em * .22 + S(t * 1.6) * .015));
   }
 }

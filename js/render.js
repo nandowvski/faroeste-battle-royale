@@ -1,6 +1,8 @@
 // Luz e materiais: sombra suave, contraluz quente, tom de fim de tarde.
-import { THREE, MAT, TEX, CUBO, REFLEXO, LAMPS, QL, SOL, SOLC, nevoa } from './geo.js';
+import { THREE, MAT, TEMPO, TEX, CUBO, REFLEXO, LAMPS, QL, SOL, SOLC, nevoa } from './geo.js';
 import { GI, giU } from './gi.js';
+// parede virada para o outro lado já não recebe sol: nem procura a sombra ali (são umas 25 leituras de textura por ponto)
+{ const k = 'lights_fragment_begin', c = THREE.ShaderChunk; c[k] = c[k].replace(/\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap/, '( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0. ) ? getShadow( directionalShadowMap'); }
 export const rimU = { value: new THREE.Color(0xffc890) }, sunU = { value: new THREE.Vector3(0, 1, 0) };
 export function rim(m, k = .35) { m.onBeforeCompile = s => { s.uniforms.rimC = rimU; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimC;').replace('#include <opaque_fragment>', `{ vec3 vN=normalize(vNormal); float f=1.-clamp(dot(vN,normalize(vViewPosition)),0.,1.); f=f*f*f; outgoingLight+=rimC*f*${k.toFixed(2)}*(.35+.65*clamp(vN.y*.5+.5,0.,1.))*diffuseColor.rgb*2.2; }\n#include <opaque_fragment>`); }; return m; }
 // superfície por vértice, no alfa da cor: 1 metal, 3 madeira, 4 couro, 5 pano, 6 pele, 8 cabelo e crina, 9 pelo de cavalo, 10 feltro, 11 pena, 0 e 7 liso. A textura fica presa à peça (espaço do modelo) e o metal reflete céu, chão e sol da cena.
@@ -13,7 +15,7 @@ const neutra = { value: null }, SUPF = `
   #ifdef USE_COLOR_ALPHA
   sk=int((1.-vColor.a)*12.75+.5);
   #endif
-  vec3 oN=normalize(vON), oB=vec3(0.); float oL=.5; bool fio=sk==8||sk==9||sk==11, tex3=!foto&&sk>0&&sk!=6&&sk!=7;
+  vec3 oN=normalize(vON), oB=vec3(0.); float oL=.5; bool fio=sk==8||sk==9||sk==11, tex3=(!foto||sk==9)&&sk>0&&sk!=6&&sk!=7;
   if(tex3){ vec3 w=pow(abs(oN),vec3(4.)); w/=w.x+w.y+w.z; float cam=sk==1?10.:sk==3||fio?4.:sk==4?8.:9.; vec2 e=sk==1?vec2(3.2):sk==3?vec2(1.35,6.5):sk==4?vec2(5.2):sk==8?vec2(1.7,13.):sk==9?vec2(5.,17.):sk==11?vec2(3.,16.):sk==10?vec2(9.):vec2(9.5);
     vec3 a=texture(tex,vec3((fio?vOP.yz:vOP.zy)*e,cam)).rgb, b=texture(tex,vec3(vOP.zx*e+.37,cam)).rgb, c=texture(tex,vec3((sk==3||fio?vOP.yx:vOP.xy)*e+.71,cam)).rgb; oL=a.b*w.x+b.b*w.y+c.b*w.z; vec2 p=a.rg*2.-1., q=b.rg*2.-1., r=c.rg*2.-1.;
     oB=(fio?vec3(0.,p.x,-p.y):vec3(0.,-p.y,p.x))*w.x+vec3(-q.y,0.,q.x)*w.y+(sk==3||fio?vec3(-r.y,r.x,0.):vec3(r.x,-r.y,0.))*w.z; float v=(oL-.5)*(sk==3?1.1:sk==1?.35:sk==4?1.05:sk==8?1.5:sk==9?.34:sk==10?.42:.9); diffuseColor.rgb*=exp2(v*2.1); }
@@ -39,6 +41,14 @@ const COM_GI = `irradiance=gi(irradiance,vWP,wn,nW,fora);
     #ifdef LN
     for(int i=0;i<LN;i++){ vec3 d=lamps[i].xyz-vWP; float q=max(0.,1.-dot(d,d)/(lamps[i].w*lamps[i].w+.001)); L+=q*q*(.45+.55*max(dot(nW,normalize(d)),0.)); } reflectedLight.indirectDiffuse+=L*vec3(1.,.60,.26)*.8*fora*diffuseColor.rgb;
     #endif`;
+// crina e cauda: cada ponto do fio sabe a que distância está da raiz e vira na direção do vento, tremulando mais na ponta
+const FIO = `
+  #ifdef USE_SKINNING
+  { float fl=fract(aU.z)/.45; if(fl>.001&&aU.z>1.){ vec3 W=transpose(mat3(modelMatrix))*getBoneMatrix(23.)[3].xyz; float fo=length(W), ra=position.z>.55?1.:0.; mat3 sM=mat3(boneMatX*skinWeight.x+boneMatY*skinWeight.y+boneMatZ*skinWeight.z+boneMatW*skinWeight.w); vec3 d0=normalize(sM*(ra>.5?vec3(0.,-1.,.16):vec3(sign(position.x)*.34,-1.,.05)));
+    float fa=position.y*17.+position.z*13.+position.x*29., o1=sin(tv*(5.+fo*.55)-fl*7.+fa), o2=sin(tv*(8.3+fo*.8)-fl*13.+fa*1.7), am=min(1.,.10+fo*.075); W.y+=fo*(ra>.5?.16:.34)*(1.+.25*sin(tv*6.1+position.z*4.)); vec3 t=normalize(d0*(6.+2.*ra)+W*(.75+.25*o1*am)+vec3(sign(position.x+.001)*.5*(1.-ra),0.,0.)*fo*.25);
+    transformed+=fl*(t-d0)*smoothstep(0.,.05,fl)+vec3(o1*.11+o2*.05,o2*.07+o1*.03,o1*.03)*fl*am; } }
+  #endif`;
+export function fios(s) { s.uniforms.tv = TEMPO; s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>' + FIO); if (!/uniform float tv/.test(s.vertexShader)) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float tv;'); }
 export function pele(s, R, frag = '') {
   if (!neutra.value) { const t = neutra.value = new THREE.DataArrayTexture(new Uint8Array(64).fill(128), 1, 1, 16); t.needsUpdate = true; } const foto = R?.semTex, PG = foto ? PMF : PMG; for (const k of 'ab') PG[k].value ||= neutra.value; Object.assign(s.uniforms, { ga: PG.a, gb: PG.b, tex: foto ? neutra : TEX, mundo: foto ? { value: new THREE.Matrix4() } : MUNDO }); nevoa(s); if (foto) { s.uniforms.solC = solU.c; s.uniforms.solD = solU.d; } if (!foto) { Object.assign(s.uniforms, CUBO, { lamps: LAMPS }); giU(s); }
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aU; uniform mat4 mundo; varying vec3 vU, vOP, vON, vWP, vWN; varying mat3 vOM;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -60,7 +70,14 @@ export function pele(s, R, frag = '') {
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(RGH,.06,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=sk==1?1.:0.;').replace('#include <lights_fragment_begin>', LUZ0).replace('#include <lights_fragment_end>', LUZC.replace('LUZ_GI', foto ? '' : COM_GI) + '\n#include <lights_fragment_end>');
 }
 export const solU = { c: { value: new THREE.Color(1, .85, .65) }, d: { value: new THREE.Vector3(.5, .6, .6).normalize() } };
-export const CHARMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: 0 }); CHARMAT.onBeforeCompile = (s, R) => pele(s, R); CHARMAT.customProgramCacheKey = () => 'pele' + QL.lamps;
+// um material por tipo de desenho (peça solta, com ossos, em cópias, e os dois da primeira pessoa): assim nenhum troca de programa no meio do quadro
+const novo = () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: 0 }); m.onBeforeCompile = (s, R) => pele(s, R); m.customProgramCacheKey = () => 'pele' + QL.lamps; return m; };
+export const CHARMAT = novo(), CHAROSSO = novo(), CHARCOPIA = novo(), MAOMAT = novo(), MAOOSSO = novo(), SOMBRAOSSO = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), SOMBRACOPIA = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+// cavalo: mecha de crina recortada pela textura, com a borda suavizada pelas amostras da tela
+export const CAVALO = novo(), SOMBRACAVALO = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); CAVALO.side = THREE.DoubleSide; CAVALO.shadowSide = THREE.BackSide; CAVALO.alphaToCoverage = true; CAVALO.customProgramCacheKey = () => 'cavalo' + QL.lamps;
+CAVALO.onBeforeCompile = (s, R) => { pele(s, R, `
+  if(foto&&sk==8){ float c=fB.b, w=max(fwidth(c),.10); RGH=.42; oL=.35+c*.4; diffuseColor.a=clamp((c-.34)/w+.5,0.,1.); if(diffuseColor.a<.02) discard; } else diffuseColor.a=1.;`); fios(s); };
+SOMBRACAVALO.onBeforeCompile = (s, R) => { s.uniforms.gb = R?.semTex ? PMF.b : PMG.b; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aU; varying vec3 vU;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvU=aU;'); fios(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray gb; varying vec3 vU;').replace('#include <map_fragment>', '#include <map_fragment>\nif(fract(vU.z)>.002&&vU.z>1.&&texture(gb,vec3(vU.xy,floor(vU.z-.5))).b<.4) discard;'); };
 export function lights(scene, size = 2048, range = 60) {
   const hemi = new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.75), sun = new THREE.DirectionalLight(0xffd9a4, 3.3), fill = new THREE.DirectionalLight(0x9db8e8, .35); fill.position.set(60, 40, -80); scene.add(hemi, sun, sun.target, fill); sun.castShadow = true; sun.shadow.mapSize.set(size, size); Object.assign(sun.shadow.camera, { left: -range, right: range, top: range, bottom: -range, near: 1, far: 420 }); sun.shadow.normalBias = range / size * 1.6; sun.shadow.bias = -.0003; sun.shadow.radius = 3; return { hemi, sun, fill };
 }

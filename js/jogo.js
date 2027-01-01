@@ -29,7 +29,7 @@ const pc = v => `+${Math.round(v * 100)}%`;
 export const bonusItem = it => { if (it.t === 'arma') { const w = WEAPONS[it.id]; return it.s == null && !w.rare ? '' : armaItem(it).txt; } return DADOS[it.t] ? DADOS[it.t](it).txt : { bandagem: '+30 de vida', bife: '+50 de vida', cantil: '+20% de fôlego extra', dinamite: 'Dano em área' }[it.t] || ''; };
 export const linhasItem = it => { const w = it.t === 'arma' && WEAPONS[it.id], L = w ? [`Dano ${w.dmg}${w.chumbos ? ' × ' + w.chumbos : ''}  ·  cabeça ${w.matador ? 150 : Math.min(w.tetoCabeca || 999, Math.round(w.dmg * (w.chumbos || 1) * w.head))}`] : []; L.push(...bonusItem(it).split(' · ').filter(Boolean)); return L; };
 export const bonusCavalo = h => [h.mult > 1 ? `${pc(h.mult - 1)} de velocidade` : '', h.max > 200 ? `${pc(h.max / 200 - 1)} de vida (${h.max})` : '', h.est ? `${pc(h.est)} de fôlego` : ''].filter(Boolean);
-const geoItem = it => it.t === 'arma' ? weaponGeo(it.id, it.skin) : it.t === 'mun' ? itemGeo('municao_' + it.id) : it.t === 'jaqueta' ? itemGeo('jaqueta_' + it.id.split('-')[0]) : it.t === 'chapeu' ? hatGeo(it.id) : itemGeo({ kit: 'bandagem', cantilm: 'cantil' }[it.t] || it.t);
+export const geoItem = it => it.t === 'arma' ? weaponGeo(it.id, it.skin) : it.t === 'mun' ? itemGeo('municao_' + it.id) : it.t === 'jaqueta' ? itemGeo('jaqueta_' + it.id.split('-')[0]) : it.t === 'chapeu' ? hatGeo(it.id) : itemGeo({ kit: 'bandagem', cantilm: 'cantil' }[it.t] || it.t);
 
 const BOCA = [[16, 50, 45, 41, 33, 29, 22, 35, 28, 37, 26, 40, 41, 26, 43, 42, 30, 46, 42, 49, 59, 53, 61, 52, 49, 48, 44, 40, 40, 20, 21, 17, 5, 2], [17, 58, 52, 37, 33, 33, 42, 52, 33, 43, 35, 47, 47, 41, 47, 38, 40, 44, 38, 37, 43, 33, 42, 37, 38, 35, 38, 33, 27, 21, 18, 24, 8, 11, 7]];
 export class Jogo {

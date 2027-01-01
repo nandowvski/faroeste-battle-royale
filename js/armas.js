@@ -1,5 +1,5 @@
 // Armas com peças que se mexem (tambor, alavanca, canos, cão, cápsulas) e o relógio da recarga, iguais em 1ª e 3ª pessoa.
-import { THREE } from './geo.js'; import { CHARMAT } from './render.js'; import { clamp, damp, lerp, smooth } from './util.js'; import { PECAS, skinned, weaponName, weaponViva } from './models.js';
+import { THREE } from './geo.js'; import { clamp, damp, lerp, smooth } from './util.js'; import { PECAS, skinned, weaponName, weaponViva } from './models.js';
 const PI = Math.PI, V = new THREE.Vector3(); export const pico = (a, b, c, d, u) => smooth(a, b, u) * (1 - smooth(c, d, u));
 export const PENTE = { rev: 6, winchester: 8, escopeta: 2 };
 // u: 0 a 1 da ação; n: quantas balas entram. A mesma conta vale para qualquer duração, então os efeitos de recarga só aceleram tudo.
@@ -11,10 +11,10 @@ export function recarga(tipo, u, n) {
   return r;
 }
 export class ArmaViva {
-  constructor(grupo, sombra) { this.grupo = grupo; this.sombra = sombra; this.L = new Map(); this.m = null; this.voa = []; this.giro = 0; this.th = PI / 6; this.arma = 0; this.lev = 0; this.ab = 0; this.tS = 9; }
+  constructor(grupo, sombra, mat) { this.grupo = grupo; this.sombra = sombra; this.mat = mat; this.L = new Map(); this.m = null; this.voa = []; this.giro = 0; this.th = PI / 6; this.arma = 0; this.lev = 0; this.ab = 0; this.tS = 9; }
   troca(id, tipo, skin) {
     const k = id + '|' + skin; if (this.k === k) return this.m; this.k = k; this.tipo = tipo; if (this.m) this.m.visible = false; this.voa.length = 0; this.arma = 0; let m = this.L.get(k);
-    if (!m) { if (this.L.size > 5) { for (const o of this.L.values()) { this.grupo.remove(o); o.skeleton.dispose(); } this.L.clear(); } m = skinned(weaponViva(id, skin), PECAS[tipo]); m.castShadow = this.sombra; m.nome = weaponName(id, skin); this.grupo.add(m); this.L.set(k, m); }
+    if (!m) { if (this.L.size > 5) { for (const o of this.L.values()) { this.grupo.remove(o); o.skeleton.dispose(); } this.L.clear(); } m = skinned(weaponViva(id, skin), PECAS[tipo], this.mat); m.castShadow = this.sombra; m.nome = weaponName(id, skin); this.grupo.add(m); this.L.set(k, m); }
     m.visible = true; this.m = m; return m;
   }
   some() { if (this.m) this.m.visible = false; this.k = ''; this.voa.length = 0; }

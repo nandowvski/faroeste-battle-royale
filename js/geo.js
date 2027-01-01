@@ -203,6 +203,7 @@ function paint(m, terrain) {
       .replace('#include <lights_fragment_end>', LUZES + '\n#include <lights_fragment_end>');
   }; m.customProgramCacheKey = () => (terrain ? 't' : 'p') + QL.lamps; return m;
 }
-export const MAT = paint(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 }), false);
+// o que é desenhado em cópias usa um material irmão: trocar de tipo no mesmo material obriga o three a refazer as contas do programa a cada quadro
+export const MAT = paint(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 }), false), MATI = paint(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 }), false);
 export const TMAT = paint(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0 }), true);
 export { THREE };
