@@ -1,4 +1,5 @@
 // Bots: perto dos jogadores pensam e lutam de verdade; longe, só caminham para a zona. O diretor cuida do ritmo da partida.
+import { alca, queda, voo } from './balas.js';
 import { WEAPONS, poeGear } from './data.js';
 import { TOWNS, HALF } from './world.js';
 import { frente, angN, raridade, GALOPE } from './jogo.js';
@@ -150,7 +151,7 @@ export class Bots {
     a.corre = vel > 4.5; const v = vel * (1 + j.buff(a, 'vel')); a.vx = damp(a.vx, sx * v, 9, dt); a.vz = damp(a.vz, sz * v, 9, dt); j.mover(a, dt); this.vigia(a, a, vel, dt);
   }
   atira(a, q, d, W) {
-    const j = this.j, b = a.b, humano = !q.bot, mov = Math.hypot(q.vx, q.vz), oy = j.olho(a), alto = R() < .1 + a.hab * .1 ? -.02 : -.45 - R() * .3, ty = q.st === 'caido' ? j.base(q) + .3 : j.olho(q) + alto; const s = (.013 + (1 - a.hab) * .017) * (humano ? 1.25 : 1) * (1 + mov * .13) * (a.cav !== null ? 1.8 : 1) * (W.type === 'winchester' ? .7 : 1) * (d < 12 ? 1.5 : 1) * (b.primeiro !== q ? 1.8 : 1) * (b.manso && !humano ? 3.2 : 1) * (humano ? j.dif.mira : 1), g = () => (R() + R() + R() - 1.5) * 1.15; b.primeiro = q; const yaw = Math.atan2(-(q.x - a.x), -(q.z - a.z)) + g() * s, p = Math.atan2(ty - oy, d) + g() * s, f = frente(yaw, p);
+    const j = this.j, b = a.b, humano = !q.bot, mov = Math.hypot(q.vx, q.vz), oy = j.olho(a), alto = R() < .1 + a.hab * .1 ? -.02 : -.45 - R() * .3, ty = q.st === 'caido' ? j.base(q) + .3 : j.olho(q) + alto; const s = (.013 + (1 - a.hab) * .017) * (humano ? 1.25 : 1) * (1 + mov * .13) * (a.cav !== null ? 1.8 : 1) * (W.type === 'winchester' ? .7 : 1) * (d < 12 ? 1.5 : 1) * (b.primeiro !== q ? 1.8 : 1) * (b.manso && !humano ? 3.2 : 1) * (humano ? j.dif.mira : 1), g = () => (R() + R() + R() - 1.5) * 1.15; b.primeiro = q; const kt = W.type, tv = voo(kt, d), h = q.cav !== null ? j.cavalos[q.cav] : null, fh = h && frente(h.yaw), le = (.5 + a.hab * .5) * tv, X = q.x + (h ? fh[0] * h.vel : q.vx || 0) * le - a.x, Z = q.z + (h ? fh[2] * h.vel : q.vz || 0) * le - a.z, yaw = Math.atan2(-X, -Z) + g() * s, p = Math.atan2(ty - oy + queda(kt, d), d) - alca(kt) + g() * s, f = frente(yaw, p);
     b.pente--; b.tiro = W.rate * (1 - j.buff(a, 'rate')) * (W.auto ? 1.1 : 1.25) * (humano ? j.dif.cad : 1) + (R() < .3 ? .3 + R() * .5 : R() * .15); j.atirar(a, a.x, oy, a.z, f[0], f[1], f[2]); if (W.long && !W.chumbos) j.acao(a, 'cycle', Math.min(.7, W.rate * .85));
   }
   // ---------- ritmo ----------

@@ -22,6 +22,7 @@ import { clamp, damp, lerp, smooth } from './util.js';
 import { Luzes } from './gi.js';
 import { Vidros } from './vidro.js';
 import { Areia } from './areia.js';
+import { Balas } from './balas.js';
 import { Moveis, carregaMoveis } from './moveis.js';
 import { Espelho } from './espelho.js';
 import { teclado } from './piano.js';
@@ -31,7 +32,7 @@ let R; try { const at = { alpha: false, antialias: G.qualidade === 'baixo', powe
 setup(R); R.autoClear = false; R.info.autoReset = false;
 const S = new THREE.Scene(), F = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .08, 3800), camF = new THREE.PerspectiveCamera(58, 1, .02, 8); S.fog = new THREE.Fog(0xc4b4be, 300, 3200);
 const L = lights(S, 2048, 60), LF = { hemi: new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.7), sun: new THREE.DirectionalLight(0xffd9a4, 2.6) }; F.add(LF.hemi, LF.sun, LF.sun.target); LF.sun.target.position.set(.02, -.2, -.45); LF.sun.shadow.mapSize.set(1024, 1024); Object.assign(LF.sun.shadow.camera, { left: -.75, right: .75, top: .75, bottom: -.75, near: .3, far: 3.4 }); LF.sun.shadow.bias = -.0012; LF.sun.shadow.normalBias = .0016; LF.sun.shadow.radius = 2.4;
-const W = new World(S), fx = new FX(S), hud = initHud(settings), fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
+const W = new World(S), fx = new FX(S), balas = new Balas(S, W), hud = initHud(settings), fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
 const gi = new Luzes(W), moveis = new Moveis(S); let expo = 1, solMao = 1, espelho = null, papel, pronto = false, jogo = null, jg = null, rede = null, pausado = false, menuG = null, chuva = 0, auto = 1;
 
 // ---------- luz do dia, pôr do sol do menu e chuva tóxica ----------
@@ -103,7 +104,7 @@ function abertura() {
 // o que está equipado na conta entra vestido na partida, com os mesmos efeitos
 const cara = () => { const p = account.profile, e = p.equip || {}, b = v => (e[v] || '').split('@')[0], n = v => +(b(v).split('-')[1] || 0), pod = {}; for (const v in e) { const s = sementeDe((['hat', 'jaq', 'rev', 'win', 'esc'].includes(v) ? v : 'gear') + ':' + e[v]); if (s) pod[v] = s; } return { nome: p.nick, char: p.personagem, hat: b('hat'), skin: b('rev') || 'cano_longo', win: b('win') || 'padrao', esc: b('esc') || 'padrao', jaqueta: b('jaq'), gear: (e.bandoleira ? 'b' + n('bandoleira') : '') + (e.coldre ? 'c' + n('coldre') : ''), esp: e.esporas ? n('esporas') + 1 : 0, kit: e.kit ? n('kit') + 1 : 0, cantilm: e.cantilm ? n('cantilm') + 1 : 0, pod }; };
 function comecar(cfg, rd = null) {
-  encerrar(); fecharMenu(); jogo = new Jogo({ W, S, fx, audio }, cfg, rd); W.vidros?.zera(); papel.ping = null; jg = new Jogador(jogo, { cam, F, papel, hud, audio, fx, settings, W, foto, fim: terminar }); menu.hide(); hud.show(true); audio.musica('jogo'); pausado = false; chuva = 0; jogo.cam = cam.position; cam.position.set(jogo.eu.x, jogo.eu.y + 2, jogo.eu.z); travar(); enviar = 0; if (TESTE) globalThis.T = { jogo, jg, cam, R, S, F, W, settings, hud };
+  encerrar(); fecharMenu(); jogo = new Jogo({ W, S, fx, audio, balas }, cfg, rd); W.vidros?.zera(); papel.ping = null; jg = new Jogador(jogo, { cam, F, papel, hud, audio, fx, settings, W, foto, fim: terminar }); menu.hide(); hud.show(true); audio.musica('jogo'); pausado = false; chuva = 0; jogo.cam = cam.position; cam.position.set(jogo.eu.x, jogo.eu.y + 2, jogo.eu.z); travar(); enviar = 0; if (TESTE) globalThis.T = { jogo, jg, cam, R, S, F, W, settings, hud };
 }
 function encerrar() { if (!jogo) return; jg.destruir(); jogo.destruir(); jogo = jg = null; hud.show(false); if (maq) fechaAbertura(); areia.some(); W.view = W.view0; ab.hidden = true; rt.hidden = true; fx.zone(null, cam.position, false, 1); }
 async function terminar(r) {
