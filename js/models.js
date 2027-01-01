@@ -3,10 +3,12 @@ import { THREE } from './geo.js';
 import { merge, models } from './assets.js';
 import { CHAROSSO, SOMBRAOSSO } from './render.js';
 import { WEAPONS } from './data.js';
-export const HB = [[-1, 0, .95, 0], [0, 0, .12, 0], [1, 0, .2, 0], [2, 0, .3, 0], [2, .2, .2, 0], [4, 0, -.29, 0], [5, 0, -.26, 0], [2, -.2, .2, 0], [7, 0, -.29, 0], [8, 0, -.26, 0], [0, .095, -.03, 0], [10, 0, -.44, 0], [11, 0, -.42, 0], [0, -.095, -.03, 0], [13, 0, -.44, 0], [14, 0, -.42, 0]];
+import { HB, INV, ROSTO } from './esqueleto.js'; export { HB, ROSTO };
 export const QB = [[-1, 0, 1.2, 0], [0, 0, .18, -.52], [1, 0, .56, -.42], [0, 0, .17, .76], [0, .168, -.12, -.5], [4, 0, -.54, 0], [5, 0, -.34, 0], [0, -.168, -.12, -.5], [7, 0, -.54, 0], [8, 0, -.34, 0], [0, .17, -.06, .52], [10, 0, -.56, .052], [11, 0, -.38, .04], [0, -.17, -.06, .52], [13, 0, -.56, .052], [14, 0, -.38, .04], [2, 0, -.288, -.245], [2, 0, -.329, -.422], [2, .0866, .0792, -.0432], [2, -.0866, .0792, -.0432], [3, 0, -.1, .13], [20, 0, -.33, .04], [1, 0, .42, -.05], [-1, 0, 0, 0], [0, 0, .442, -.262]]; // 16 queixo, 17 beiço, 18-19 orelhas, 20-21 cauda, 22 crina, 23 vento (não é osso: leva a direção do vento até os fios), 24 ponta das rédeas
 export const MODEL_FILES = ['p_cowboy.bin', 'p_xerife.bin', 'p_foradalei.bin', 'p_cowgirl.bin', 'p_jaqueta.bin', 'p_roupas.bin', 'cavalos.bin', 'itens.bin', 'armas.bin', 'maos.bin'];
 export const COATS = { baio: 'Baio', preto: 'Preto', branco: 'Branco', pampa: 'Pampa' };
+// o corpo é montado de braços abertos: o inverso dos ossos vem pronto do modelo, um para homem e um para mulher
+const MI = {}; export const inversos = id => MI[id] ||= INV[(ROSTO[id] || ROSTO.cowboy).inv].map(m => new THREE.Matrix4().fromArray(m));
 const cache = new Map(), memo = (k, f) => { let g = cache.get(k); if (!g) cache.set(k, g = f()); return g; };
 const roupas = new Map(); let vez = 0; // combinações de roupa: as que ninguém veste há tempo saem da memória
 export function usaRoupa(g, n) { const r = roupas.get(g); if (r) { r.n += n; r.v = ++vez; } }
@@ -16,7 +18,7 @@ export function charGeo(id, hat, jacket = '', fp = false, gear = '', lod = 0) {
   const l = lod ? '_1' : '', ch = `c${id}|${hat}|${jacket}|${fp}|${gear}|${lod}`, tem = cache.get(ch); if (tem) { roupas.get(tem).v = ++vez; return tem; } if (roupas.size > 260) { const L = [...roupas].filter(x => !x[1].n).sort((a, b) => a[1].v - b[1].v).slice(0, 60); for (const [g, r] of L) { roupas.delete(g); cache.delete(r.ch); g.dispose(); } }
   const nova = memo(ch, () => {
     const keep = g => { if (fp) return ARMS.has(g.g) && !(jacket && (g.g === 'manga' || g.g === 'dobra')); if (g.t === 'bandoleira' && !gear.includes('b') && id !== 'foradalei') return false; if (jacket && (g.t === 'casaco' || g.t === 'gola' || g.g === 'manga' || g.g === 'dobra')) return false; return true; };
-    const P = [{ m: id + l, keep }]; if (jacket) P.push({ m: 'jq_' + jacket + l, keep: g => !fp || g.g === 'manga' }); if (hat && !fp) P.push({ m: 'hat_' + hat + l, at: [0, 1.772, .004], bone: 3 }); return merge(P);
+    const P = [{ m: id + l, keep }]; if (jacket) P.push({ m: 'jq_' + jacket + (ROSTO[id].inv === 'f' ? '_f' : '') + l, keep: g => !fp || g.g === 'manga' }); if (hat && !fp) P.push({ m: 'hat_' + hat + l, at: ROSTO[id].chapeu, bone: 3 }); return merge(P);
   }); roupas.set(nova, { n: 0, v: ++vez, ch }); return nova;
 }
 export const horseGeo = (id, lod = 0) => memo('h' + id + lod, () => merge([{ m: 'cav_' + id + (lod ? '_1' : '') }]));
@@ -40,4 +42,4 @@ export function skeleton(def) {
   const bones = def.map(([p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; }); def.forEach(([p], i) => { if (p >= 0) bones[p].add(bones[i]); });
   bones[0].updateMatrixWorld(true); return { bones, inv: bones.map(b => b.matrixWorld.clone().invert()) };
 }
-export function skinned(geo, def, mat = CHAROSSO, sombra = SOMBRAOSSO) { const s = skeleton(def), m = new THREE.SkinnedMesh(geo, mat); m.add(s.bones[0]); m.bind(new THREE.Skeleton(s.bones, s.inv), new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = sombra; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); return m; }
+export function skinned(geo, def, mat = CHAROSSO, sombra = SOMBRAOSSO, inv) { const s = skeleton(def); if (inv) s.inv = inv; const m = new THREE.SkinnedMesh(geo, mat); m.add(s.bones[0]); m.bind(new THREE.Skeleton(s.bones, s.inv), new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = sombra; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); return m; }

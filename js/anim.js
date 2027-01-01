@@ -3,7 +3,7 @@
 import { THREE, VENTO } from './geo.js'; import { CHARMAT, CAVALO, SOMBRACAVALO } from './render.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 import { SEG } from './data.js';
-import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { HB, QB, charGeo, usaRoupa, horseGeo, skinned, weaponGeo, itemGeo } from './models.js';
+import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { HB, QB, charGeo, usaRoupa, inversos, horseGeo, skinned, weaponGeo, itemGeo } from './models.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ');
 const qe = (q, x, y, z) => q.setFromEuler(E.set(x, y, z)), UA = .29, FA = .26, M4 = new THREE.Matrix4();
 const a = V(), b = V(), c = V(), d = V(), e = V(), f = V(), q1 = Q(), q2 = Q(), q3 = Q();
@@ -40,14 +40,14 @@ export class Rig {
   }
   look(hat, jacket = '', gear = '') {
     this.lk = [hat, jacket, gear]; const g = charGeo(this.char, hat, jacket.split('-')[0], this.fp, gear.replace(/\d/g, ''), this.lod || 0); usaRoupa(g, 1); if (this.mesh) { usaRoupa(this.mesh.geometry, -1); this.mesh.geometry = g; return; }
-    this.mesh = skinned(g, HB); this.mesh.castShadow = !this.fp; this.group.add(this.mesh);
+    this.mesh = skinned(g, HB, undefined, undefined, inversos(this.char)); this.mesh.castShadow = !this.fp; this.group.add(this.mesh);
   }
   setLod(l) { if (l === (this.lod || 0)) return; this.lod = l; this.look(...this.lk); }
   solta() { usaRoupa(this.mesh.geometry, -1); this.mesh.skeleton.dispose(); }
   hold(key, geo) { if (this.viva && key[0] !== 'w') this.viva.some(); if (this.key === key) return; this.key = key; this.held.visible = !!geo; if (geo) this.held.geometry = geo; }
   // braço por dois ossos. side 1 = direito
   arm(side, T, hand, pole, w = 1) {
-    const B = this.mesh.skeleton.bones, i = side > 0 ? 4 : 7, z = side > 0 && this.ombro || 0, S = a.set(side * .2 + .09 * z, .2 - .1 * z, .3 * z).applyQuaternion(this.cq).add(this.cp); const D = b.subVectors(T, S); let L = clamp(D.length(), .12, UA + FA - .004); D.normalize();
+    const B = this.mesh.skeleton.bones, i = side > 0 ? 4 : 7, z = side > 0 && this.ombro || 0, S = a.set(side * .195 + .09 * z, .182 - .1 * z, .3 * z).applyQuaternion(this.cq).add(this.cp); const D = b.subVectors(T, S); let L = clamp(D.length(), .12, UA + FA - .004); D.normalize();
     const ca = clamp((UA * UA + L * L - FA * FA) / (2 * UA * L), -1, 1), P = c.copy(pole).addScaledVector(D, -pole.dot(D)).normalize(), up = d.copy(D).multiplyScalar(ca).addScaledVector(P, Math.sqrt(1 - ca * ca)); // direção do braço
     const el = e.copy(S).addScaledVector(up, UA), fd = f.copy(S).addScaledVector(D, L).sub(el).normalize(), hx = a.crossVectors(up, fd); if (hx.lengthSq() < 1e-6) hx.set(1, 0, 0).applyQuaternion(this.cq); hx.normalize();
     const mk = (dir, out) => { const y = c.copy(dir).negate(), z = b.crossVectors(hx, y); return out.setFromRotationMatrix(M4.makeBasis(hx, y, z)); };
@@ -96,6 +96,10 @@ export class Rig {
       if (s.down > .01 && !this.mt) this.caido(dt, p, sp, s.down);
     } else { this.cp = this.cp || V(); this.cq = this.cq || Q(); { const z = damp(this.fz ?? .1, p.weapon && p.type === 'long' ? -.12 : .06, 14, dt); this.fz = z; this.cp.set(0, -.41 + s.ads * .05, z); this.cq.identity(); B[0].position.set(0, -.73 + s.ads * .05, z); } }
     this.arms(dt, p, act, u, A, ph, sp);
+    if (!fp && B[17]) { // quatro dedos de cada mão: fecham na arma, nas rédeas e no que estiver na mão
+      const vivo = !this.mt && s.down < .5, seg = vivo && !!p.weapon, it = vivo && ['drink', 'bandage', 'come', 'throw', 'reload', 'whistle'].includes(act?.k) || vivo && !!SEG[act?.k], D = this.ded ||= [.2, .2], solto = .12 + s.run * .55, k2 = 1 - Math.exp(-12 * dt);
+      D[0] += ((seg || it ? .85 : p.ride ? .8 : solto) - D[0]) * k2; D[1] += ((seg && (p.type === 'long' || s.aim > .5) ? .75 : p.ride ? .95 : it ? .6 : solto) - D[1]) * k2; qe(B[16].quaternion, 0, 0, -D[0]); qe(B[17].quaternion, 0, 0, D[1]); B[18].quaternion.identity().slerp(B[10].quaternion, .38); B[18].scale.setScalar(p.weapon && p.type === 'rev' ? .001 : 1); // o revólver some do coldre quando está na mão
+    }
     if (!fp) { // guarda a última pose viva: a queda sai dela, sem salto
       const G = this.G = this.G || B.map(() => Q()); if (this.mt) { const k = smooth(.32, 0, this.mt); if (k > 0) for (let i = 1; i < 16; i++) B[i].quaternion.slerp(G[i], k); } else for (let i = 1; i < 16; i++) G[i].copy(B[i].quaternion); (this.GP = this.GP || V()).copy(this.mt ? this.GP : this.hipP); (this.GQ = this.GQ || Q()).copy(this.mt ? this.GQ : this.hipQ); }
   }
@@ -143,7 +147,7 @@ export class Rig {
     this.hold('w' + W + p.skin, weaponGeo(W, p.skin, this.lod)); const hip = p.type === 'rev' ? (fp ? V(.155, -.175, -.4) : V(.12, .06, -.47)) : fp ? V(.13, -.175, -.25) : V(.1, -.03, -.37), hq = Q(), P = V(), q = Q();
     if (fp) { const ax = p.type === 'rev' ? V(0, -.0865, -.4) : V(0, p.wt === 'escopeta' ? -.092 : -.0975, -.17); hip.lerp(ax, s.ads); const sw = 1 - s.ads * .85, bw = clamp(sp / 5, 0, 1.2) * sw; P.copy(hip).add(V(Math.sin(ph * .5) * .011 * bw + Math.sin(this.t * 1.1) * .0016 * sw - (p.swayX || 0) * sw, -Math.abs(Math.cos(ph * .5)) * .013 * bw + Math.sin(this.t * 1.6) * .002 * sw - (p.swayY || 0) * sw, 0)); qe(q, 0, .02 * (1 - s.ads) - (p.swayX || 0) * 1.4 * sw, -(p.swayX || 0) * 1.2 * sw); if (s.run > .02 && !act) { P.lerp(long ? V(.05, -.22, -.3) : V(.2, -.3, -.3), s.run); q.slerp(qe(hq, long ? .25 : -.55, long ? .85 : .1, .1), s.run); } }
     else {
-      const lo = long ? V(.12, -.33, -.26) : V(.25, -.44, -.12), lq = long ? qe(Q(), -.42, .75, .1) : qe(Q(), -1.0, .08, 0), rn = s.run * (1 - s.aim); if (long) { lo.lerp(V(.06, -.24, -.29), rn); lq.slerp(qe(hq, .55, .95, .1), rn); } const sl = Math.sin(ph - .35) * A; if (long) { lo.x += sl * .05; lo.z += sl * .045; lq.multiply(qe(hq, Math.sin(ph * 2 - 1) * A * .06, 0, sl * .12)); lo.applyAxisAngle(V(0, 1, 0), -(this.tc || 0) * .8); } else { lo.z += sl * .34; lo.y += Math.max(0, -sl) * .16 + Math.max(0, sl) * .05; lo.x += sl * .05; lq.multiply(qe(hq, -sl * .5, 0, 0)); } lo.y += s.air * (this.vv > 0 ? .05 : .15); lo.x += this.cp.x; lo.z += this.cp.z * .5; lo.y += 1.5 + (this.cp.y - 1.27) - (p.ride ? 0 : 0); hip.y += long ? .02 : .04; const ap = hip.applyQuaternion(pq).add(pv).add(V(0, 0, this.cp.z * .8)); P.copy(lo).lerp(ap, s.aim); q.copy(lq).slerp(pq, s.aim);
+      const lo = long ? V(.13, -.28, -.20) : V(.25, -.44, -.12), lq = long ? qe(Q(), -.42, .75, .1) : qe(Q(), -1.0, .08, 0), rn = s.run * (1 - s.aim); if (long) { lo.lerp(V(.06, -.24, -.29), rn); lq.slerp(qe(hq, .55, .95, .1), rn); } const sl = Math.sin(ph - .35) * A; if (long) { lo.x += sl * .05; lo.z += sl * .045; lq.multiply(qe(hq, Math.sin(ph * 2 - 1) * A * .06, 0, sl * .12)); lo.applyAxisAngle(V(0, 1, 0), -(this.tc || 0) * .8); } else { lo.z += sl * .34; lo.y += Math.max(0, -sl) * .16 + Math.max(0, sl) * .05; lo.x += sl * .05; lq.multiply(qe(hq, -sl * .5, 0, 0)); } lo.y += s.air * (this.vv > 0 ? .05 : .15); lo.x += this.cp.x; lo.z += this.cp.z * .5; lo.y += 1.5 + (this.cp.y - 1.27) - (p.ride ? 0 : 0); hip.y += long ? .02 : .04; const ap = hip.applyQuaternion(pq).add(pv).add(V(0, 0, this.cp.z * .8)); P.copy(lo).lerp(ap, s.aim); q.copy(lq).slerp(pq, s.aim);
     }
     const kick = p.kick || 0; { const kv = V(0, kick * (fp ? .012 : .02), kick * (fp ? .055 : .06)).applyQuaternion(q); P.add(kv); q.multiply(qe(hq, kick * (p.type === 'rev' ? .28 : .1), 0, kick * .03)); }
     let Lh = null, rot = 0; const lw = V();
@@ -166,7 +170,8 @@ export class Rig {
     else { this.viva?.some(); if (this.key) this.held.visible = true; }
     const rh = q2.copy(q).multiply(RX90).clone(), wr = V(0, long ? 0 : -.012, long ? .035 : .012).applyQuaternion(q).add(P).sub(V(-.022, -.055, 0).applyQuaternion(rh)); if (rot) wr.add(V(0, -.05 * rot, .02 * rot)); Rh ? this.arm(1, Rh, null, poleR) : this.arm(1, wr, rh, poleR);
     if (Lh) this.arm(-1, Lh, null, poleL);
-    else if (long) { const lh = q.clone().multiply(LFORE); this.arm(-1, V(0, .028, fp ? -.3 : -.36).applyQuaternion(q).add(P).sub(V(.03, -.05, 0).applyQuaternion(lh)), lh, poleL); }
+    else if (long) { // a mão esquerda segura o guarda-mato da frente no ponto mais longe que o braço alcança
+      const lh = q.clone().multiply(LFORE), T = V(), O = V(-.195, .182, 0).applyQuaternion(this.cq).add(this.cp), pu = V(.03, -.05, 0).applyQuaternion(lh); for (let d = fp ? .3 : .36; d > .17; d -= .03) { T.set(0, .028, -d).applyQuaternion(q).add(P).sub(pu); if (fp || T.distanceTo(O) < UA + FA - .012) break; } this.arm(-1, T, lh, poleL); }
     else if (p.ride && !fp) { const y = clamp(p.hy || 0, -1.15, 1.15), c = Math.cos(y), n = Math.sin(y); this.arm(-1, V(-.05 * c - .4 * n, 1.14 - s.crouch * .1, .05 * n - .4 * c), null, poleL); this.redea = 1; }
     else if (s.ads > .25 || (fp && !p.ride && !s.run > .3)) { const lh = rh.clone(); this.arm(-1, V(-.004, -.045, -.0).applyQuaternion(q).add(P).sub(V(.036, -.05, .0).applyQuaternion(lh)), lh, poleL); }
     else fp ? this.arm(-1, V(-.26, -.6, -.1), null, poleL) : this.free(-1, swing, s);

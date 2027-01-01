@@ -129,9 +129,9 @@ export async function texturas(dir, size, aniso, cada) {
   };
   await pilha('n', TEX); await pilha('c', COR); return TEX.value;
 }
-// névoa que se acende perto do sol
+// névoa que se acende perto do sol; a poeira é mais densa embaixo, então o alto das serras ainda mostra a cor da pedra
 const NEVOA = `#ifdef USE_FOG
-  float fgF=smoothstep(fogNear,fogFar,vFogDepth); fgF*=fgF*.35+.65; float fgS=pow(max(dot(normalize(-vViewPosition),(viewMatrix*vec4(solD,0.)).xyz),0.),6.); gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,solC,fgS*.55),fgF);
+  float fgF=smoothstep(fogNear,fogFar,vFogDepth); fgF*=fgF*.35+.65; float fgH=smoothstep(40.,125.,cameraPosition.y-dot(viewMatrix[1].xyz,vViewPosition))*smoothstep(90.,420.,fogFar); fgF*=1.-fgH*.42; float fgS=pow(max(dot(normalize(-vViewPosition),(viewMatrix*vec4(solD,0.)).xyz),0.),6.); gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,solC,fgS*.55),fgF);
 #endif`;
 export function nevoa(s) { s.uniforms.solD = SOL; s.uniforms.solC = SOLC; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 solD, solC;').replace('#include <fog_fragment>', NEVOA); }
 // ---------- superfícies de verdade: foto de cada material, relevo, aspereza e reflexo do céu ----------

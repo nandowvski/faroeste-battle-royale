@@ -33,7 +33,7 @@ const G = {
 const cores = new Map(), cor = (m, g) => { const k = m + '|' + g; if (cores.has(k)) return cores.get(k); const L = []; for (const q of models.get(m) || []) if (q.g === g) for (let i = 0; i < q.n; i += 3) L.push([q.c[i * 4], q.c[i * 4 + 1], q.c[i * 4 + 2]]); L.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]); const c = L.length ? L[L.length * .7 | 0].map(v => v / 65535) : null; cores.set(k, c); return c; };
 const geos = new Map();
 // cor da pele de cada personagem (linear), a mesma do rosto
-export const PELE = { cowboy: [.50, .30, .205], xerife: [.48, .285, .195], foradalei: [.42, .235, .15], cowgirl: [.56, .35, .255] };
+export const PELE = { cowboy: [.50, .30, .205], xerife: [.46, .262, .168], foradalei: [.42, .235, .15], cowgirl: [.56, .35, .255], jaqueta: [.50, .295, .20] };
 // braços do personagem: pele, luva, manga e jaqueta com as cores do modelo dele
 function braco(ch, jq) {
   const k = ch + '|' + jq; if (geos.has(k)) return geos.get(k); const pele = PELE[ch] || PELE.cowboy, luva = cor(ch, 'luvas'), curta = !jq && cor(ch, 'dobra'), manga = cor(jq ? 'jq_' + jq : ch, 'manga') || [.3, .2, .15], pu = !jq && cor(ch, 'punho') || manga.map(v => v * .72), L = [], esc = manga.map(v => Math.min(1, v * 1.1));

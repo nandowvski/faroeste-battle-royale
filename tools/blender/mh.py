@@ -35,13 +35,14 @@ def gira(a, b): # menor giro de a para b
     a = a / np.linalg.norm(a); b = b / np.linalg.norm(b); v = np.cross(a, b); c = a @ b; K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + c)
 def veste(nome, P):
     # roupa do MakeHuman presa aos vértices do corpo P (já em metros)
-    p = D + 'clothes/%s/' % nome if os.path.isdir(D + 'clothes/' + nome) else D + 'hair/%s/' % nome; f = [x for x in os.listdir(p) if x.endswith('.mhclo')]; f = [x for x in f if x == os.path.basename(nome) + '.mhclo'] or f; L = open(p + f[0]).read().splitlines(); R = []; sc = [1, 1, 1]; on = False; apaga = []; ap = False; obj = None
+    p = D + 'clothes/%s/' % nome if os.path.isdir(D + 'clothes/' + nome) else D + 'hair/%s/' % nome if os.path.isdir(D + 'hair/' + nome) else D + nome + '/'; f = [x for x in os.listdir(p) if x.endswith('.mhclo')]; f = [x for x in f if x == os.path.basename(nome) + '.mhclo'] or f; L = open(p + f[0]).read().splitlines(); R = []; sc = [1, 1, 1]; on = False; apaga = []; ap = False; obj = None
     for l in L:
         w = l.split()
         if not w: continue
         if w[0] == 'obj_file': obj = w[1]
         if w[0] in ('x_scale', 'y_scale', 'z_scale'): i = 'xyz'.index(w[0][0]); a, b, d = int(w[1]), int(w[2]), float(w[3]); sc[i] = abs(P[a][i] - P[b][i]) * 10 / d; continue
         if w[0] == 'verts': on = True; continue
+        if w[0] in ('material', 'obj_file', 'name', 'uuid', 'tag', 'z_depth', 'max_pole') : continue
         if w[0] == 'delete_verts': on = False; ap = True; continue
         if on and (w[0][0].isdigit()): R.append([float(x) for x in w])
         elif on: on = False

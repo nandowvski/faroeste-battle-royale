@@ -12,7 +12,9 @@ def malha(nome, V, F, mat=None, liso=40, uv=None):
     if uv is not None: me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.asarray(uv, np.float32).reshape(-1))
     alisa(o, liso); return o
 def ativa(o):
-    for x in bpy.context.view_layer.objects: x.select_set(False)
+    bpy.context.view_layer.update()
+    for x in bpy.context.view_layer.objects:
+        if x: x.select_set(False)
     o.select_set(True); bpy.context.view_layer.objects.active = o
 def alisa(o, g=40): ativa(o); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(g)) if g else None
 def modo(o, tipo, **k):
