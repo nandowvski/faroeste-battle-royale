@@ -21,10 +21,10 @@ export async function carregaMoveis(R, dir, lado, aniso, cada) {
   let j = 0; for (const k of 'abc') { const w = j++; PM[k].value = await pilha(R, async i => { const [o, n] = h.tex[i * 3 + w]; return new Blob([new Uint8Array(g, o, n)], { type: 'image/webp' }); }, N, k === 'c' ? lado >> 1 : lado, aniso, k === 'a', cada); }
   for (const q of h.objetos) { let o = o0 + q.o; const n = q.n; q.p = new Uint16Array(b, o, n * 3); o += al(n * 6); q.uv = new Uint16Array(b, o, n * 2); o += al(n * 4); q.nr = new Int8Array(b, o, n * 3); o += al(n * 3); q.cm = new Uint8Array(b, o, n * 2); o += al(n * 2); q.ix = new (n < 65536 ? Uint16Array : Uint32Array)(b, o, q.i); PECA.set(q.nome, q); }
 }
-// texturas próprias de mão, armas, cavalos e personagens (assets/corpo.img): uma camada por peça, cor em a e relevo + brilho em b
-let corpo; export async function carregaCorpo(R, dir, lado, aniso, alvo, cada) {
-  corpo ||= fetch(dir + 'corpo.img').then(r => { if (!r.ok) throw new Error('corpo.img'); return r.arrayBuffer(); }); const g = await corpo, l = new DataView(g).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(g, 4, l)));
-  let j = 0; for (const k of 'ab') { const w = j++; alvo[k].value = await pilha(R, async i => { const [o, n] = h.tex[i * 2 + w]; return new Blob([new Uint8Array(g, 4 + l + o, n)], { type: 'image/webp' }); }, h.camadas, lado, aniso, !w, cada); }
+// texturas em camadas num arquivo só, duas por camada. corpo.img: mão, armas, cavalos e personagens (cor em a, relevo + brilho em b); fumaca.img: fumaça e explosão
+const PACOTE = {}; export async function carregaCamadas(R, url, lado, aniso, alvo, srgb, cada) {
+  const g = await (PACOTE[url] ||= fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })), l = new DataView(g).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(g, 4, l)));
+  let j = 0; for (const k of 'ab') { const w = j++; alvo[k].value = await pilha(R, async i => { const [o, n] = h.tex[i * 2 + w]; return new Blob([new Uint8Array(g, 4 + l + o, n)], { type: 'image/webp' }); }, h.camadas, lado, aniso, srgb && !w, cada); }
 }
 export function material(op = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...op }); m.onBeforeCompile = s => {

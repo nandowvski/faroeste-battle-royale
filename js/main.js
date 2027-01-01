@@ -6,7 +6,7 @@ import { lights, setup, CHARMAT, CHARCOPIA, MAOMAT, MAOOSSO, SOMBRACOPIA, MUNDO,
 import { loadAssets } from './assets.js';
 import { MODEL_FILES, itemGeo, jaqGeo, weaponGeo, hatGeo } from './models.js';
 import { Rig, HorseRig } from './anim.js';
-import { FX } from './fx.js';
+import { FX, FUMO } from './fx.js';
 import { Papel, PW, PH, medalha } from './mapa.js';
 import { Maquete } from './maquete.js';
 import { Diag } from './diag.js';
@@ -24,7 +24,7 @@ import { Luzes } from './gi.js';
 import { Vidros } from './vidro.js';
 import { Areia } from './areia.js';
 import { Balas } from './balas.js';
-import { Moveis, carregaCorpo, carregaMoveis } from './moveis.js';
+import { Moveis, carregaCamadas, carregaMoveis } from './moveis.js';
 import { Espelho } from './espelho.js';
 import { teclado } from './piano.js';
 
@@ -198,7 +198,7 @@ function cena(tudo) {
   pos.comeca(); R.clear(); if ((jogo || tudo) && F.visible) { Q.copy(cam.quaternion).invert(); LF.sun.position.copy(sd).applyQuaternion(Q); LF.hemi.position.set(0, 1, 0).applyQuaternion(Q); MUNDO.value.copy(cam.matrixWorld); LF.sun.position.multiplyScalar(2).add(LF.sun.target.position); const so = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = LF.sun.castShadow; camF.fov = 58 + (settings.camera.fov1 - 75) * .25; camF.updateProjectionMatrix(); const gl = R.getContext(); gl.depthRange(0, .02); diag.parte('mãos'); pos.parte(F, camF); gl.depthRange(0, 1); MUNDO.value.identity(); R.shadowMap.needsUpdate = so; } diag.parte('sombra'); R.render(S, cam); diag.parte('fumaça'); pos.fumaca(fx, cam); diag.parte('acabamento'); pos.fim(cam, sd, L.sun.color, chuva); diag.fim();
 }
 (async () => {
-  menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; const mais = (k = 1) => menu.loading('Selando os cavalos', .02 + Math.min(1, (n += k) / (MODEL_FILES.length + 52)) * .28); await Promise.all([loadAssets(MODEL_FILES, './assets/', mais), texturas('./assets/tex/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, mais), carregaCorpo(R, './assets/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, PMG, mais).then(() => carregaCorpo(estudio(), './assets/', 512, 4, PMF)), carregaMoveis(R, './assets/', q === 'alto' ? 512 : 256, q === 'alto' ? 8 : 2, () => mais(.1))]);
+  menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; const mais = (k = 1) => menu.loading('Selando os cavalos', .02 + Math.min(1, (n += k) / (MODEL_FILES.length + 52)) * .28); await Promise.all([loadAssets(MODEL_FILES, './assets/', mais), texturas('./assets/tex/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, mais), carregaCamadas(R, './assets/corpo.img', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, PMG, true, mais).then(() => carregaCamadas(estudio(), './assets/corpo.img', 512, 4, PMF, true)), carregaCamadas(R, './assets/fumaca.img', q === 'baixo' ? 512 : 1024, 1, FUMO, false), carregaMoveis(R, './assets/', q === 'alto' ? 512 : 256, q === 'alto' ? 8 : 2, () => mais(.1))]);
   for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); await document.fonts?.load('30px Bevan').catch(() => 0); papel = new Papel(W, fotoMapa()); papel.texturas().forEach(t => R.initTexture(t)); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => { }; /* o mundo não se mexe: não refaz mil posições por quadro */ fx.prepara();
   W.vidros = new Vidros(S, W.vidroL || [], W.skyU); areia = new Areia(S, W, fx, audio); areia.qualidade(G.qualidade); moveis.prepara(W.moveisL || []);
   // um de cada tipo de desenho que só aparece no meio da partida, para a placa já deixar tudo pronto aqui
