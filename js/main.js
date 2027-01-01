@@ -115,7 +115,7 @@ function comecar(cfg, rd = null) {
 function encerrar() { if (!jogo) return; registra(); tut?.destruir(); tut = null; jg.destruir(); jogo.destruir(); jogo = jg = null; hud.show(false); if (maq) fechaAbertura(); areia.some(); W.view = W.view0; ab.hidden = true; rt.hidden = true; fx.zone(null, cam.position, false, 1); }
 const treinou = r => { encerrar(); soltar(); audio.musica('menu'); menu.treinado(r); };
 async function terminar(r) {
-  const rd = rede; encerrar(); soltar(); audio.musica('menu'); let p = { xp: 0, moedas: 0 }; menu.resultado({ ...r, ...p }); if (r.vale) try { p = await account.premiar({ colocacao: r.posicao, abates: r.abates, modo: r.modo, jogadores: r.jogadores, segundos: r.tempo, comBot: r.comBot, proprios: r.proprios }); if (menu.tela() === 'resultado') menu.resultado({ ...r, ...p }); } catch (e) { menu.toast(e.message); }
+  const rd = rede; encerrar(); soltar(); audio.musica('menu'); let p = { xp: 0, moedas: 0 }; menu.resultado({ ...r, ...p }); if (r.vale) try { p = await account.premiar({ colocacao: r.posicaoXp ?? r.posicao, abates: r.abates, modo: r.modo, jogadores: r.jogadores, segundos: r.tempo, comBot: r.comBot, proprios: r.proprios }); if (menu.tela() === 'resultado') menu.resultado({ ...r, ...p }); } catch (e) { menu.toast(e.message); }
   if (rd && !rd.morta) { if (rd.host) { rd.sair(); } else rd.sair(); rede = null; menu.sala(null); }
 }
 // Em tela cheia o Chrome e o Edge entregam Ctrl+W ao jogo; fora dela, fechariam a aba ao agachar andando.

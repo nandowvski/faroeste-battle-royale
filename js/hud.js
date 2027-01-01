@@ -53,7 +53,7 @@ export function initHud(settings) {
   const dica = el('h-dica', base, '<kbd></kbd><span></span>');
   const fora = el('h-fora', base, '<b>⚠ FORA DA ZONA SEGURA</b><span></span>');
   const duelo = el('h-duelo', base), telando = el('h-pill h-telando', base), aviso = el('h-aviso', base, '<b></b><span></span>');
-  const ficha = el('h-ficha', raiz), premio = el('h-premio', base, `<div>${ic('presente')}</div><b></b><span></span>`); let premioT = 0; ficha.hidden = ficha._h = true;
+  const ficha = el('h-ficha', raiz), premio = el('h-premio', base, `<div>${ic('presente')}</div><b></b><span></span>`); let premioT = 0; ficha.hidden = ficha._h = true; const placar = el('h-placar', raiz); placar.hidden = placar._h = true;
   const nomeAlvo = el('h-alvo', raiz); nomeAlvo.hidden = nomeAlvo._h = true;
   const mira = canvas('h-mira', raiz, 120, 120), rx = mira.getContext('2d');
   const marca = el('h-acerto', raiz, '<i></i><i></i><i></i><i></i>');
@@ -155,6 +155,13 @@ export function initHud(settings) {
     for (const e of ficha.querySelectorAll('.ft')) { const c = F[+e.dataset.f]; if (c) { const q = canvas('', e, c.width, c.height); q.getContext('2d').drawImage(c, 0, 0); } }
   }
 
+  function abrirPlacar(p) {
+    const ob = v => String(v).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;'), num = (n, t) => `<div><b>${n}</b><span>${t}</span></div>`, V = p.L.filter(b => b.v), M = p.L.filter(b => !b.v);
+    const linha = b => `<p class="${b.eu ? 'eu' : ''} ${b.g ? 'g' : ''}"><u>${b.v ? '' : b.p ? b.p + 'º' : '-'}</u><b>${b.g ? '<i>★</i>' : ''}${ob(b.nome)}</b>${b.eu ? '<small>você</small>' : b.vendo ? '<small>assistindo</small>' : b.st === 'caido' ? '<small>caído</small>' : b.st === 'duelo' ? '<small>no duelo</small>' : ''}<em>${b.abates || ''}</em></p>`;
+    placar.innerHTML = `<header><h2>PLACAR</h2><span>${p.grupo ? `<i>★</i> ${p.grupo}   ·   ` : ''}<kbd>${p.tecla}</kbd> fechar</span></header><div class="nu">${num(p.vivos, `de ${p.total} ainda vivos`)}${num(p.abates, p.abates === 1 ? 'abate seu' : 'abates seus')}${num(p.dano, 'de dano causado')}${p.posicao ? num(p.posicao + 'º', 'lugar') : ''}</div>
+      <div class="co"><section class="vi"><h3>VIVOS  ·  ${V.length}</h3><div>${V.map(linha).join('')}</div></section><section class="mo"><h3>MORTOS  ·  ${M.length}</h3><div>${M.map(linha).join('')}</div></section></div>`;
+  }
+
   function update(s, dt = .016) {
     if (premioT > 0 && (premioT -= dt) <= 0) premio.classList.remove('on');
     const H = settings.hud, agora = performance.now();
@@ -211,6 +218,7 @@ export function initHud(settings) {
       const cfg = m.alvo ? { ...settings.mira, cor: '#ff2f22', opacidade: 1 } : settings.mira, ab = Math.round(Math.max(0, Math.min(1, m.abre)) * 40) / 40, k = `${ab}|${cfg.estilo}|${cfg.cor}|${cfg.tamanho}|${cfg.abertura}|${cfg.espessura}|${cfg.ponto}|${cfg.contorno}|${cfg.opacidade}`;
       if (k !== chaveMira) { chaveMira = k; rx.clearRect(0, 0, 120, 120); desenharMira(rx, 60, 60, cfg, ab); }
     }
+    ver(placar, s.placar); if (s.placar) { const k = JSON.stringify(s.placar); if (mudou('placar', k)) abrirPlacar(s.placar); }
     ver(ficha, s.ficha); if (!s.ficha && barra) fechaBarra(); if (s.ficha) { const f = s.ficha, k = JSON.stringify(f, (q, v) => q === 'foto' ? undefined : v); if (mudou('ficha', k)) abrirFicha(f); } else { assinatura.ficha = ''; aberta = false; pega = null; cursor.lastChild.textContent = ''; }
     ver(fora, s.fora); if (s.fora) txt(fora.lastChild, `Dano da chuva: -${s.fora}/s`);
     if (chuva._on !== !!s.fora) chuva.classList.toggle('on', chuva._on = !!s.fora);

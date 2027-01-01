@@ -3,7 +3,7 @@
 import { THREE, VENTO } from './geo.js'; import { CHARMAT, CAVALO, SOMBRACAVALO } from './render.js';
 import { Mola, clamp, damp, lerp, smooth } from './util.js';
 import { SEG } from './data.js';
-import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { HB, QB, charGeo, usaRoupa, inversos, horseGeo, skinned, weaponGeo, itemGeo } from './models.js'; import { dentada, enfaixa, gole } from './usa.js'; import { geoFaixa, naPeca } from './maos.js';
+import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { HB, QB, charGeo, usaRoupa, inversos, horseGeo, skinned, weaponGeo, itemGeo } from './models.js'; import { dentada, enfaixa, gole } from './usa.js'; import { geoEscova, geoFeno, geoFaixa, naPeca } from './maos.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ');
 const qe = (q, x, y, z) => q.setFromEuler(E.set(x, y, z)), UA = .29, FA = .26, M4 = new THREE.Matrix4();
 const a = V(), b = V(), c = V(), d = V(), e = V(), f = V(), q1 = Q(), q2 = Q(), q3 = Q();
@@ -190,6 +190,8 @@ export class Rig {
       } else { const w = smooth(0, .3, u), r = smooth(.32, .55, u); P.copy(fp ? V(.22, -.3, -.3) : abs(.26, 1.2, -.2)).lerp(fp ? V(.25, .02, -.3) : abs(.36, 1.78, .16), w).lerp(fp ? V(.1, .05, -.6) : abs(.14, 1.7, -.55), r); qe(q, -.4 + r * 1.2, 0, 0); if (segura && fp) { P.set(.19, -.2 + Math.sin(this.t * 2) * .004, -.58); qe(q, -.25, .3, -.15); } R = P.clone().add(V(.03, -.05, .03)); if (fp) L = segura ? V(-.24, -.55, -.2) : V(-.2, -.2, -.45).lerp(V(-.24, -.5, -.2), r); }
       this.held.position.copy(P); this.held.quaternion.copy(q); this.arm(1, R, null, poleR); if (L) this.arm(-1, L, null, k === 'bandage' ? V(-1, -.7, 0) : poleL); else this.free(-1, swing, s); o.set = 0; return;
     }
+    if (k === 'feno') { const e = smooth(.08, .36, u) * (1 - smooth(.86, 1, u)); this.hold('feno', geoFeno()); const T = V(.26, .92, -.02).lerp(V(.06, 1.36, -.52), e); this.held.position.copy(T).add(V(0, .03, -.06)); this.held.quaternion.identity(); this.arm(1, T, null, poleR); this.free(-1, swing, s); return; }
+    if (k === 'escova') { const io = pico(0, .1, .9, 1, u), f = (u * 4) % 1, vai = f < .68 ? smooth(0, .68, f) : 1 - smooth(.68, 1, f); this.hold('escova', geoEscova()); const T = V(-.16 + vai * .44, 1.32 - vai * .14, -.47).lerp(V(.27, .95, -.1), 1 - io); this.held.position.copy(T).add(V(0, .01, -.05)); qe(this.held.quaternion, Math.PI / 2, 0, 0); this.arm(1, T, null, poleR); this.arm(-1, V(-.24, 1.25, -.46).lerp(V(-.25, .95, -.05), 1 - io), null, poleL); return; }
     if (k === 'throw') { this.hold(''); this.arm(1, fp ? V(.1, -.1, -.6).lerp(V(.25, -.5, -.2), smooth(.6, 1, u)) : abs(.12, 1.55, -.5).lerp(abs(.26, .95, 0), smooth(.6, 1, u)), null, poleR); fp ? this.arm(-1, V(-.24, -.55, -.2), null, poleL) : this.free(-1, swing, s); return; }
     if (k === 'revive') { this.hold(''); const pr = Math.abs(Math.sin(u * 40)) * .05; for (const sd of [1, -1]) this.arm(sd, fp ? V(sd * .08, -.2 - pr, -.5) : V(sd * .08, .42 - pr, -.42), null, V(sd, 0, .4)); return; }
     if (k === 'mapa') { this.hold(''); for (const sd of [1, -1]) { const lh = qe(Q(), 1.35, sd * .35, sd * -.35); fp ? this.arm(sd, V(sd * .385, -.17, -.46), lh, V(sd * .8, -1, .3)) : this.arm(sd, abs(sd * .2, 1.22, -.36), null, V(sd * .6, -1, .2)); } return; }
@@ -213,7 +215,7 @@ export class Rig {
     else if (k === 'draw') { const w = 1 - smooth(0, 1, u); P.lerp(fp ? V(.22, -.45, -.18) : long ? V(.2, 1.65, .12) : V(.24, .98, -.02), w); q.slerp(qe(hq, long ? 1.2 : -1.2, 0, 0), w); }
     else if (k === 'pickup') { Lh = lw.copy(fp ? V(-.1, -.45, -.35) : V(-.12, .7, -.42)); }
     else if (k === 'whistle') Lh = lw.copy(fp ? V(-.13, -.27, -.42) : abs(0, 1.6, -.15));
-    else if (k === 'bate') { const g = Math.abs(Math.sin(u * Math.PI * 3)), e = smooth(0, .12, u) * smooth(1, .88, u); Lh = lw.copy(fp ? V(-.24, -.5, -.2) : abs(-.24, 1.05, -.1)).lerp(fp ? V(-.2, -.42 + g * .24, -.62) : V(-.36, .86 + g * .42, .3), e); } // tapas no cavalo
+    else if (k === 'bate') { const g = Math.abs(Math.sin(u * Math.PI * 3)), e = smooth(0, .12, u) * smooth(1, .88, u); Lh = lw.copy(abs(-.2, 1.1, -.2)).lerp(V(-.15 - (1 - g) * .05, 1.13 + (1 - g) * .10, -.50), e); } // tapinhas no pescoço do cavalo
     else if (k === 'empina') Lh = lw.copy(fp ? V(-.12, -.42, -.5) : abs(-.07, 1.2, -.42)); // firme na rédea
     let sp2 = p.type === 'rev' ? (k === 'draw' ? smooth(.25, .95, u) : p.spin || 0) : 0;
     if (sp2 > 0 && sp2 < 1) { const pv2 = V(0, .012, -.045), h = hq.setFromAxisAngle(V(1, 0, 0), sp2 * Math.PI * 2), Q2 = q.clone().multiply(h); this.held.quaternion.copy(Q2); this.held.position.copy(P).add(pv2.clone().applyQuaternion(q)).sub(pv2.applyQuaternion(Q2)); }

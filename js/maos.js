@@ -6,7 +6,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 const EIXO = V(...DEDOS[4].d).normalize().cross(V(...DEDOS[4].n).normalize()).negate().normalize(), X = V(1, 0, 0), Y = V(0, 1, 0), t1 = Q(), t2 = Q(), a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), EB = V();
 // mão em cada peça: [punho, giro, dedos (indicador, médio, anelar, mínimo, polegar)]. Gerado por tools/pegadas.mjs
 const PEGA = {
-  rev: [[0.067,0.011,0.071], [-0.399,0.385,0.005], [[-0.1,1.293,0.03,-0.13],[1.448,0.304,1.05,0.007],[1.221,0.081,0.867,-0.008],[0.745,0.195,0.156,0.061],[-0.267,-0.269,-0.388,0.086,-0.106]]],
+  rev: [[0.071,0.011,0.069], [-0.399,0.385,0.005], [[.02,1.10,.40,-.10],[1.12,.74,.72,.0],[.96,.86,.72,-.02],[.74,1.0,.72,-.02],[-0.267,-0.269,-0.388,0.086,-0.106]]],
   revE: [[0.09,-0.042,0.013], [-0.312,1.182,-0.001], [[1.27,0.304,0.466,-0.011],[0.882,0.724,0.571,0.003],[0.703,0.776,0.598,0.104],[1.233,1.7,1.05,-0.125],[0.9,0.551,-0.9,-0.1,-0.136]]],
   winchester: [[0.046,0.017,0.094], [-0.42,0.309,-0.373], [[-0.1,0.383,0.877,0.13],[-0.03,1.73,1.08,0],[-0.1,1.669,1.041,-0.062],[-0.1,1.367,1.05,-0.128],[0.537,0.411,0.711,1.011,1.093]]],
   escopeta: [[0.051,0.058,0.127], [-0.571,0.346,-0.385], [[-0.1,1.148,0.03,-0.113],[-0.1,0.097,1.05,0.108],[1.5,0.876,0.343,0.022],[1.5,0.916,0.06,-0.065],[0.471,0.261,0.721,0.826,0.628]]],
@@ -21,17 +21,30 @@ const PEGA = {
 // gestos soltos
 const G = {
   solta: [[.35, .45, .25, .06], [.4, .5, .3, 0], [.45, .55, .3, -.03], [.5, .55, .3, -.08], [.1, .25, 0, .25, .2]],
-  redea: [[1.3, 1.35, .8, 0], [1.3, 1.4, .85, 0], [1.3, 1.4, .85, 0], [1.3, 1.35, .8, 0], [.0, 1.0, .35, .6, .8]],
+  redea: [[1.25, 1.35, .75, .02], [1.3, 1.4, .8, 0], [1.32, 1.4, .8, -.02], [1.3, 1.35, .8, -.05], [-.08, -.21, -.14, .26, .76]],
   punho: [[1.25, 1.55, .9, 0], [1.3, 1.6, .95, 0], [1.3, 1.6, .95, 0], [1.3, 1.55, .9, 0], [.0, .95, .35, .5, .7]],
   ninho: [[.7, .95, .6, .02], [.28, .5, .35, .02], [.32, .55, .35, 0], [.42, .6, .4, -.05], [-.156, -.007, 0, .244, .362]],
   pinca: [[.7, .95, .6, 0], [.95, 1.15, .7, 0], [1.2, 1.4, .8, 0], [1.3, 1.45, .8, 0], [-.156, -.007, 0, .244, .362]],
   aberta: [[.1, .15, .1, .1], [.08, .15, .1, 0], [.1, .16, .1, -.05], [.12, .2, .12, -.12], [.1, -.1, 0, .1, .1]],
   gira: [[.55, .85, .5, .05], [.25, .5, .3, 0], [.3, .55, .35, -.05], [.35, .6, .35, -.1], [.25, -.1, 0, .2, .15]],
+  tapa: [[.16, .20, .12, .05], [.14, .18, .10, .01], [.16, .20, .12, -.03], [.20, .24, .14, -.09], [.10, .06, 0, .15, .12]],
+  escova: [[.55, .75, .35, .10], [.50, .75, .35, .02], [.55, .78, .35, -.05], [.62, .80, .35, -.13], [.35, .30, .1, .35, .3]],
   empurra: [[.25, .35, .2, .05], [.3, .4, .25, 0], [.35, .45, .25, 0], [.4, .5, .3, -.05], [.1, .1, 0, .15, .1]],
   folha: [[.35, .5, .3, .05], [.35, .5, .3, 0], [.35, .5, .3, -.03], [.4, .5, .3, -.08], [-.35, .75, .1, .1, .1]],
 };
 const cores = new Map(), cor = (m, g) => { const k = m + '|' + g; if (cores.has(k)) return cores.get(k); const L = []; for (const q of models.get(m) || []) if (q.g === g) for (let i = 0; i < q.n; i += 3) L.push([q.c[i * 4], q.c[i * 4 + 1], q.c[i * 4 + 2]]); L.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]); const c = L.length ? L[L.length * .7 | 0].map(v => v / 65535) : null; cores.set(k, c); return c; };
 const geos = new Map();
+// punhado de feno: talos finos soltos para todo lado
+let FEN = null; export function geoFeno() {
+  if (FEN) return FEN; let sd = 7; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647, P = [], N = [], C = [], U = [], a = V(), b = V(), l = V(); for (let i = 0; i < 190; i++) { const g = (r() - .5) * 1.5, h = (r() - .5) * 1.3, L = .045 + r() * .06; a.set((r() - .5) * .045, (r() - .2) * .040, (r() - .5) * .05); b.set(sen(g) * cos(h), sen(h) + .08, -cos(g) * cos(h)).multiplyScalar(r() < .5 ? L : -L).add(a); l.set(r() - .5, r() - .5, r() - .5).cross(b.clone().sub(a)).normalize().multiplyScalar(.0026); const k = .7 + r() * .6, c = [.72 * k, .50 * k, .13 * k, 1]; for (const s of [1, -1]) { const q = [a.clone().sub(l), a.clone().add(l), b]; if (s < 0) q.reverse(); for (const p of q) { P.push(p.x, p.y, p.z); N.push(0, .8, .6); C.push(...c); U.push(0, 0, 0); } } }
+  FEN = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['normal', N, 3], ['color', C, 4], ['aU', U, 3]]) FEN.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); return FEN;
+}
+// escova de cavalo: corpo de madeira, tira de couro para a mão e cerdas
+let ESC = null; export function geoEscova() {
+  if (ESC) return ESC; const P = [], N = [], C = [], U = []; const caixa = (x, y, z, w, h, d, c, sup) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { P.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(...c, 1 - sup / 12.75); U.push(0, 0, 0); } };
+  for (const [w, d] of [[.074, .150], [.060, .168]]) caixa(0, .010, 0, w, .020, d, [.34, .17, .07], 3); for (let i = 0; i < 6; i++) for (let j = 0; j < 13; j++) caixa((i - 2.5) * .0112, -.010, (j - 6) * .0112, .0085, .024, .0085, [.16 + (i + j) % 3 * .03, .11, .06], 0); for (let i = -4; i <= 4; i++) caixa(i * .0095, .040 - i * i * .0011, -.005, .0115, .004, .034, [.20, .09, .035], 4);
+  ESC = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['normal', N, 3], ['color', C, 4], ['aU', U, 3]]) ESC.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); return ESC;
+}
 // cor da pele de cada personagem (linear), a mesma do rosto
 export const PELE = { cowboy: [.50, .30, .205], xerife: [.46, .262, .168], foradalei: [.42, .235, .15], cowgirl: [.56, .35, .255], jaqueta: [.50, .295, .20] };
 // braços do personagem: pele, luva, manga e jaqueta com as cores do modelo dele
@@ -79,6 +92,13 @@ export class Maos {
     if (!G.userData.rf) { const P = G.attributes.position, S = G.attributes.skinIndex; let m = .03; for (let i = 0; i < P.count; i++) if (S.getX(i) === 18 && P.getZ(i) > .07 && P.getZ(i) < .14) m = Math.max(m, Math.hypot(P.getX(i), P.getY(i))); G.userData.rf = m; }
     F.visible = true; F.position.copy(h.p).addScaledVector(z, .135); F.quaternion.setFromUnitVectors(Y, z); const r = G.userData.rf / .0495; F.scale.set(r, 1, r); const n = F.geometry.attributes.position.count / 3; F.geometry.setDrawRange(0, Math.round(n * w) * 3);
   }
+  // escovando o cavalo: a direita passa a escova no pelo em braçadas compridas, a esquerda apoia no cavalo
+  escovar(u, P, R, H, HR, L, LR, dt) {
+    this.arma.some(); this.held.visible = true; if (this.itB !== 'escova') { this.held.geometry = geoEscova(); this.itB = 'escova'; } this.itA = ''; const io = pico(0, .10, .90, 1, u), f = (u * 4) % 1, vai = f < .68 ? smooth(0, .68, f) : 1 - smooth(.68, 1, f), solta = f < .68 ? 0 : sen((f - .68) / .32 * Math.PI);
+    P.set(-.19 + vai * .44, -.02 - vai * .15 + solta * .05, -.62 + solta * .09); qe(Math.PI / 2 - .06, 0, -.30 + vai * .22, R); P.lerp(a5.set(.30, -.56, -.30), 1 - io); this.held.position.copy(P); this.held.quaternion.copy(R);
+    HR.copy(R).multiply(qe(0, 0, Math.PI / 2, t2)).multiply(qe(.10, 0, 0, t1)); H.set(0, .052, .085).applyQuaternion(R).add(P); this.mao(0, H, HR, G.escova, [.42, -.42, .02], 'escova', dt, 26);
+    qe(.25, .55, -.10, LR); L.set(-.27, -.17, -.52).lerp(a5.set(-.30, -.56, -.25), 1 - io); this.mao(1, L, LR, G.tapa, [-.38, -.48, .02], 'apoia', dt);
+  }
   toca(n) { this.som?.(n); }
   marca(u, L) { const a = this.uM ?? 0; for (const [t, n] of L) if (a < t && u >= t) this.toca(n); this.uM = u; }
   update(dt, p) {
@@ -111,6 +131,11 @@ export class Maos {
       this.held.position.copy(P); this.held.quaternion.copy(R); const d = this.em(nome, 1, P, R, H, HR); this.mao(0, H, HR, d, S1, 'item' + item, dt); if (le) le(); else esq(); return fecha();
     }
     this.itA = ''; this.entra = 0; this.held.visible = false;
+    if (k === 'escova') { this.escovar(u, P, R, H, HR, L, LR, dt); return fecha(); }
+    if (k === 'feno') { // tira o feno do bolso e estende na boca do cavalo
+      this.arma.some(); this.held.visible = true; if (this.itB !== 'feno') { this.held.geometry = geoFeno(); this.itB = 'feno'; } this.itA = ''; const e = smooth(.08, .36, u), v = smooth(.86, 1, u), m = smooth(.42, .55, u) * sen(t * 15) * .006, c = 1 - smooth(.50, .86, u) * .85; P.set(.30, -.58, -.24).lerp(a5.set(.03 + bx, -.085 + by + m, -.60 - m), e * (1 - v)); qe(-.15, .12, .05, R); this.held.position.copy(P); this.held.quaternion.copy(R); this.held.scale.setScalar(Math.max(.05, c));
+      HR.copy(R).multiply(qe(0, 0, -Math.PI / 2, t2)).multiply(qe(0, -.22, 0, t1)); H.set(-.005, -.020, .085).applyQuaternion(R).add(P); this.mao(0, H, HR, G.tapa, S1, 'feno', dt); fora(1); return fecha();
+    } this.held.scale.setScalar(1);
     if (k === 'throw') { this.arma.some(); const r = smooth(.6, 1, u); this.mao(0, H.set(.12, .02, -.52).lerp(L.set(.3, -.55, -.2), r), qe(-.5 - r * .4, .5, .2, HR), G.aberta, S1, 'solto', dt); esq(); return fecha(); }
     if (k === 'revive') { this.arma.some(); const e = Math.abs(sen(u * 40)) * .045, i = smooth(0, .05, u); this.mao(0, H.set(.055, -.14 - e - (1 - i) * .3, -.44), qe(-.75, .55, -.75, HR), G.empurra, S1, 'rev', dt); this.mao(1, L.set(-.05, -.165 - e - (1 - i) * .3, -.43), qe(-.75, -.6, .75, LR), G.empurra, S2, 'rev', dt); return fecha(); }
     if (k === 'mapa') { this.arma.some(); for (const i of [0, 1]) { const g = i ? -1 : 1; this.mao(i, H.set(g * .4, -.2, -.4), qe(.35, g * .35, g * -.35, HR), G.folha, [g * .5, -.6, -.1], 'mapa', dt); } return fecha(); }
@@ -143,7 +168,9 @@ export class Maos {
     if (C && wt !== 'winchester') this.balaEsq(C, wt, u, n, tem, P, R, dt);
     else if (k === 'pickup') this.mao(1, L.set(-.08, -.36 + pico(0, .4, .5, 1, u) * .12, -.5), qe(-.5, -.3, .9, LR), G.solta, S2, 'pega', dt);
     else if (k === 'whistle') { const w = pico(0, .25, .75, 1, u); this.mao(1, L.set(-.17, -.5, -.3).lerp(H.set(-.075, -.215, -.27), w), qe(1.1, -.2, .5, LR), G.pinca, S2, 'assobio', dt); }
-    else if (k === 'bate') { const g = Math.abs(sen(u * Math.PI * 3)), e = pico(0, .12, .88, 1, u); this.mao(1, L.set(-.24, -.5, -.2).lerp(H.set(-.17, -.36 + g * .17, -.56), e), qe(-.2, -.1, 1.35, LR), G.aberta, S2, 'bate', dt); }
+    else if (k === 'bate') { // dois tapinhas no pescoço: a palma encosta no pelo, presa ao cavalo
+      const r = p.redea, e = pico(0, .2, .84, 1, u), g = Math.max(0, cos((u - .28) * Math.PI * 2 / .30)) ** .8 * smooth(.14, .28, u) * smooth(.80, .68, u); if (r) { LR.copy(r.q).multiply(qe(-.34, -.30, -.62, t2)); L.set(.005 - (1 - g) * .09, -.075 + (1 - g) * .085, -.14).applyQuaternion(r.q).add(r.p); const c = a4.set(-.34, -.40, .42).applyQuaternion(r.q).add(r.p); L.lerp(H.set(-.24, -.5, -.2), 1 - e); this.mao(1, L, LR, G.tapa, [c.x, c.y, c.z], 'bate', dt, 26); } else this.mao(1, L.set(-.24, -.5, -.2).lerp(H.set(-.1, -.3 - g * .07, -.56), e), qe(-.34, -.3, -.62, LR), G.tapa, S2, 'bate', dt);
+    }
     else if (!rv) { const e = this.em(esc ? 'fusteEsc' : 'fuste', -1, P, R, L, LR); this.mao(1, L, LR, e, [-.34, -.46, .0], 'fuste' + ar.k, dt); }
     else esq(); fecha();
   }
