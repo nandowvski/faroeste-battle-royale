@@ -21,10 +21,10 @@ const comPele = (m, s) => s && models.has(m + '_' + s) ? m + '_' + s : m;
 export const weaponName = (id, skin) => { const w = WEAPONS[id]; return w.type === 'escopeta' ? (w.rare ? 'escopeta_rara' : comPele('escopeta', skin)) : w.type === 'rev' ? 'rev_' + (w.skin || skin || 'cano_longo') : w.rare ? 'winchester_rara' : comPele('winchester', skin); };
 export const itemGeo = (id, lod = 0) => memo('i' + id + lod, () => merge([{ m: id + (lod && models.has(id + '_1') ? '_1' : ''), keep: g => g.t !== 'mao' }], false));
 // arma com peças que se mexem: [pai, x, y, z do eixo]. As mesmas posições de tools/itens.mjs
-const CAM = [0, 1, 2, 3, 4, 5].map(i => { const t = (i + 1) / 3 * Math.PI; return [2, Math.cos(t) * .0152, Math.sin(t) * .0152, .0295]; });
+const CAM = [0, 1, 2, 3, 4, 5].map(i => { const t = (i + 1) / 3 * Math.PI; return [2, Math.cos(t) * .01655, Math.sin(t) * .01655, .0314]; });
 export const PECAS = {
-  rev: [[-1, 0, 0, 0], [0, -.008, .0185, -.08], [1, .008, .0265, 0], [2, 0, 0, 0], [0, 0, .055, -.024], [0, 0, .012, -.052], ...CAM, [0, 0, 0, 0]], // 1 berço, 2 tambor, 3 vareta, 4 cão, 5 gatilho, 6-11 cápsulas, 12 cartucho da mão
-  winchester: [[-1, 0, 0, 0], [0, 0, .006, -.122], [0, 0, .058, .006], [0, 0, .0775, -.08], [0, 0, .008, -.05], [0, .018, .03, -.06], [0, 0, 0, 0], [0, 0, 0, 0]], // 1 alavanca, 2 cão, 3 ferrolho, 4 gatilho, 5 portinhola, 6 cartucho da mão, 7 cápsula que salta
+  rev: [[-1, 0, 0, 0], [0, -.008, .0185, -.08], [1, .008, .0265, 0], [2, 0, 0, 0], [0, 0, .0267, -.0219], [0, 0, .0087, -.0552], ...CAM, [0, 0, 0, 0]], // 1 berço, 2 tambor, 3 vareta, 4 cão, 5 gatilho, 6-11 cápsulas, 12 cartucho da mão
+  winchester: [[-1, 0, 0, 0], [0, 0, .006, -.122], [0, 0, .0335, -.0415], [0, 0, .0612, -.08], [0, 0, .0150, -.046], [0, .0085, .037, -.062], [0, 0, 0, 0], [0, 0, 0, 0]], // 1 alavanca, 2 cão, 3 ferrolho, 4 gatilho, 5 portinhola, 6 cartucho da mão, 7 cápsula que salta
   escopeta: [[-1, 0, 0, 0], [0, 0, .0215, -.064], [0, -.0232, .05, .0], [0, .0232, .05, .0], [0, 0, .075, -.01], [0, 0, .01, -.006], [1, -.0142, .0365, .0143], [1, .0142, .0365, .0143], [0, 0, 0, 0]], // 1 canos, 2-3 cães, 4 chave, 5 gatilhos, 6-7 cartuchos, 8 cartucho da mão
 };
 export const weaponViva = (id, skin) => memo('v' + weaponName(id, skin), () => merge([{ m: weaponName(id, skin) }]));
@@ -32,7 +32,7 @@ export const weaponGeo = (id, skin, lod = 0) => itemGeo(weaponName(id, skin), lo
 export const hatGeo = i => { const id = i.replace(/-\d$/, ''); return memo('ht' + id, () => merge([{ m: 'hat_' + id }], false)); };
 // jaqueta aberta, como no cabide (fotos da loja e do inventário)
 export const jaqGeo = i => { const id = i.split('-')[0]; return memo('jq' + id, () => merge([{ m: 'jq_' + id }], false)); };
-export const muzzle = { rev: [0, .057, -.36], winchester: [0, .06, -.74], escopeta: [0, .06, -.63] };
+export const muzzle = { rev: [0, .0615, -.36], winchester: [0, .06, -.74], escopeta: [0, .06, -.63] };
 export function skeleton(def) {
   const bones = def.map(([p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; }); def.forEach(([p], i) => { if (p >= 0) bones[p].add(bones[i]); });
   bones[0].updateMatrixWorld(true); return { bones, inv: bones.map(b => b.matrixWorld.clone().invert()) };

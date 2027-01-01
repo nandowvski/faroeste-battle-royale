@@ -2,7 +2,7 @@
 import { THREE, QL, texturas, SOL, SOLC, TEMPO } from './geo.js';
 import { Pos } from './pos.js';
 import { World, TOWNS, ARENA } from './world.js';
-import { lights, setup, CHARMAT, MUNDO, sunU } from './render.js';
+import { lights, setup, CHARMAT, MUNDO, PMF, PMG, sunU } from './render.js';
 import { loadAssets } from './assets.js';
 import { MODEL_FILES, itemGeo, jaqGeo, weaponGeo, hatGeo } from './models.js';
 import { Rig, HorseRig } from './anim.js';
@@ -23,7 +23,7 @@ import { Luzes } from './gi.js';
 import { Vidros } from './vidro.js';
 import { Areia } from './areia.js';
 import { Balas } from './balas.js';
-import { Moveis, carregaMoveis } from './moveis.js';
+import { Moveis, carregaCorpo, carregaMoveis } from './moveis.js';
 import { Espelho } from './espelho.js';
 import { teclado } from './piano.js';
 
@@ -73,9 +73,11 @@ function enquadra(c, x, giro) {
   if (x1 <= x0) return; const w = x1 - x0 + 1, h = y1 - y0 + 1, o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h); const a = Math.abs(giro), k = Math.min(W * .94 / (w * Math.cos(a) + h * Math.sin(a)), H * .94 / (w * Math.sin(a) + h * Math.cos(a)));
   x.clearRect(0, 0, W, H); x.save(); x.translate(W / 2, H / 2); x.rotate(giro); x.scale(k, k); x.drawImage(o, -w / 2, -h / 2); x.restore();
 }
+function estudio() {
+  if (!P) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.semTex = true; setup(r); r.shadowMap.enabled = false; const s = new THREE.Scene(), l = new THREE.DirectionalLight(0xffe2b8, 3.4), l2 = new THREE.DirectionalLight(0x9db8e8, 1); l.position.set(-2, 3, 3); l2.position.set(3, 1, -2); s.add(l, l2, new THREE.HemisphereLight(0xfff0dc, 0x9a6a44, 1.9)); P = { r, s, c: new THREE.PerspectiveCamera(24, 1, .05, 40) }; } return P.r;
+}
 function foto(id) {
-  id = id.replace(/@.*/, '');
-  if (fotos.has(id)) return fotos.get(id); if (!P) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.semTex = true; setup(r); r.shadowMap.enabled = false; const s = new THREE.Scene(), l = new THREE.DirectionalLight(0xffe2b8, 3.4), l2 = new THREE.DirectionalLight(0x9db8e8, 1); l.position.set(-2, 3, 3); l2.position.set(3, 1, -2); s.add(l, l2, new THREE.HemisphereLight(0xfff0dc, 0x9a6a44, 1.9)); P = { r, s, c: new THREE.PerspectiveCamera(24, 1, .05, 40) }; }
+  id = id.replace(/@.*/, ''); if (fotos.has(id)) return fotos.get(id); estudio();
   const [t, k] = id.split(':'), g = new THREE.Group(), m = (geo, x = 0, y = 0, s = 1, rx = 0, ry = Math.PI / 2, rz = 0) => { const q = new THREE.Mesh(geo, CHARMAT); geo.computeBoundingBox(); const b = geo.boundingBox.getCenter(new THREE.Vector3()), o = new THREE.Group(); q.position.copy(b).negate(); o.add(q); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.position.set(x, y, 0); g.add(o); }; let w = 300, h = 190, d = 1.35;
   if (t === 'w' || t === 'i') { const [, , sk] = id.split(':'), lg = t === 'w' && !k.startsWith('rev'); const jq = k.startsWith('jaqueta_'); m(jq ? jaqGeo(k.slice(8)) : t === 'w' ? weaponGeo(k, sk) : itemGeo(k.replace(/-\d$/, '')), 0, 0, 1, jq ? .08 : t === 'i' ? .2 : 0, jq ? Math.PI + .3 : t === 'i' ? .5 : Math.PI / 2, lg ? .62 : t === 'w' ? .55 : jq ? 0 : .2); w = h = 220; d = lg || jq ? 2.3 : t === 'w' ? .95 : .72; }
   else if (t === 'char') { w = 220; h = 300; const r = new Rig(k, CHARS[k].hat); for (let i = 0; i < 30; i++) r.update(.03, { speed: 0, weapon: null }); r.group.position.y = -.98; r.group.rotation.y = Math.PI + .35; g.add(r.group); d = 5.1; }
@@ -168,7 +170,7 @@ function passo(dt) {
   musicas(dt); audio.tick(dt); W.update(cam.position); W.vidros?.update(dt); sombra(); claridade(dt); if (maq && jogo?.t < 0) { if (++maq.n % 20 !== 1 && maq.n > 3) { R.shadowMap.needsUpdate = false; R.clear(); R.render(maq.S, maq.cam); return; } R.shadowMap.needsUpdate = true; R.clear(); R.render(S, cam); R.clear(); R.render(maq.S, maq.cam); return; } pos.comeca(); R.clear(); R.render(S, cam); if (jogo && F.visible) { Q.copy(cam.quaternion).invert(); LF.sun.position.copy(sd).applyQuaternion(Q); LF.hemi.position.set(0, 1, 0).applyQuaternion(Q); MUNDO.value.copy(cam.matrixWorld); LF.sun.position.multiplyScalar(2).add(LF.sun.target.position); R.shadowMap.needsUpdate = LF.sun.castShadow; camF.fov = 58 + (settings.camera.fov1 - 75) * .25; camF.updateProjectionMatrix(); const gl = R.getContext(); gl.depthRange(0, .02); R.render(F, camF); gl.depthRange(0, 1); MUNDO.value.identity(); R.shadowMap.needsUpdate = false; } pos.fim(cam, sd, L.sun.color, chuva);
 }
 (async () => {
-  menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; const mais = () => menu.loading('Selando os cavalos', .02 + ++n / (MODEL_FILES.length + 32) * .28); await Promise.all([loadAssets(MODEL_FILES, './assets/', mais), texturas('./assets/tex/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, mais)]);
+  menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; const mais = () => menu.loading('Selando os cavalos', .02 + ++n / (MODEL_FILES.length + 32) * .28); await Promise.all([loadAssets(MODEL_FILES, './assets/', mais), texturas('./assets/tex/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, mais), carregaCorpo(R, './assets/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, PMG, mais).then(() => carregaCorpo(estudio(), './assets/', 512, 4, PMF))]);
   for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); await document.fonts?.load('30px Bevan').catch(() => 0); papel = new Papel(W, fotoMapa()); papel.texturas().forEach(t => R.initTexture(t)); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); await R.compileAsync?.(S, cam).catch(() => 0); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
   W.vidros = new Vidros(S, W.vidroL || [], W.skyU); areia = new Areia(S, W, fx, audio); areia.qualidade(G.qualidade); moveis.G = W.moveisL || []; carregaMoveis(R, './assets/', q === 'alto' ? 512 : 256, q === 'alto' ? 8 : 2).catch(e => console.warn('móveis', e));
   if (TESTE) { globalThis.J = { moveis, get espelho() { return espelho; }, comecar, encerrar, menu, account, audio, R, get med() { return med; }, zera() { med = { n: 0, cpu: 0, max: 0 }; }, gi, S, F, L, passo, prontoo: 1 }; }

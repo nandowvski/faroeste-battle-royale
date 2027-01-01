@@ -4,17 +4,22 @@ import { GI, giU } from './gi.js';
 export const rimU = { value: new THREE.Color(0xffc890) }, sunU = { value: new THREE.Vector3(0, 1, 0) };
 export function rim(m, k = .35) { m.onBeforeCompile = s => { s.uniforms.rimC = rimU; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimC;').replace('#include <opaque_fragment>', `{ vec3 vN=normalize(vNormal); float f=1.-clamp(dot(vN,normalize(vViewPosition)),0.,1.); f=f*f*f; outgoingLight+=rimC*f*${k.toFixed(2)}*(.35+.65*clamp(vN.y*.5+.5,0.,1.))*diffuseColor.rgb*2.2; }\n#include <opaque_fragment>`); }; return m; }
 // superfície por vértice, no alfa da cor: 1 metal, 3 madeira, 4 couro, 5 pano, 6 pele, 8 cabelo e crina, 9 pelo de cavalo, 10 feltro, 11 pena, 0 e 7 liso. A textura fica presa à peça (espaço do modelo) e o metal reflete céu, chão e sol da cena.
+// foto: peça com textura própria (assets/corpo.img): cor e relevo vêm da camada vU.z; a cor do vértice vira tinta
+export const PMG = { a: { value: null }, b: { value: null } }, PMF = { a: { value: null }, b: { value: null } };
 const neutra = { value: null }, SUPF = `
+  bool foto=vU.z>.5; vec3 fB=vec3(.5);
+  if(foto){ vec3 uC=vec3(vU.xy,floor(vU.z-.5)); diffuseColor.rgb*=texture(ga,uC).rgb*2.; fB=texture(gb,uC).rgb; }
   int sk=0;
   #ifdef USE_COLOR_ALPHA
   sk=int((1.-vColor.a)*12.75+.5);
   #endif
-  vec3 oN=normalize(vON), oB=vec3(0.); float oL=.5; bool fio=sk==8||sk==9||sk==11, tex3=sk>0&&sk!=6&&sk!=7;
-  if(tex3){ vec3 w=pow(abs(oN),vec3(4.)); w/=w.x+w.y+w.z; float cam=sk==1?10.:sk==3||fio?4.:sk==4?8.:9.; vec2 e=sk==1?vec2(3.2):sk==3?vec2(1.35,6.5):sk==4?vec2(5.2):sk==8?vec2(1.7,13.):sk==9?vec2(5.,17.):sk==11?vec2(3.,16.):sk==10?vec2(9.):vec2(5.5);
+  vec3 oN=normalize(vON), oB=vec3(0.); float oL=.5; bool fio=sk==8||sk==9||sk==11, tex3=!foto&&sk>0&&sk!=6&&sk!=7;
+  if(tex3){ vec3 w=pow(abs(oN),vec3(4.)); w/=w.x+w.y+w.z; float cam=sk==1?10.:sk==3||fio?4.:sk==4?8.:9.; vec2 e=sk==1?vec2(3.2):sk==3?vec2(1.35,6.5):sk==4?vec2(5.2):sk==8?vec2(1.7,13.):sk==9?vec2(5.,17.):sk==11?vec2(3.,16.):sk==10?vec2(9.):vec2(9.5);
     vec3 a=texture(tex,vec3((fio?vOP.yz:vOP.zy)*e,cam)).rgb, b=texture(tex,vec3(vOP.zx*e+.37,cam)).rgb, c=texture(tex,vec3((sk==3||fio?vOP.yx:vOP.xy)*e+.71,cam)).rgb; oL=a.b*w.x+b.b*w.y+c.b*w.z; vec2 p=a.rg*2.-1., q=b.rg*2.-1., r=c.rg*2.-1.;
     oB=(fio?vec3(0.,p.x,-p.y):vec3(0.,-p.y,p.x))*w.x+vec3(-q.y,0.,q.x)*w.y+(sk==3||fio?vec3(-r.y,r.x,0.):vec3(r.x,-r.y,0.))*w.z; float v=(oL-.5)*(sk==3?1.1:sk==1?.35:sk==4?1.05:sk==8?1.5:sk==9?.34:sk==10?.42:.9); diffuseColor.rgb*=exp2(v*2.1); }
   float RGH=sk==1?.27+(.5-oL)*.34:sk==3?.40+(oL-.5)*.3:sk==4?.52-(oL-.5)*.5:sk==5?.93:sk==6?.47:sk==8?.46:sk==9?.55:sk==10?.96:sk==11?.6:sk==7?.16:.55;
-  if(sk==1){ float m=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)); diffuseColor.rgb*=mix(2.3,1.05,smoothstep(.05,.55,m)); diffuseColor.rgb=min(diffuseColor.rgb+.012,vec3(1.)); }`;
+  if(foto) RGH=fB.b;
+  else if(sk==1){ float m=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)); diffuseColor.rgb*=mix(2.3,1.05,smoothstep(.05,.55,m)); diffuseColor.rgb=min(diffuseColor.rgb+.012,vec3(1.)); }`;
 // luz do lugar: a mesma grade e o mesmo reflexo das construções (js/geo.js). mundo leva o espaço da câmera para o mundo nas mãos
 export const MUNDO = { value: new THREE.Matrix4() };
 const LUZC = `
@@ -24,7 +29,7 @@ const LUZC = `
     vec3 am=ambiente(R,r,ceu,ch,solC*3.,solD), giE=irradiance/max(vec3(.02),mix(ch,ceu,.5+.5*nW.y)), sE=clamp(giE,vec3(.04),vec3(1.5)); am*=1.-.35*smoothstep(.02,-.25,R.y);
     reflectedLight.indirectSpecular+=(noComodo(vWP)?comodo(vWP,R,r)*f:am*f*sE*(sk==1?1.15:mix(1.,.6,r)*.7));
     float bo=1.-nv, nl=dot(nW,solD); vec3 so=solV;
-    if(sk==6){ float b0=smoothstep(-.4,.1,nl)*(1.-smoothstep(.1,.65,nl)); reflectedLight.indirectDiffuse+=diffuseColor.rgb*(so*vec3(.050,.014,.007)*b0+irradiance*vec3(.10,.045,.03)*bo*bo); }
+    if(sk==6){ float b0=smoothstep(-.4,.1,nl)*(1.-smoothstep(.1,.65,nl)); reflectedLight.indirectDiffuse+=diffuseColor.rgb*(so*vec3(.040,.010,.005)*b0+irradiance*vec3(.07,.030,.02)*bo*bo); }
     else if(sk==5||sk==10||sk==4) reflectedLight.indirectDiffuse+=diffuseColor.rgb*irradiance*bo*bo*bo*(sk==10?.55:sk==4?.12:.38);
     else if(fio){ vec3 T=normalize(vOM*vec3(0.,1.,.25)); T=normalize(T-normal*dot(T,normal)); vec3 H=normalize(geometryViewDir+directionalLights[0].direction); float t1=dot(T,H), an=sqrt(max(0.,1.-t1*t1)); reflectedLight.directSpecular+=so*max(0.,dot(normal,directionalLights[0].direction)*.8+.2)*(pow(an,sk==9?28.:70.)*(sk==8?.055:.028)+pow(an,9.)*.006)*(.25+1.3*oL)*(diffuseColor.rgb*2.+.10); reflectedLight.indirectDiffuse+=diffuseColor.rgb*irradiance*bo*bo*bo*.35; }
     reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(7.)); }
@@ -35,9 +40,9 @@ const COM_GI = `irradiance=gi(irradiance,vWP,wn,nW,fora);
     for(int i=0;i<LN;i++){ vec3 d=lamps[i].xyz-vWP; float q=max(0.,1.-dot(d,d)/(lamps[i].w*lamps[i].w+.001)); L+=q*q*(.45+.55*max(dot(nW,normalize(d)),0.)); } reflectedLight.indirectDiffuse+=L*vec3(1.,.60,.26)*.8*fora*diffuseColor.rgb;
     #endif`;
 export function pele(s, R, frag = '') {
-  if (!neutra.value) { const t = neutra.value = new THREE.DataArrayTexture(new Uint8Array(64).fill(128), 1, 1, 16); t.needsUpdate = true; } const foto = R?.semTex; Object.assign(s.uniforms, { tex: foto ? neutra : TEX, mundo: foto ? { value: new THREE.Matrix4() } : MUNDO }); nevoa(s); if (foto) { s.uniforms.solC = solU.c; s.uniforms.solD = solU.d; } if (!foto) { Object.assign(s.uniforms, CUBO, { lamps: LAMPS }); giU(s); }
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 mundo; varying vec3 vOP, vON, vWP, vWN; varying mat3 vOM;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      vOP=position; vON=normal; { mat3 o=mat3(1.);
+  if (!neutra.value) { const t = neutra.value = new THREE.DataArrayTexture(new Uint8Array(64).fill(128), 1, 1, 16); t.needsUpdate = true; } const foto = R?.semTex, PG = foto ? PMF : PMG; for (const k of 'ab') PG[k].value ||= neutra.value; Object.assign(s.uniforms, { ga: PG.a, gb: PG.b, tex: foto ? neutra : TEX, mundo: foto ? { value: new THREE.Matrix4() } : MUNDO }); nevoa(s); if (foto) { s.uniforms.solC = solU.c; s.uniforms.solD = solU.d; } if (!foto) { Object.assign(s.uniforms, CUBO, { lamps: LAMPS }); giU(s); }
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aU; uniform mat4 mundo; varying vec3 vU, vOP, vON, vWP, vWN; varying mat3 vOM;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vU=aU; vOP=position; vON=normal; { mat3 o=mat3(1.);
       #ifdef USE_SKINNING
         o=mat3(skinMatrix);
       #endif
@@ -50,8 +55,8 @@ export function pele(s, R, frag = '') {
         p=instanceMatrix*p;
       #endif
       vWP=(mundo*modelMatrix*p).xyz; }`);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${foto ? '' : '#define LN ' + QL.lamps}\nuniform highp sampler2DArray tex; uniform mat4 mundo; uniform vec4 lamps[6]; varying vec3 vOP, vON, vWP, vWN; varying mat3 vOM; ${foto ? REFLEXO.replace('uniform samplerCube cubo;', '').replace(/bool noComodo[^\n]*/, 'bool noComodo(vec3 p){ return false; }').replace(/vec3 comodo[^\n]*/, 'vec3 comodo(vec3 p,vec3 R,float r){ return vec3(0.); }') : REFLEXO + GI}`).replace('#include <color_fragment>', '#include <color_fragment>\n' + SUPF + frag)
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if(tex3) normal=normalize(normal+vOM*oB*(sk==1?.05:sk==3?.4:sk==8?.7:sk==9?.16:sk==10?.22:sk==4?.42:.6));')
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${foto ? '' : '#define LN ' + QL.lamps}\nuniform highp sampler2DArray tex, ga, gb; uniform mat4 mundo; uniform vec4 lamps[6]; varying vec3 vU, vOP, vON, vWP, vWN; varying mat3 vOM; ${foto ? REFLEXO.replace('uniform samplerCube cubo;', '').replace(/bool noComodo[^\n]*/, 'bool noComodo(vec3 p){ return false; }').replace(/vec3 comodo[^\n]*/, 'vec3 comodo(vec3 p,vec3 R,float r){ return vec3(0.); }') : REFLEXO + GI}`).replace('#include <color_fragment>', '#include <color_fragment>\n' + SUPF + frag)
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if(foto){ vec3 q0=dFdx(-vViewPosition), q1=dFdy(-vViewPosition); vec2 s0=dFdx(vU.xy), s1=dFdy(vU.xy); vec3 a=cross(q1,normal), b=cross(normal,q0), T=a*s0.x+b*s1.x, B=a*s0.y+b*s1.y; float d=max(dot(T,T),dot(B,B)); vec2 n=fB.rg*2.-1.; normal=normalize(normal+(T*n.x-B*n.y)*(d==0.?0.:inversesqrt(d))); }\n if(tex3) normal=normalize(normal+vOM*oB*(sk==1?.05:sk==3?.4:sk==8?.7:sk==9?.16:sk==10?.22:sk==4?.42:.6));')
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(RGH,.06,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=sk==1?1.:0.;').replace('#include <lights_fragment_begin>', LUZ0).replace('#include <lights_fragment_end>', LUZC.replace('LUZ_GI', foto ? '' : COM_GI) + '\n#include <lights_fragment_end>');
 }
 export const solU = { c: { value: new THREE.Color(1, .85, .65) }, d: { value: new THREE.Vector3(.5, .6, .6).normalize() } };

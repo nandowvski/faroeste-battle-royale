@@ -6,16 +6,16 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 const EIXO = V(...DEDOS[4].d).normalize().cross(V(...DEDOS[4].n).normalize()).negate().normalize(), X = V(1, 0, 0), Y = V(0, 1, 0), t1 = Q(), t2 = Q(), a1 = V(), a2 = V(), a3 = V(), a4 = V();
 // mão em cada peça: [punho, giro, dedos (indicador, médio, anelar, mínimo, polegar)]. Gerado por tools/pegadas.mjs
 const PEGA = {
-  rev: [[0.067,0.006,0.069], [-0.2,0.5,0], [[0.42,0.85,0.55],[0.18,1.621,1.102,0],[1.02,1.173,0.765,0],[0.78,0.897,0.585,0],[0.666,-0.199,0.8,0.441,0.512]]],
-  revE: [[0.098,0.009,0.014], [-0.34,0.85,0.1], [[0,0,1.102,0],[0,0,1.102,0],[0.72,0.828,0.54,0],[0.69,0.793,0.518,0],[-0.426,-0.478,-0.78,0.061,1.187]]],
-  winchester: [[0.067,0.055,0.118], [-0.38,0.5,0.1], [[0.42,0.75,0.45],[0,0,0,0],[0.09,1.483,0.967,0],[0.78,0.897,0.585,0],[-0.152,-0.272,0.787,-0.065,0.631]]],
-  escopeta: [[0.067,0.051,0.135], [-0.38,0.5,0.1], [[0.42,0.75,0.45],[0,0,1.102,0],[0,0,0,0],[0.75,0.862,0.563,0],[-0.087,-0.263,0.8,-0.009,0.53]]],
-  fuste: [[0.051,-0.013,-0.205], [0.1,0.72,-1.3], [[0,0,1.102,0],[0.45,1.173,0.765,0],[0.9,1.035,0.675,0],[1.02,1.173,0.765,0],[0.42,-0.12,0.064,0.674,1.102]]],
-  fusteEsc: [[0.051,-0.008,-0.158], [0.1,0.72,-1.3], [[0.06,0.069,1.102,0],[0.36,1,0.652,0],[0.78,0.897,0.585,0],[0.9,1.035,0.675,0],[0.584,-0.285,-0.203,1.006,0.871]]],
-  cantil: [[0.153,-0.061,0.067], [0,0.35,0.1], [[0.36,0.414,0.27,0],[0.42,0.483,0.315,0],[0.48,0.552,0.36,0],[0.63,0.724,0.473,0],[-0.019,0.118,-0.8,-0.094,0.559]]],
-  bandagem: [[0.12,-0.003,0.052], [0,0.25,0], [[0.6,0.69,0.45,0],[0.6,0.69,0.45,0],[0.6,0.69,0.45,0],[0.6,0.69,0.45,0],[-0.126,-0.099,0.239,0.461,0.107]]],
-  dinamite: [[0.099,-0.03,0.054], [0,0.35,0], [[0.48,0.552,0.36,0],[0.51,0.586,0.383,0],[0.42,0.483,0.315,0],[0.42,0.483,0.315,0],[0.442,1.074,0.693,1.009,-0.096]]],
-  bife: [[0.127,-0.021,0.08], [0.05,0.5,-1.4], [[0.54,1.276,1.102,0],[0.12,0.138,1.102,0],[0.06,0.069,0.045,0],[0.06,0.069,0.045,0],[-0.116,0.074,0.585,0.536,0.651]]],
+  rev: [[0.067,0.011,0.071], [-0.399,0.385,0.005], [[-0.1,1.293,0.03,-0.13],[1.448,0.304,1.05,0.007],[1.221,0.081,0.867,-0.008],[0.745,0.195,0.156,0.061],[-0.267,-0.269,-0.388,0.086,-0.106]]],
+  revE: [[0.09,-0.042,0.013], [-0.312,1.182,-0.001], [[1.27,0.304,0.466,-0.011],[0.882,0.724,0.571,0.003],[0.703,0.776,0.598,0.104],[1.233,1.7,1.05,-0.125],[0.9,0.551,-0.9,-0.1,-0.136]]],
+  winchester: [[0.046,0.017,0.094], [-0.42,0.309,-0.373], [[-0.1,0.383,0.877,0.13],[-0.03,1.73,1.08,0],[-0.1,1.669,1.041,-0.062],[-0.1,1.367,1.05,-0.128],[0.537,0.411,0.711,1.011,1.093]]],
+  escopeta: [[0.051,0.058,0.127], [-0.571,0.346,-0.385], [[-0.1,1.148,0.03,-0.113],[-0.1,0.097,1.05,0.108],[1.5,0.876,0.343,0.022],[1.5,0.916,0.06,-0.065],[0.471,0.261,0.721,0.826,0.628]]],
+  fuste: [[0.072,0.013,-0.195], [-0.076,0.921,-1.318], [[0.203,1.107,0.768,-0.003],[1.041,1.134,0.03,-0.034],[1.5,0.597,0.269,0.128],[1.5,0.657,0.03,-0.02],[0.8,0.029,0.221,1.1,1.2]]],
+  fusteEsc: [[0.074,0.003,-0.162], [0.008,0.892,-1.375], [[-0.058,0.981,0.66,-0.083],[0.694,0.934,0.199,0.004],[1.183,0.318,0.236,-0.022],[1.45,0.145,0.142,-0.02],[0.781,-0.162,-0.004,1.1,1.186]]],
+  cantil: [[0.135,-0.054,0.071], [-0.015,0.272,-0.036], [[0.633,0.214,0.205,-0.041],[0.759,0.162,0.139,0.002],[0.906,0.05,0.03,-0.023],[1.433,0.63,0.4,0.005],[0.203,-0.6,-0.9,0.699,0.819]]],
+  bandagem: [[0.085,0,0.055], [-0.103,0.255,-0.026], [[1.062,0.05,0.191,-0.017],[0.964,0.092,0.54,0.005],[0.807,0.216,0.211,-0.008],[1.018,0.842,0.519,-0.079],[-0.09,-0.181,-0.86,0.651,0.663]]],
+  dinamite: [[0.116,-0.03,0.048], [0,0.35,0], [[1.475,1.011,0.721,0.004],[0.99,0.104,0.692,0.016],[0.945,0.08,0.05,-0.134],[1.368,0.346,0.214,0.078],[-0.25,1.294,-0.157,0.551,-0.15]]],
+  bife: [[0.127,-0.018,0.08], [0.05,0.5,-1.4], [[0.28,1.244,0.82,-0.007],[-0.009,0.309,0.35,-0.048],[0.077,0.08,0.05,0.09],[0.172,0.08,0.05,0.073],[0.089,0.324,0.844,0.889,0.333]]],
 };
 
 // gestos soltos
@@ -31,13 +31,15 @@ const G = {
 };
 const cores = new Map(), cor = (m, g) => { const k = m + '|' + g; if (cores.has(k)) return cores.get(k); const L = []; for (const q of models.get(m) || []) if (q.g === g) for (let i = 0; i < q.n; i += 3) L.push([q.c[i * 4], q.c[i * 4 + 1], q.c[i * 4 + 2]]); L.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]); const c = L.length ? L[L.length * .7 | 0].map(v => v / 65535) : null; cores.set(k, c); return c; };
 const geos = new Map();
+// cor da pele de cada personagem (linear), a mesma do rosto
+export const PELE = { cowboy: [.50, .30, .205], xerife: [.48, .285, .195], foradalei: [.42, .235, .15], cowgirl: [.56, .35, .255] };
 // braços do personagem: pele, luva, manga e jaqueta com as cores do modelo dele
 function braco(ch, jq) {
-  const k = ch + '|' + jq; if (geos.has(k)) return geos.get(k); const pele = cor(ch, 'bracos') || [.6, .35, .22], luva = cor(ch, 'luvas'), curta = !jq && cor(ch, 'dobra'), manga = cor(jq ? 'jq_' + jq : ch, 'manga') || [.3, .2, .15], pu = !jq && cor(ch, 'punho') || manga.map(v => v * .72), L = [], esc = manga.map(v => Math.min(1, v * 1.1));
-  for (const g of models.get('mao1p')) { const n = g.g, c = n === 'mao' ? !luva && pele : n === 'pontas' ? luva && pele : n === 'luva' ? luva : n === 'manga' ? !curta && esc : n === 'punho' ? !curta && pu : n === 'botao' ? !curta && [.7, .6, .42] : n === 'curta' ? curta && esc : n === 'dobra' ? curta : null; if (c) L.push([g, c, jq && jq !== 'guarda_po' && !['mao', 'pontas', 'luva'].includes(n) && n !== 'botao' ? 175 * 257 : 0]); }
-  const n = L.reduce((s, [g]) => s + g.n, 0), P = new Float32Array(n * 6), N = new Int8Array(n * 8), C = new Uint16Array(n * 8), SI = new Uint8Array(n * 8), SW = new Uint8Array(n * 8); let o = 0;
-  for (const s of [1, -1]) for (const [g, c, al] of L) { for (let i = 0; i < g.n; i++) { const j = s > 0 ? i : i - i % 3 + 2 - i % 3, q = o + i; for (let a = 0; a < 3; a++) { const f = a ? 1 : s; P[q * 3 + a] = g.p[j * 3 + a] / 8000 * f; N[q * 4 + a] = g.nr[j * 4 + a] * f; C[q * 4 + a] = Math.min(65535, g.c[j * 4 + a] * c[a]); } C[q * 4 + 3] = al || g.c[j * 4 + 3]; for (let a = 0; a < 4; a++) { SW[q * 4 + a] = g.sw ? g.sw[j * 4 + a] : a ? 0 : 255; SI[q * 4 + a] = (g.si ? g.si[j * 4 + a] : 0) + (s > 0 ? 1 : 18); } } o += g.n; }
-  const B = new THREE.BufferGeometry(), A = (a, b, c, d) => B.setAttribute(a, new THREE.BufferAttribute(b, c, d)); A('position', P, 3); A('normal', N, 4, true); A('color', C, 4, true); A('skinIndex', SI, 4); A('skinWeight', SW, 4, true); geos.set(k, B); return B;
+  const k = ch + '|' + jq; if (geos.has(k)) return geos.get(k); const pele = PELE[ch] || PELE.cowboy, luva = cor(ch, 'luvas'), curta = !jq && cor(ch, 'dobra'), manga = cor(jq ? 'jq_' + jq : ch, 'manga') || [.3, .2, .15], pu = !jq && cor(ch, 'punho') || manga.map(v => v * .72), L = [], esc = manga.map(v => Math.min(1, v * 1.1));
+  for (const g of models.get('mao1p')) { const n = g.g, c = n === 'mao' ? !luva && pele : n === 'luva' || n === 'canoluva' ? luva : n === 'manga' ? !curta && esc : n === 'punho' ? !curta && pu : n === 'botao' ? !curta && [.7, .6, .42] : n === 'curta' ? curta && esc : n === 'dobra' ? curta : null; if (c) L.push([g, c, jq && jq !== 'guarda_po' && !['mao', 'canoluva', 'luva'].includes(n) && n !== 'botao' ? 175 * 257 : 0]); }
+  const n = L.reduce((s, [g]) => s + g.n, 0), P = new Float32Array(n * 6), N = new Int8Array(n * 8), C = new Uint16Array(n * 8), U = new Float32Array(n * 6), SI = new Uint8Array(n * 8), SW = new Uint8Array(n * 8); let o = 0;
+  for (const s of [1, -1]) for (const [g, c, al] of L) { for (let i = 0; i < g.n; i++) { const j = s > 0 ? i : i - i % 3 + 2 - i % 3, q = o + i; for (let a = 0; a < 3; a++) { const f = a ? 1 : s; P[q * 3 + a] = g.p[j * 3 + a] / g.e * f; N[q * 4 + a] = g.nr[j * 4 + a] * f; C[q * 4 + a] = Math.min(65535, g.c[j * 4 + a] * c[a]); } C[q * 4 + 3] = al || g.c[j * 4 + 3]; if (g.u) { U[q * 3] = g.u[j * 2] / 65535; U[q * 3 + 1] = g.u[j * 2 + 1] / 65535; U[q * 3 + 2] = g.l; } for (let a = 0; a < 4; a++) { SW[q * 4 + a] = g.sw ? g.sw[j * 4 + a] : a ? 0 : 255; SI[q * 4 + a] = (g.si ? g.si[j * 4 + a] : 0) + (s > 0 ? 1 : 18); } } o += g.n; }
+  const B = new THREE.BufferGeometry(), A = (a, b, c, d) => B.setAttribute(a, new THREE.BufferAttribute(b, c, d)); A('position', P, 3); A('normal', N, 4, true); A('color', C, 4, true); A('aU', U, 3); A('skinIndex', SI, 4); A('skinWeight', SW, 4, true); geos.set(k, B); return B;
 }
 // ossos: 0 raiz; de cada lado: antebraço, mão e 5 dedos de 3 juntas
 const OSSOS = [[-1, 0, 0, 0]]; for (const s of [1, -1]) { const b = OSSOS.length; OSSOS.push([0, 0, 0, 0], [0, 0, 0, 0]); for (const d of DEDOS) { const u = V(...d.d).normalize(); OSSOS.push([b + 1, d.o[0] * s, d.o[1], d.o[2]]); for (let j = 0; j < 2; j++) OSSOS.push([OSSOS.length - 1, u.x * d.l[j] * s, u.y * d.l[j], u.z * d.l[j]]); } }
@@ -91,7 +93,7 @@ export class Maos {
     // ---- arma na mão ----
     const wt = p.wt, rv = wt === 'rev', esc = wt === 'escopeta', ar = this.arma, tr = ar.k; ar.troca(p.weapon, wt, p.skin); if (tr !== ar.k) this.tr = 0; const mag = PENTE[wt], rec = k === 'reload', tem = rec ? act.tem ?? 0 : mag, n = rec ? clamp(act.n ?? mag - tem, 1, rv ? 6 : esc ? 2 : 30) : 0, C = rec ? recarga(wt, u, n) : null, io = C ? C.io : 0;
     let lev = 0; if (k === 'cycle' && !rv && !esc) lev = pico(.2, .4, .46, .68, u); if (C?.al !== undefined) lev = C.al; const ads = s.ads * (1 - io);
-    if (rv) P.set(.165, -.165, -.50); else if (esc) P.set(.165, -.18, -.50); else P.set(.165, -.18, -.50); qe(0, rv ? .05 : .035, 0, R); L.set(0, rv ? -.0865 : esc ? -.092 : -.0975, rv ? -.48 : -.41); P.lerp(L, ads); R.slerp(t1.identity(), ads); P.x += bx; P.y += by; R.multiply(qe(this.sy * 1.2 * solto, -this.sx * 1.3 * solto, -this.sx * 1.1 * solto + sen(ph * .5) * .02 * bw, t2));
+    if (rv) P.set(.165, -.165, -.50); else if (esc) P.set(.165, -.18, -.50); else P.set(.165, -.18, -.50); qe(0, rv ? .05 : .035, 0, R); L.set(0, rv ? -.0748 : esc ? -.0775 : -.0842, rv ? -.48 : -.41); P.lerp(L, ads); R.slerp(t1.set(rv ? -.0025 : esc ? -.0008 : .0047, 0, 0, 1), ads); P.x += bx; P.y += by; R.multiply(qe(this.sy * 1.2 * solto, -this.sx * 1.3 * solto, -this.sx * 1.1 * solto + sen(ph * .5) * .02 * bw, t2));
     if (s.run > .01) { const r = s.run * (1 - ads); P.lerp(rv ? L.set(.19 + bx * 1.6, -.235 + by * 1.8, -.46) : L.set(.04 + bx * 1.6, -.2 + by * 1.8, -.40), r); R.slerp(rv ? qe(.75 + sen(ph) * .05, .2, .1, t2) : qe(.1 + sen(ph) * .03, .95, .22, t2), r); }
     // coice: sobe e recua na hora e volta macio
     this.co = tiro ? 1 : damp(this.co || 0, 0, 9, dt); const c = Math.max(kick, this.co * .8), m = 1 - s.ads * .55; R.multiply(qe(c * (rv ? .34 : esc ? .2 : .13) * m, c * .02, c * (rv ? .06 : .03) * m, t2)); P.add(L.set(0, c * (rv ? .016 : .008) * m, c * (rv ? .045 : esc ? .06 : .045)));
@@ -118,7 +120,7 @@ export class Maos {
     else if (k === 'bate') { const g = Math.abs(sen(u * Math.PI * 3)), e = pico(0, .12, .88, 1, u); this.mao(1, L.set(-.24, -.5, -.2).lerp(H.set(-.17, -.36 + g * .17, -.56), e), qe(-.2, -.1, 1.35, LR), G.aberta, S2, 'bate', dt); }
     else if (k === 'empina') this.mao(1, L.set(-.1, -.27, -.46), qe(.1, -.5, .5, LR), G.punho, S2, 'redea', dt);
     else if (!rv) { const e = this.em(esc ? 'fusteEsc' : 'fuste', -1, P, R, L, LR); this.mao(1, L, LR, e, [-.34, -.46, .0], 'fuste' + ar.k, dt); }
-    else if (s.ads > .3 && !p.ride && !giro) { const e = this.em('revE', -1, P, R, L, LR); this.mao(1, L, LR, e, S2, 'dupla', dt); }
+    
     else fora(1); fecha();
   }
   // onde a arma fica em cada fase da recarga
