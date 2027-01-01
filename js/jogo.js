@@ -123,7 +123,7 @@ export class Jogo {
   }
   ev_fogo(d, boca) {
     const a = this.atores[d.i]; if (!a) return; const w = WEAPONS[a.arma], b = boca || this.boca(a), x = b.x, y = b.y, z = b.z, D = V2.set(d.f[0] - x, d.f[1] - y, d.f[2] - z), L = D.length() || 1; D.divideScalar(L); a.kick = 1; a.spin = w.type === 'rev' ? 0 : 1; a.tiroT = 1.6; if (a.rig) a.rig.flinch = Math.max(a.rig.flinch, 0);
-    const eu = a === this.camA, cd = Math.hypot(x - this.cam.x, z - this.cam.z); if (cd < 700) { this.fx.muzzle(x, y, z, D.x, D.y, D.z, w.long ? 1.15 : .9); if (d.m) for (const p of d.m) this.fx.tracer(x, y, z, p[0], p[1], p[2]); else this.fx.tracer(x, y, z, ...d.f); }
+    const eu = a === this.camA, cd = Math.hypot(x - this.cam.x, z - this.cam.z); if (cd < 700) { const du = eu ? .28 : .7; this.fx.muzzle(x, y, z, D.x, D.y, D.z, w.long ? 1.15 : .9, eu ? Math.min(.42, Math.max(.16, w.rate * (1 - this.buff(a, 'rate')) * .55)) : 0); if (d.m) for (const p of d.m) this.fx.tracer(x, y, z, p[0], p[1], p[2], true, du); else this.fx.tracer(x, y, z, ...d.f, true, du); }
     this.audio.tocar(SOM[w.type], eu ? {} : { x, y, z }); if (d.m && cd < 120) for (const p of d.m.slice(1)) if (p[3]) this.fx.impact(p[0], p[1], p[2], p[3]); if (d.k && cd < 260) { this.fx.impact(...d.f, d.k); this.audio.tocar(d.k === 'carne' ? 'carne' : d.k === 'madeira' ? 'madeira' : 'ricochete', { x: d.f[0], y: d.f[1], z: d.f[2] }); }
     if (!eu && this.camA) { const px = this.cam.x - x, pz = this.cam.z - z, py = this.cam.y - y, u = clamp(px * D.x + py * D.y + pz * D.z, 0, L), e = Math.hypot(px - D.x * u, py - D.y * u, pz - D.z * u); if (e < 2.2 && u > 6) this.audio.tocar('ricochete', { x: x + D.x * u, y: y + D.y * u, z: z + D.z * u, vol: .7, tom: 1.5 }); }
   }
