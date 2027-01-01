@@ -106,11 +106,11 @@ export class World {
       const side = (q, f, flip) => { for (let i = 0; i <= n; i++) { const [x, y] = f(i); vert(base + q * m1 + i, x, y, st > 1 ? 14 : 4); } for (let i = 0; i < n; i++) { const [x0, y0] = f(i), [x1, y1] = f(i + 1), a = y0 * m1 + x0, b = y1 * m1 + x1, c = base + q * m1 + i, d = c + 1; flip ? I.push(a, c, b, b, c, d) : I.push(a, b, c, b, d, c); } };
       side(0, i => [i, 0], 0); side(1, i => [i, n], 1); side(2, i => [0, i], 1); side(3, i => [n, i], 0);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); g.setIndex(I); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, TMAT); m.matrixAutoUpdate = false; m.receiveShadow = true; this.group.add(m); return m;
+      const m = new THREE.Mesh(g, TMAT); m.renderOrder = 1; m.matrixAutoUpdate = false; m.receiveShadow = true; this.group.add(m); return m;
     };
     // o mapa inteiro, bem simples e um pouco abaixo, para nunca faltar chão no horizonte
     { const st = 8, q = N / st, P = new Float32Array((q + 1) ** 2 * 3), Q = new Int8Array((q + 1) ** 2 * 4), K_ = new Uint16Array((q + 1) ** 2 * 4), I = []; for (let j = 0; j <= q; j++) for (let i = 0; i <= q; i++) { const k = j * (q + 1) + i, o = j * st * V + i * st; let y = 1e9; for (let a = -st; a <= st; a += 2) for (let b = -st; b <= st; b += 2) y = Math.min(y, at(i * st + a, j * st + b)); P.set([i * st * CELL - HALF, y - 3, j * st * CELL - HALF], k * 3); for (let a = 0; a < 4; a++) { Q[k * 4 + a] = NV[o * 4 + a]; K_[k * 4 + a] = CV[o * 4 + a]; } if (i < q && j < q) I.push(k, k + q + 1, k + 1, k + q + 2, k + 1, k + q + 1); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K_, 4, true)); g.setIndex(I); const m = this.fundo = new THREE.Mesh(g, TMAT); m.matrixAutoUpdate = false; m.frustumCulled = false; this.group.add(m); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K_, 4, true)); g.setIndex(I); const m = this.fundo = new THREE.Mesh(g, TMAT); m.renderOrder = 1; m.matrixAutoUpdate = false; m.frustumCulled = false; this.group.add(m); }
     for (let cj = 0; cj < C; cj++) for (let ci = 0; ci < C; ci++) this.chunks.push({ x: (ci + .5) * per * CELL - HALF, z: (cj + .5) * per * CELL - HALF, near: mesh(ci, cj, 1), far: mesh(ci, cj, 5) });
   }
   // estradas, ruas e sombra de contato das construções, pintadas numa textura só
@@ -136,7 +136,7 @@ export class World {
   vitrais(s) {
     const g = s.gv.build(), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true })); m.matrixAutoUpdate = false; if (!s.raios.length) return m;
     const P = [], C = [], v = new THREE.Vector3(), o = s.builds[0], M = new THREE.Matrix4().makeRotationY(o.k * Math.PI / 2).setPosition(o.x, o.y - .45, o.z); for (const [a, b, d, e, cor, i, f] of s.raios) { const L = lin(cor); for (const [p, k] of [[a, i], [b, i], [d, f], [a, i], [d, f], [e, f]]) { v.set(...p).applyMatrix4(M); P.push(v.x, v.y, v.z); C.push(L[0] * k, L[1] * k, L[2] * k); } }
-    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const l = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); l.matrixAutoUpdate = false; return juntos(m, l);
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const l = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false })); l.matrixAutoUpdate = false; return juntos(m, l);
   }
   signMesh(list) {
     if (!this.signMat) {
@@ -234,7 +234,7 @@ export class World {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('fundo', new THREE.Float32BufferAttribute(F, 1)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); this.group.add(new THREE.Mesh(g, mat));
   }
   lakes() { // água: ondas miúdas, reflexo do céu mais forte de longe, brilho do sol e beira rasa transparente com espuma
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false }); mat.onBeforeCompile = s => { nevoa(s); const U = this.skyU; Object.assign(s.uniforms, { det: DET, tA: TEMPO, cT: U.top, cM: U.mid, cL: U.low });
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }); mat.onBeforeCompile = s => { nevoa(s); const U = this.skyU; Object.assign(s.uniforms, { det: DET, tA: TEMPO, cT: U.top, cM: U.mid, cL: U.low });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float fundo; varying float vF; varying vec3 vA;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=fundo; vA=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D det; uniform float tA; uniform vec3 cT,cM,cL; varying float vF; varying vec3 vA; float agua(vec2 p){ return texture2D(det,p*.031+vec2(tA*.006,tA*.011)).g+texture2D(det,p*.083-vec2(tA*.017,tA*.009)).g*.55+texture2D(det,p*.23+vec2(tA*.02,-tA*.028)).b*.22; }`)
         .replace('#include <opaque_fragment>', `{ vec3 V=cameraPosition-vA; float D=length(V); V/=D; float e=.12+D*.004, h=agua(vA.xz), f=1./(1.+D*.012); vec3 n=normalize(vec3((h-agua(vA.xz+vec2(e,0.)))*1.1*f,e*2.6,(h-agua(vA.xz+vec2(0.,e)))*1.1*f)); vec3 r=reflect(-V,n); r.y=abs(r.y);
@@ -245,7 +245,7 @@ export class World {
     this.riverMesh(mat); for (const l of LAKES) { const g = new THREE.RingGeometry(.01, l.r * 1.13, 40, 12).rotateX(-Math.PI / 2), p = g.attributes.position, F = []; for (let i = 0; i < p.count; i++) F.push(l.level - this.height(l.x + p.getX(i), l.z + p.getZ(i))); g.setAttribute('fundo', new THREE.Float32BufferAttribute(F, 1)); const m = new THREE.Mesh(g, mat); m.position.set(l.x, l.level, l.z); this.group.add(m); } }
   sky() { // céu pintado: três faixas de cor, sol com halo e nuvens que andam, iluminadas do lado do sol
     this.skyU = { top: { value: new THREE.Color(0x3f8fd2) }, mid: { value: new THREE.Color(0x8cc3e6) }, low: { value: new THREE.Color(0xd6c4bf) }, sol: SOL, solc: SOLC, t: TEMPO, det: DET, nuv: { value: new THREE.Color(0x8d96a8) }, fecha: { value: 0 }, brilho: { value: 1 }, raio: { value: 0 } };
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d; uniform vec3 top,mid,low,sol,solc,nuv; uniform float t,fecha,brilho,raio; uniform sampler2D det;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.9999999;}', fragmentShader: `varying vec3 d; uniform vec3 top,mid,low,sol,solc,nuv; uniform float t,fecha,brilho,raio; uniform sampler2D det;
       float N(vec2 p){ return texture2D(det,p).g*.50+texture2D(det,p*2.3+vec2(t*.0007,.3)).g*.27+texture2D(det,p*5.7+.6).g*.15+texture2D(det,p*13.1).g*.08; }
       void main(){ vec3 v=normalize(d); float h=v.y, s=max(dot(v,sol),0.); vec3 c=mix(low,mid,smoothstep(-.02,.15,h)); c=mix(c,top,smoothstep(.08,.62,h)); float claro=1.-fecha;
         c+=solc*(pow(s,5.)*.13+pow(s,40.)*.30)*claro*(1.-h*.35); c+=solc*(smoothstep(.99955,.99972,s)*26.+pow(s,900.)*2.2)*claro*brilho;
@@ -255,7 +255,7 @@ export class World {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));
-    dome.renderOrder = -2; dome.frustumCulled = false; this.skyG = new THREE.Group(); this.skyG.add(dome); this.scene.add(this.skyG);
+    dome.renderOrder = 2; dome.frustumCulled = false; this.skyG = new THREE.Group(); this.skyG.add(dome); this.scene.add(this.skyG);
   }
   // quanto capim cresce em cada ponto (0 a 1)
   verde(x, z) { const o = this.height(x + 2, z) - this.height(x - 2, z), u = this.height(x, z + 2) - this.height(x, z - 2); if (o * o + u * u > 1.6) return 0; const j = clamp(Math.round((z + HALF) / CELL), 0, N) * (N + 1) + clamp(Math.round((x + HALF) / CELL), 0, N); return clamp(smooth(.34, .66, noise(x / 45 + 7, z / 45)) * (.45 + .75 * noise(x / 7, z / 7)) + (this.rd2[j] < 60 ? smooth(58, 26, riverDist(x, z)) * .75 : 0), 0, 1); }

@@ -1,7 +1,7 @@
 // Montagem dos modelos esculpidos: personagem + chapéu + jaqueta + acessórios, armas, itens e cavalos.
 import { THREE } from './geo.js';
 import { merge, models } from './assets.js';
-import { CHARMAT } from './render.js';
+import { CHAROSSO, SOMBRAOSSO } from './render.js';
 import { WEAPONS } from './data.js';
 export const HB = [[-1, 0, .95, 0], [0, 0, .12, 0], [1, 0, .2, 0], [2, 0, .3, 0], [2, .2, .2, 0], [4, 0, -.29, 0], [5, 0, -.26, 0], [2, -.2, .2, 0], [7, 0, -.29, 0], [8, 0, -.26, 0], [0, .095, -.03, 0], [10, 0, -.44, 0], [11, 0, -.42, 0], [0, -.095, -.03, 0], [13, 0, -.44, 0], [14, 0, -.42, 0]];
 export const QB = [[-1, 0, 1.2, 0], [0, 0, .18, -.52], [1, 0, .56, -.42], [0, 0, .16, .72], [0, .13, -.12, -.5], [4, 0, -.46, 0], [5, 0, -.42, 0], [0, -.13, -.12, -.5], [7, 0, -.46, 0], [8, 0, -.42, 0], [0, .14, -.06, .52], [10, 0, -.5, .04], [11, 0, -.44, .05], [0, -.14, -.06, .52], [13, 0, -.5, .04], [14, 0, -.44, .05], [2, 0, -.288, -.245], [2, 0, -.329, -.422], [2, .0565, .119, -.0015], [2, -.0565, .119, -.0015], [3, 0, -.24, .19], [20, 0, -.26, .025], [1, 0, .42, -.05]]; // 16 queixo, 17 beiço, 18-19 orelhas, 20-21 cauda, 22 crina
@@ -37,4 +37,4 @@ export function skeleton(def) {
   const bones = def.map(([p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; }); def.forEach(([p], i) => { if (p >= 0) bones[p].add(bones[i]); });
   bones[0].updateMatrixWorld(true); return { bones, inv: bones.map(b => b.matrixWorld.clone().invert()) };
 }
-export function skinned(geo, def, mat = CHARMAT) { const s = skeleton(def), m = new THREE.SkinnedMesh(geo, mat); m.add(s.bones[0]); m.bind(new THREE.Skeleton(s.bones, s.inv), new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; return m; }
+export function skinned(geo, def, mat = CHAROSSO) { const s = skeleton(def), m = new THREE.SkinnedMesh(geo, mat); m.add(s.bones[0]); m.bind(new THREE.Skeleton(s.bones, s.inv), new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; m.customDepthMaterial = SOMBRAOSSO; return m; }

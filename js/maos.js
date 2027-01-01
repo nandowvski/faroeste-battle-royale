@@ -1,6 +1,6 @@
 // Mãos e armas em primeira pessoa: dedos de verdade, recarga bala a bala, saque, mira, coice e itens.
 // Tudo no espaço da câmera (x direita, y cima, -z frente). A mão esquerda é a direita espelhada.
-import { THREE } from './geo.js'; import { CHARMAT } from './render.js'; import { clamp, damp, lerp, smooth } from './util.js'; import { SEG } from './data.js'; import { models } from './assets.js';
+import { THREE } from './geo.js'; import { MAOMAT, MAOOSSO } from './render.js'; import { clamp, damp, lerp, smooth } from './util.js'; import { SEG } from './data.js'; import { models } from './assets.js';
 import { itemGeo, skinned } from './models.js'; import { DEDOS } from './dedos.js'; import { ArmaViva, PENTE, pico, recarga } from './armas.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), qe = (x, y, z, q = Q()) => q.setFromEuler(E.set(x, y, z)), M4 = new THREE.Matrix4(), sen = Math.sin, cos = Math.cos;
 const EIXO = V(...DEDOS[4].d).normalize().cross(V(...DEDOS[4].n).normalize()).negate().normalize(), X = V(1, 0, 0), Y = V(0, 1, 0), t1 = Q(), t2 = Q(), a1 = V(), a2 = V(), a3 = V(), a4 = V();
@@ -49,7 +49,7 @@ const PINCA = ponta(G.pinca, 0).add(ponta(G.pinca, 4)).multiplyScalar(.5);
 
 export class Maos {
   constructor(char, hat, { jacket = '' } = {}) {
-    this.group = new THREE.Group(); this.mesh = skinned(braco(char, jacket.split('-')[0]), OSSOS); this.mesh.castShadow = false; this.group.add(this.mesh); this.held = new THREE.Mesh(itemGeo('cantil'), CHARMAT); this.held.visible = false; this.held.frustumCulled = false; this.group.add(this.held); this.arma = new ArmaViva(this.group, false);
+    this.group = new THREE.Group(); this.mesh = skinned(braco(char, jacket.split('-')[0]), OSSOS, MAOOSSO); this.mesh.castShadow = false; this.group.add(this.mesh); this.held = new THREE.Mesh(itemGeo('cantil'), MAOMAT); this.held.visible = false; this.held.frustumCulled = false; this.group.add(this.held); this.arma = new ArmaViva(this.group, false, MAOOSSO);
     this.t = 0; this.ph = 0; this.b = { ads: 0, run: 0, down: 0 }; this.gp = V(.2, -.5, -.3); this.gq = Q(); this.H = [1, -1].map(s => ({ s, p: V(s * .3, -.6, -.2), q: Q(), ip: V(), iq: Q(), d: G.solta.map(a => [...a]), k: '', an: V(s * .36, -.44, .04) })); this.primeiro = true; this.kA = 0; this.rolo = 0;
   }
   // põe a mão: P e R no espaço da câmera; R já no lado certo; ped: gesto; an: de onde vem o cotovelo; k: troca de gesto (suaviza)

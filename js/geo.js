@@ -177,6 +177,7 @@ function paint(m, terrain) {
         { vec3 wn=normalize(vWN), L=vec3(0.); for(int i=0;i<LN;i++){ vec3 d=lamps[i].xyz-vWP; float q=max(0.,1.-dot(d,d)/(lamps[i].w*lamps[i].w+.001)); L+=q*q*(.45+.55*max(dot(wn,normalize(d)),0.)); } reflectedLight.indirectDiffuse+=L*vec3(1.,.62,.27)*.72*diffuseColor.rgb; }`.replace('LN', QL.lamps));
   }; m.customProgramCacheKey = () => (terrain ? 't' : 'p') + QL.lamps; return m;
 }
-export const MAT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), false);
+// o que é desenhado em cópias usa um material irmão: trocar de tipo no mesmo material obriga o three a refazer as contas do programa a cada quadro
+export const MAT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), false), MATI = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), false);
 export const TMAT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), true);
 export { THREE };

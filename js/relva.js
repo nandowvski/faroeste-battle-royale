@@ -1,5 +1,5 @@
 // Capim, moitas baixas e pedrinhas: ladrilhos de 8 m sorteados uma vez e guardados; o vento e o sumiço ao longe são da placa de vídeo.
-import { G, THREE, MAT, TEMPO, nevoa } from './geo.js';
+import { G, THREE, MATI, TEMPO, nevoa } from './geo.js';
 import { rng, noise, smooth } from './util.js';
 const T = 8, FUNDO = [.36, .20, .065], PONTA = [.95, .62, .22];
 function tufo(seed, n, seg, larg) { // folhas curvas, escuras no pé e douradas na ponta
@@ -21,7 +21,7 @@ export class Relva {
     };
     const faz = (g, n, m) => { const q = new THREE.InstancedMesh(g, m, n); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.frustumCulled = false; q.count = 0; q.receiveShadow = true; q.castShadow = false; W.group.add(q); return q; };
     this.perto = faz(tufo(3, 16, 3, .016), 2600, mat); this.longe = faz(tufo(5, 7, 1, .034), 7000, mat);
-    const r = rng(6), pg = new G(r); pg.jit = .12; for (let i = 0; i < 6; i++) { const a = i * 1.7, d = i * .17; pg.rock(Math.cos(a) * d, -.03, Math.sin(a) * d, r.range(.05, .14), r.range(.05, .1), r.range(.05, .12), r.pick([0xa86a45, 0xb98058, 0x8f5a40]), 6); } this.pedras = faz(pg.build(), 900, MAT);
+    const r = rng(6), pg = new G(r); pg.jit = .12; for (let i = 0; i < 6; i++) { const a = i * 1.7, d = i * .17; pg.rock(Math.cos(a) * d, -.03, Math.sin(a) * d, r.range(.05, .14), r.range(.05, .1), r.range(.05, .12), r.pick([0xa86a45, 0xb98058, 0x8f5a40]), 6); } this.pedras = faz(pg.build(), 900, MATI);
   }
   ladrilho(i, j) {
     const W = this.W, r = rng(i * 7349 + j * 1931 + 77), A = [], B = [], C = [], x0 = i * T, z0 = j * T; const m = (L, x, z, s, sy, y) => { const a = r() * 6.283, c = Math.cos(a) * s, e = Math.sin(a) * s; L.push(c, 0, -e, 0, 0, sy, 0, 0, e, 0, c, 0, x, y, z, 1); };

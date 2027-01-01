@@ -1,7 +1,7 @@
 // Pássaros: bandos pequenos planando baixo. Tudo sai da semente e do relógio da partida, então todo mundo vê os mesmos.
 import { THREE } from './geo.js';
 import { HALF } from './world.js';
-import { CHARMAT } from './render.js';
+import { CHARCOPIA, SOMBRACOPIA } from './render.js';
 import { clamp, lerp, TAU } from './util.js';
 const CEL = 130, MAX = 48, RAIO = .72, VOLTA = 150; // célula do mapa (m), pássaros na tela, tamanho do alvo, segundos até outro ocupar o lugar
 const h1 = (a, b, c, s) => { let h = Math.imul(a + 7919, 374761393) ^ Math.imul(b + 104729, 668265263) ^ Math.imul(c + 31, 2246822519) ^ Math.imul(s | 0, 3266489917); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -31,7 +31,7 @@ function asa(s, mao) {
 // asa: rajadas de batida (desce forte e aberta, sobe dobrada no punho) e planeio com a asa em V aberto. A força entra e sai macia.
 const bate = (t, a, b) => { const g = clamp((Math.sin(t * .33 + a) - .05) * 5, 0, 1), k = g * g * (3 - 2 * g), w = t * 9.5 + b, s = Math.sin(w + Math.sin(w) * .35), pl = .13 + Math.sin(t * 1.7 + b) * .035; return { bat: pl * (1 - k) + (s * .6 + .1) * k, mao: (-.1 + Math.sin(t * 2.3 + b) * .03) * (1 - k) + (Math.sin(w - 1.15) * .5 - .22) * k, sob: -Math.cos(w) * .035 * k }; };
 export class Aves {
-  constructor(j) { this.j = j; this.s = j.cfg.seed; this.mortas = new Map(); this.caindo = []; this.L = []; this.m = [corpo(), asa(1, 0), asa(-1, 0), asa(1, 1), asa(-1, 1)].map(g => { const m = new THREE.InstancedMesh(g, CHARMAT, MAX); m.frustumCulled = false; m.count = 0; j.S.add(m); return m; }); }
+  constructor(j) { this.j = j; this.s = j.cfg.seed; this.mortas = new Map(); this.caindo = []; this.L = []; this.m = [corpo(), asa(1, 0), asa(-1, 0), asa(1, 1), asa(-1, 1)].map(g => { const m = new THREE.InstancedMesh(g, CHARCOPIA, MAX); m.frustumCulled = false; m.customDepthMaterial = SOMBRACOPIA; m.count = 0; j.S.add(m); return m; }); }
   destruir() { for (const m of this.m) { this.j.S.remove(m); m.geometry.dispose(); m.dispose(); } }
   // onde está o pássaro `id` no instante t
   onde(id, t) {

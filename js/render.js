@@ -1,5 +1,7 @@
 // Luz e materiais: sombra suave, contraluz quente, tom de fim de tarde.
 import { THREE, MAT, TEX } from './geo.js';
+// parede virada para o outro lado já não recebe sol: nem procura a sombra ali (são umas 25 leituras de textura por ponto)
+{ const k = 'lights_fragment_begin', c = THREE.ShaderChunk; c[k] = c[k].replace(/\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap/, '( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0. ) ? getShadow( directionalShadowMap'); }
 export const rimU = { value: new THREE.Color(0xffc890) }, sunU = { value: new THREE.Vector3(0, 1, 0) };
 export function rim(m, k = .35) { m.onBeforeCompile = s => { s.uniforms.rimC = rimU; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimC;').replace('#include <opaque_fragment>', `{ vec3 vN=normalize(vNormal); float f=1.-clamp(dot(vN,normalize(vViewPosition)),0.,1.); f=f*f*f; outgoingLight+=rimC*f*${k.toFixed(2)}*(.35+.65*clamp(vN.y*.5+.5,0.,1.))*diffuseColor.rgb*2.2; }\n#include <opaque_fragment>`); }; return m; }
 // superfície por vértice, no alfa da cor: 1 metal, 3 madeira, 4 couro, 5 pano, 6 pele, 8 cabelo e crina, 9 pelo de cavalo, 10 feltro, 11 pena, 0 e 7 liso. A textura fica presa à peça (espaço do modelo) e o metal reflete céu, chão e sol da cena.
@@ -38,7 +40,9 @@ function superficie(m) {
       #endif`);
   }; m.customProgramCacheKey = () => 'superficie'; return m;
 }
-export const CHARMAT = superficie(rim(new THREE.MeshLambertMaterial({ vertexColors: true }), .5));
+// um material por tipo de desenho (peça solta, com ossos, em cópias, e os dois da primeira pessoa): assim nenhum troca de programa no meio do quadro
+const novo = () => superficie(rim(new THREE.MeshLambertMaterial({ vertexColors: true }), .5));
+export const CHARMAT = novo(), CHAROSSO = novo(), CHARCOPIA = novo(), MAOMAT = novo(), MAOOSSO = novo(), SOMBRAOSSO = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), SOMBRACOPIA = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 export function lights(scene, size = 2048, range = 60) {
   const hemi = new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.75), sun = new THREE.DirectionalLight(0xffd9a4, 3.3), fill = new THREE.DirectionalLight(0x9db8e8, .35); fill.position.set(60, 40, -80); scene.add(hemi, sun, sun.target, fill); sun.castShadow = true; sun.shadow.mapSize.set(size, size); Object.assign(sun.shadow.camera, { left: -range, right: range, top: range, bottom: -range, near: 1, far: 420 }); sun.shadow.normalBias = range / size * 1.6; sun.shadow.bias = -.0003; sun.shadow.radius = 3; return { hemi, sun, fill };
 }
