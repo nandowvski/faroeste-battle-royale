@@ -1,4 +1,6 @@
 // Matemática e aleatoriedade com semente (todos os jogadores geram o mesmo mapa).
+// a versão do navegador aceita qualquer número de valores e cria lixo a cada chamada; são milhares por quadro
+Math.hypot = (a, b = 0, c = 0) => Math.sqrt(a * a + b * b + c * c);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

@@ -8,13 +8,16 @@ export const QB = [[-1, 0, 1.2, 0], [0, 0, .18, -.52], [1, 0, .56, -.42], [0, 0,
 export const MODEL_FILES = ['p_cowboy.bin', 'p_xerife.bin', 'p_foradalei.bin', 'p_cowgirl.bin', 'p_jaqueta.bin', 'p_roupas.bin', 'cavalos.bin', 'itens.bin', 'armas.bin', 'maos.bin'];
 export const COATS = { baio: 'Baio', preto: 'Preto', branco: 'Branco', pampa: 'Pampa' };
 const cache = new Map(), memo = (k, f) => { let g = cache.get(k); if (!g) cache.set(k, g = f()); return g; };
+const roupas = new Map(); let vez = 0; // combinações de roupa: as que ninguém veste há tempo saem da memória
+export function usaRoupa(g, n) { const r = roupas.get(g); if (r) { r.n += n; r.v = ++vez; } }
 const ARMS = new Set(['manga', 'dobra', 'punho', 'bracos', 'luvas']);
 export function charGeo(id, hat, jacket = '', fp = false, gear = '', lod = 0) {
   hat = hat && hat.replace(/-\d$/, '');
-  const l = lod ? '_1' : ''; return memo(`c${id}|${hat}|${jacket}|${fp}|${gear}|${lod}`, () => {
+  const l = lod ? '_1' : '', ch = `c${id}|${hat}|${jacket}|${fp}|${gear}|${lod}`, tem = cache.get(ch); if (tem) { roupas.get(tem).v = ++vez; return tem; } if (roupas.size > 260) { const L = [...roupas].filter(x => !x[1].n).sort((a, b) => a[1].v - b[1].v).slice(0, 60); for (const [g, r] of L) { roupas.delete(g); cache.delete(r.ch); g.dispose(); } }
+  const nova = memo(ch, () => {
     const keep = g => { if (fp) return ARMS.has(g.g) && !(jacket && (g.g === 'manga' || g.g === 'dobra')); if (g.t === 'bandoleira' && !gear.includes('b') && id !== 'foradalei') return false; if (jacket && (g.t === 'casaco' || g.t === 'gola' || g.g === 'manga' || g.g === 'dobra')) return false; return true; };
     const P = [{ m: id + l, keep }]; if (jacket) P.push({ m: 'jq_' + jacket + l, keep: g => !fp || g.g === 'manga' }); if (hat && !fp) P.push({ m: 'hat_' + hat + l, at: [0, 1.772, .004], bone: 3 }); return merge(P);
-  });
+  }); roupas.set(nova, { n: 0, v: ++vez, ch }); return nova;
 }
 export const horseGeo = (id, lod = 0) => memo('h' + id + lod, () => merge([{ m: 'cav_' + id + (lod ? '_1' : '') }]));
 const comPele = (m, s) => s && models.has(m + '_' + s) ? m + '_' + s : m;
@@ -37,4 +40,4 @@ export function skeleton(def) {
   const bones = def.map(([p, x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; }); def.forEach(([p], i) => { if (p >= 0) bones[p].add(bones[i]); });
   bones[0].updateMatrixWorld(true); return { bones, inv: bones.map(b => b.matrixWorld.clone().invert()) };
 }
-export function skinned(geo, def, mat = CHAROSSO) { const s = skeleton(def), m = new THREE.SkinnedMesh(geo, mat); m.add(s.bones[0]); m.bind(new THREE.Skeleton(s.bones, s.inv), new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; m.customDepthMaterial = SOMBRAOSSO; return m; }
+export function skinned(geo, def, mat = CHAROSSO) { const s = skeleton(def), m = new THREE.SkinnedMesh(geo, mat); m.add(s.bones[0]); m.bind(new THREE.Skeleton(s.bones, s.inv), new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; m.customDepthMaterial = SOMBRAOSSO; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); return m; }

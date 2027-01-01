@@ -16,7 +16,7 @@ import { initMenu } from './menu.js';
 import { initHud } from './hud.js';
 import { account, semente as sementeDe } from './account.js';
 import { CHARS } from './data.js';
-import { Jogo, geoItem } from './jogo.js';
+import { Jogo } from './jogo.js'; import { Aquece } from './aquece.js'; import { abreTudo } from './assets.js';
 import { Jogador } from './jogador.js';
 import { Rede } from './rede.js';
 import { clamp, damp, lerp, smooth } from './util.js';
@@ -89,7 +89,7 @@ let maq = null, saiT = 0;
 function fechaAbertura() { if (maq) { maq.soltar(); maq = null; ab.classList.add('sai'); document.body.classList.remove('abrindo'); saiT = performance.now(); } else if (performance.now() - saiT > 600) ab.hidden = true; }
 function abertura() {
   const t = jogo.t, c = ab.firstChild, eq = jogo.explorar ? 1 : jogo.tamEq;
-  if (ab.hidden || !maq) { ab.hidden = false; document.body.classList.add('abrindo'); ab.classList.remove('sai'); if (!maq) { maq = new Maquete(W); const V = new Map(); for (const l of jogo.loot.values()) V.set([l.it.t, l.it.id, l.it.skin].join(), l.it); maq.itens = [...V.values()]; } const d = Math.min(devicePixelRatio || 1, 2); c.width = innerWidth * d; c.height = innerHeight * d; ab.querySelector('.t b').textContent = eq > 1 ? 'SUA EQUIPE COMEÇA AQUI' : 'VOCÊ COMEÇA AQUI'; ab.querySelector('.t span').textContent = eq > 1 ? [jogo.eu, ...jogo.aliados(jogo.eu)].map(a => a.nome).join('  ·  ') : 'O lugar é sorteado. Ninguém vê onde os outros estão.'; }
+  if (ab.hidden || !maq) { ab.hidden = false; document.body.classList.add('abrindo'); ab.classList.remove('sai'); if (!maq) { maq = new Maquete(W); maq.fila = jogo.aquecer(); } const d = Math.min(devicePixelRatio || 1, 2); c.width = innerWidth * d; c.height = innerHeight * d; ab.querySelector('.t b').textContent = eq > 1 ? 'SUA EQUIPE COMEÇA AQUI' : 'VOCÊ COMEÇA AQUI'; ab.querySelector('.t span').textContent = eq > 1 ? [jogo.eu, ...jogo.aliados(jogo.eu)].map(a => a.nome).join('  ·  ') : 'O lugar é sorteado. Ninguém vê onde os outros estão.'; }
   const u = smooth(-6.6, -.7, t); maq.mover(u, t, jogo.eu, innerWidth / innerHeight); papel.abertura(c, t, jogo.eu, u, maq);
   const n = Math.ceil(-t), e = ab.querySelector('.c b'); if (e._n !== n) { e._n = n; e.textContent = n; if (n <= 3) audio.tocar('contagem'); }
 }
@@ -130,10 +130,10 @@ const menu = initMenu({
 function iniciar(op) { if (!rede?.host || !pronto) return; if (op.bots === 'amigos' && rede.pares.size < 1) return menu.toast('Falta pelo menos um amigo na sala.'); const cfg = { tipo: op.tipo, modo: op.modo, jogadores: op.jogadores, bots: op.bots, dif: op.dif, ctrl: op.ctrl, cam: 'fp', seed: semente(), humanos: [{ peer: rede.id, ...cara() }, ...[...rede.pares].map(([id, p]) => ({ peer: id, ...p.p }))] }; rede.comecar(cfg); comecar({ ...cfg, eu: rede.id }, rede); }
 
 // ---------- laço ----------
-let ant = performance.now(), enviar = 0, fps = 60, tempo = 0, med = { n: 0, cpu: 0, max: 0 }, lento = 0, bordaT = 0, dentroCasa = false;
+let ant = performance.now(), enviar = 0, fps = 60, tempo = 0, med = { n: 0, cpu: 0, max: 0 }, lento = 0, bordaT = 0, hudT = 0, dentroCasa = false;
 // sem limite de FPS: o processador prepara um quadro enquanto a placa desenha o anterior. "folga" é quanto ele espera depois que a placa terminou
 // (negativa: começa antes de ela terminar). Ela encolhe quando a placa fica parada e cresce devagar quando sobra fila, então o mouse é lido o mais tarde possível sem perder FPS
-const diag = new Diag(R, S); let regra = 0, mq = 16;
+const diag = new Diag(R, S), aq = new Aquece(R, S, cam, pos); let regra = 0, mq = 16;
 const canal = new MessageChannel(), gl2 = R.getContext(); let fila = [], folga = 0, acabou = 0, ritmo = 5, confere = 0;
 const livre = () => jogo && jogo.t >= 0 && !pausado && !G.limiteFps && !document.hidden && !menu.tela() && (!TESTE || TESTE === 'livre'), agenda = () => { if (livre()) canal.port2.postMessage(0); else requestAnimationFrame(quadro); };
 const pronta = q => gl2.getSyncParameter(q.s, gl2.SYNC_STATUS) === gl2.SIGNALED;
@@ -145,20 +145,22 @@ canal.port1.onmessage = () => {
 };
 if (TESTE) globalThis.LACO = () => ({ folga, ritmo, fila: fila.length });
 function quadro(agora) {
-  agenda(); if (!pronto) return; const lim = G.limiteFps, e = agora - ant; if (lim > 0 && e < 1000 / lim - .4) return; ant = lim > 0 ? agora - (e < 2000 / lim ? e % (1000 / lim) : 0) : agora; let dt = Math.min(e / 1000, .1); if (e > 0) { mq = damp(mq, Math.min(e, 250), 3, dt); fps = 1000 / mq; } const c0 = performance.now(); passo(dt); const c = performance.now() - c0; med.n++; med.cpu += c; med.max = Math.max(med.max, c); diag.quadro(e, c, regra - c0, folga);
+  agenda(); if (!pronto) return; const lim = G.limiteFps, e = agora - ant; if (lim > 0 && e < 1000 / lim - .4) return; ant = lim > 0 ? agora - (e < 2000 / lim ? e % (1000 / lim) : 0) : agora; let dt = Math.min(e / 1000, .1); if (e > 0) { mq = damp(mq, Math.min(e, 250), 3, dt); fps = 1000 / mq; } const c0 = performance.now(); passo(dt); const c = performance.now() - c0; med.n++; med.cpu += c; med.max = Math.max(med.max, c); diag.quadro(e, c, regra - c0, folga, pausado || document.hidden ? null : jogo?.t);
   // se a placa não dá conta, baixa a resolução aos poucos em vez de travar
   if (jogo && !pausado && !TESTE && (!lim || lim > 60)) { lento = fps < 55 ? lento + dt : Math.max(0, lento - dt * 2); if (lento > 4 && auto > .65) { auto -= .12; lento = 0; qualidade(); } }
 }
 function passo(dt) {
   tempo += dt; TEMPO.value = tempo; R.info.reset(); if (jogo) {
-    const d = pausado ? 0 : dt; if (d) { M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(M4); jg.update(d); if (!jogo) return; jogo.update(d, cam.position, fr); } if (jogo.t < 0) abertura(); else if (!ab.hidden) fechaAbertura(); jg.camera(Math.max(d, 1e-4)); hud.update(jg.estado(fps), d); if (jg.abreMapa) papel.atualizar(jg.s, d);
+    const d = pausado ? 0 : dt; if (d) { M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(M4); jg.update(d); if (!jogo) return; jogo.update(d, cam.position, fr); } if (jogo.t < 0) abertura(); else if (!ab.hidden) fechaAbertura(); jg.camera(Math.max(d, 1e-4)); if ((hudT += d) >= .0045 || !d) { hud.update(jg.estado(fps), hudT); hudT = 0; } /* a tela de 200 Hz não mostra mais que isso */ if (jg.abreMapa) papel.atualizar(jg.s, d);
     if (rede && !rede.morta && (enviar += dt) > .05) { enviar = 0; if (jg.duelo?.par) jogo.duelistas({ k: 'dx', d: jogo.meu() }, rede.id); if (rede.host) { for (const a of jogo.atores) if (a.peer && a !== jogo.eu) rede.para(a.peer, { k: 'st', d: jogo.retrato(a) }, true); } else rede.paraHost({ k: 'eu', i: jogo.eu.id, d: jogo.meu() }, true); }
     const p = cam.position, z = jogo.z, longe = p.z > 3000, bd = z && !longe ? Math.hypot(p.x - z.x, p.z - z.z) - z.r : -1e9, in_ = bd > 0 && jogo.t > 0; chuva = damp(chuva, in_ ? 1 : 0, 1.6, d || 1e-4); if (chuva < .002) chuva = 0; luz(LUZ.dia, LUZ.chuva, chuva); fx.zone(longe || jogo.t < 0 ? null : z, p, in_, d, W, audio); if (fx.clarao) { L.hemi.intensity += fx.clarao * 2.6; } W.skyU.raio.value = fx.clarao;
     if ((bordaT += d) > .25) { bordaT = 0; const q = { x: p.x, y: p.y - 1, z: p.z }; dentroCasa = longe || W.ceiling(q, 1.2) < p.y + 6; } audio.ouvinte(p.x, p.y, p.z, cam.rotation.y); const v = jogo.eu.cav !== null ? jogo.cavalos[jogo.eu.cav].vel : 0; audio.ambiente({ vento: longe ? .1 : .4 + chuva * .3, galope: clamp((v - 4) / 10, 0, 1), interior: dentroCasa, noite: 0, chuva: in_ ? 1 : clamp(1 + bd / 240, 0, 1), dentro: in_, cx: z?.x || 0, cz: z?.z || 0 }); if (in_ && jogo.vivo(jogo.eu) && Math.random() < d * 5) audio.tocar('pingo', { vol: .35 }); if (longe && chuva) chuva = 0; fx.update(d, p, W, audio);
   } else { quadroMenu(dt, tempo); fx.update(dt, cam.position, W, audio); chuva = 0; }
   audio.tick(dt); W.update(cam.position); sombra(); regra = performance.now(); if (!maq || !(jogo?.t < 0)) return cena(); // atrás do mapa da abertura a cena de verdade já vai sendo desenhada, e nada precisa carregar quando a partida começa
-  if (++maq.n % 20 === 1 || maq.n < 4) { R.shadowMap.needsUpdate = true; cena(); } else if (maq.itens?.length) geoItem(maq.itens.pop()); R.shadowMap.needsUpdate = false; R.setRenderTarget(null); R.clear(); R.render(maq.S, maq.cam);
+  if (++maq.n % 20 === 1 || maq.n < 4) { R.shadowMap.needsUpdate = true; cena(); } else if (maq.fila) esquenta(maq.fila, 3); R.shadowMap.needsUpdate = false; R.setRenderTarget(null); R.clear(); R.render(maq.S, maq.cam);
 }
+// enquanto o mapa da abertura passa, a placa recebe as pessoas, os cavalos e as armas da partida, um pouco por quadro
+function esquenta(fila, ms) { const t = performance.now(); do { const { value: v, done } = fila.next(); if (done) { maq.fila = null; return; } if (Array.isArray(v)) aq.desenha(v); else aq.pecas([v]); } while (performance.now() - t < ms); }
 function cena() {
   pos.comeca(); R.clear(); if (jogo && F.visible) { Q.copy(cam.quaternion).invert(); LF.sun.position.copy(sd).applyQuaternion(Q); LF.hemi.position.set(0, 1, 0).applyQuaternion(Q); const so = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = false; camF.fov = 58 + (settings.camera.fov1 - 75) * .25; camF.updateProjectionMatrix(); const gl = R.getContext(); gl.depthRange(0, .02); diag.parte('mãos'); pos.parte(F, camF); gl.depthRange(0, 1); R.shadowMap.needsUpdate = so; } diag.parte('sombra'); R.render(S, cam); diag.parte('fumaça'); pos.fumaca(fx, cam); diag.parte('acabamento'); pos.fim(cam, sd, L.sun.color, chuva); diag.fim();
 }
@@ -166,7 +168,7 @@ function cena() {
   menu.loading('Selando os cavalos', .02); audio.volumes(settings.audio); audio.musica('menu'); const q = G.qualidade; QL.lamps = q === 'alto' ? 6 : 3; await document.fonts?.load?.('20px Bevan').catch(() => 0); document.fonts?.load?.('700 20px BSC').catch(() => 0); let n = 0; const mais = () => menu.loading('Selando os cavalos', .02 + ++n / (MODEL_FILES.length + 12) * .28); await Promise.all([loadAssets(MODEL_FILES, './assets/', mais), texturas('./assets/tex/', q === 'alto' ? 1024 : 512, q === 'alto' ? 8 : 2, mais)]);
   for (const [t, p] of W.generate(q)) { menu.loading(t, .3 + p * .62); await new Promise(r => setTimeout(r)); } menu.loading('Desenhando o mapa', .94); await new Promise(r => setTimeout(r)); await document.fonts?.load('30px Bevan').catch(() => 0); papel = new Papel(W, fotoMapa()); papel.texturas().forEach(t => R.initTexture(t)); qualidade(); luz(LUZ.tarde); cenaMenu(); quadroMenu(.016, 0); W.update(cam.position); menu.loading('Abrindo o saloon', .97); await new Promise(r => setTimeout(r)); W.group.updateMatrixWorld(true); W.group.updateMatrixWorld = () => { }; /* o mundo não se mexe: não refaz mil posições por quadro */ fx.prepara();
   // um de cada tipo de desenho que só aparece no meio da partida, para a placa já deixar tudo pronto aqui
-  const am = new THREE.Group(), am2 = new THREE.Group(), gi = itemGeo('cantil'), cp = new THREE.InstancedMesh(gi, CHARCOPIA, 1); cp.castShadow = true; cp.customDepthMaterial = SOMBRACOPIA; cp.frustumCulled = false; am.add(new THREE.Mesh(gi, CHARMAT), cp); am2.add(new THREE.Mesh(gi, MAOMAT)); new ArmaViva(am2, false, MAOOSSO).troca('revolver', 'rev', ''); S.add(am); F.add(am2); for (const [c, k, alvo] of [[S, cam, pos.nivel ? pos.rt : null], [F, camF, pos.nivel ? pos.rt : null], [fx.nevoeiro, cam, pos.nivel ? pos.fum : null]]) { R.setRenderTarget(alvo); await R.compileAsync?.(c, k).catch(() => 0); } fx.wd.visible = true; R.shadowMap.needsUpdate = true; if (pos.nivel > 1) pos.roda(pos.mRaio, pos.g1); cena(); S.remove(am); F.remove(am2); R.setRenderTarget(null); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
-  if (TESTE) { globalThis.J = { pos, qualidade, F, fx, diag, comecar, encerrar, menu, account, audio, R, get med() { return med; }, zera() { med = { n: 0, cpu: 0, max: 0 }; }, passo, prontoo: 1 }; }
+  const am = new THREE.Group(), am2 = new THREE.Group(), gi = itemGeo('cantil'), cp = new THREE.InstancedMesh(gi, CHARCOPIA, 1); cp.castShadow = true; cp.customDepthMaterial = SOMBRACOPIA; cp.frustumCulled = false; am.add(new THREE.Mesh(gi, CHARMAT), cp); am2.add(new THREE.Mesh(gi, MAOMAT)); new ArmaViva(am2, false, MAOOSSO).troca('revolver', 'rev', ''); S.add(am); F.add(am2); for (const [c, k, alvo] of [[S, cam, pos.nivel ? pos.rt : null], [F, camF, pos.nivel ? pos.rt : null], [fx.nevoeiro, cam, pos.nivel ? pos.fum : null]]) { R.setRenderTarget(alvo); await R.compileAsync?.(c, k).catch(() => 0); } abreTudo(); if (TESTE !== '1') await aq.mundo(W.group, p => menu.loading('Abrindo o saloon', .97 + p * .03)); fx.wd.visible = true; R.shadowMap.needsUpdate = true; if (pos.nivel > 1) pos.roda(pos.mRaio, pos.g1); cena(); S.remove(am); F.remove(am2); R.setRenderTarget(null); pronto = true; for (const [i, c] of esperaFoto.splice(0)) if (c.isConnected) prever(i, c); ant = performance.now(); menu.loading(null);
+  if (TESTE) { globalThis.J = { aq, pos, qualidade, F, fx, diag, comecar, encerrar, menu, account, audio, R, get med() { return med; }, zera() { med = { n: 0, cpu: 0, max: 0 }; }, passo, prontoo: 1 }; }
 })().catch(e => { console.error(e); menu.loading('Não deu para carregar o jogo. Recarregue a página.', .5); });
 requestAnimationFrame(quadro);

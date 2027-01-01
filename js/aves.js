@@ -29,14 +29,14 @@ function asa(s, mao) {
   return malha(T);
 }
 // asa: rajadas de batida (desce forte e aberta, sobe dobrada no punho) e planeio com a asa em V aberto. A força entra e sai macia.
-const bate = (t, a, b) => { const g = clamp((Math.sin(t * .33 + a) - .05) * 5, 0, 1), k = g * g * (3 - 2 * g), w = t * 9.5 + b, s = Math.sin(w + Math.sin(w) * .35), pl = .13 + Math.sin(t * 1.7 + b) * .035; return { bat: pl * (1 - k) + (s * .6 + .1) * k, mao: (-.1 + Math.sin(t * 2.3 + b) * .03) * (1 - k) + (Math.sin(w - 1.15) * .5 - .22) * k, sob: -Math.cos(w) * .035 * k }; };
+const bate = (t, a, b, o) => { const g = clamp((Math.sin(t * .33 + a) - .05) * 5, 0, 1), k = g * g * (3 - 2 * g), w = t * 9.5 + b, s = Math.sin(w + Math.sin(w) * .35), pl = .13 + Math.sin(t * 1.7 + b) * .035; o.bat = pl * (1 - k) + (s * .6 + .1) * k; o.mao = (-.1 + Math.sin(t * 2.3 + b) * .03) * (1 - k) + (Math.sin(w - 1.15) * .5 - .22) * k; o.sob = -Math.cos(w) * .035 * k; return o; };
 export class Aves {
   constructor(j) { this.j = j; this.s = j.cfg.seed; this.mortas = new Map(); this.caindo = []; this.L = []; this.m = [corpo(), asa(1, 0), asa(-1, 0), asa(1, 1), asa(-1, 1)].map(g => { const m = new THREE.InstancedMesh(g, CHARCOPIA, MAX); m.frustumCulled = false; m.customDepthMaterial = SOMBRACOPIA; m.count = 0; j.S.add(m); return m; }); }
   destruir() { for (const m of this.m) { this.j.S.remove(m); m.geometry.dispose(); m.dispose(); } }
   // onde está o pássaro `id` no instante t
   onde(id, t) {
-    const [cx, cz, k] = id, q = n => h1(cx, cz, k * 0 + n, this.s), b = n => h1(cx, cz, k * 17 + n + 100, this.s), W = this.j.W, x0 = (cx + .2 + q(1) * .6) * CEL, z0 = (cz + .2 + q(2) * .6) * CEL, R = 22 + q(3) * 26 + (b(1) - .5) * 5, sg = q(4) < .5 ? 1 : -1, w = (6.5 + q(5) * 3) / R * sg, a = q(6) * TAU + w * t - sg * k * (3 + b(2) * 2.5) / R, x = x0 + Math.cos(a) * R, z = z0 + Math.sin(a) * R * .8;
-    const y = Math.max(W.height(x0, z0) + 9 + q(7) * 6, W.height(x, z) + 7.5) + Math.sin(t * .5 + b(3) * 9) * 1.1 + (b(4) - .5) * 2.4; return { x, y, z, yaw: Math.atan2(Math.sin(a) * sg, -Math.cos(a) * .8 * sg), rol: sg * (.34 + Math.sin(t * .4 + b(3) * 9) * .08), inc: Math.cos(t * .5 + b(3) * 9) * .09, ...bate(t, b(5) * 20, b(6) * 9) };
+    const [cx, cz, k] = id, W = this.j.W, ch = (cx + 64) * 65536 + (cz + 64) * 64 + k, F = this.fixo ||= new Map(); let f = F.get(ch); if (!f) { const q = n => h1(cx, cz, n, this.s), b = n => h1(cx, cz, k * 17 + n + 100, this.s), x0 = (cx + .2 + q(1) * .6) * CEL, z0 = (cz + .2 + q(2) * .6) * CEL, R = 22 + q(3) * 26 + (b(1) - .5) * 5, sg = q(4) < .5 ? 1 : -1; F.set(ch, f = { x0, z0, R, sg, w: (6.5 + q(5) * 3) / R * sg, a0: q(6) * TAU - sg * k * (3 + b(2) * 2.5) / R, y0: W.height(x0, z0) + 9 + q(7) * 6, b3: b(3) * 9, b4: (b(4) - .5) * 2.4, b5: b(5) * 20, b6: b(6) * 9, o: {} }); }
+    const { R, sg, b3, o } = f, a = f.a0 + f.w * t, x = f.x0 + Math.cos(a) * R, z = f.z0 + Math.sin(a) * R * .8; bate(t, f.b5, f.b6, o); o.x = x; o.y = Math.max(f.y0, W.height(x, z) + 7.5) + Math.sin(t * .5 + b3) * 1.1 + f.b4; o.z = z; o.yaw = Math.atan2(Math.sin(a) * sg, -Math.cos(a) * .8 * sg); o.rol = sg * (.34 + Math.sin(t * .4 + b3) * .08); o.inc = Math.cos(t * .5 + b3) * .09; return o;
   }
   viva(ch) { const m = this.mortas.get(ch); return m === undefined || this.j.t - m > VOLTA; }
   update(dt) {

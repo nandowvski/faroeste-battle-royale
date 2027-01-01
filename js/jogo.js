@@ -5,7 +5,7 @@ import { ARENA, HALF, SIZE, TOWNS } from './world.js';
 import { rota, coberto, livreProximo } from './rota.js';
 import { WEAPONS, AMMO, HATS, JACKETS, GEAR, BOTNAMES, CHARS, DIFS, RAR, doGear, comEfeito, pele, peleItem, armaRar, armaItem } from './data.js';
 import { Rig, HorseRig, meiaPassada } from './anim.js';
-import { itemGeo, weaponGeo, hatGeo, muzzle, COATS } from './models.js';
+import { itemGeo, weaponGeo, weaponName, weaponViva, hatGeo, muzzle, skinned, PECAS, COATS } from './models.js';
 import { CHARMAT } from './render.js';
 import { Zona, duracao } from './zona.js';
 import { Bots } from './bots.js';
@@ -254,12 +254,20 @@ export class Jogo {
     else if ((R.pisou || 0) !== (a.pis || 0)) { a.pis = R.pisou; if (a.passo > .3) toca = true; } else if (a.passo > meiaPassada(sp, a.cr) * 1.12) toca = true;
     if (!toca) return; a.passo = 0; const s = 1 - this.buff(a, 'sil'); this.audio.tocar(a.piso || 'passo_areia', eu ? { vol: (a.cr > .5 ? .25 : a.corre ? .6 : .5) * s } : { x: a.x, y: a.y, z: a.z, vol: (a.cr > .5 ? .3 : a.corre ? 1.25 : 1) * s }); if (a.piso !== 'passo_madeira' && a.corre) this.fx.dust(a.x, a.y, a.z, 1.1);
   }
+  veste(a) { a.rig = new Rig(a.char, a.hat, { jacket: a.jaqueta, gear: a.gear }); this.S.add(a.rig.group); }
+  // o que a placa precisa receber antes de a partida começar: cada tarefa monta uma pessoa, um cavalo ou uma peça e diz o que desenhar
+  *aquecer() {
+    for (const a of this.atores) { if (!a.rig) this.veste(a); const g = a.rig.group; for (const l of [0, 1]) { a.rig.setLod(l); g.visible = true; yield [g]; g.visible = false; } }
+    for (const h of this.cavalos) { if (!h.rig) { h.rig = new HorseRig(h.coat); this.S.add(h.rig.group); } const g = h.rig.group; for (const l of [0, 1]) { h.rig.setLod(l); g.visible = true; yield [g]; g.visible = false; } }
+    const V = new Map(), W = new Map(), poe = (id, sk) => W.set(weaponName(id, sk), [id, sk]); for (const l of this.loot.values()) { V.set([l.it.t, l.it.id, l.it.skin].join(), l.it); if (l.it.t === 'arma') poe(l.it.id, l.it.skin); } for (const a of this.atores) for (const [k, s] of [['revolver', a.skin], ['winchester', a.win], ['escopeta', a.esc]]) poe(k, s);
+    for (const it of V.values()) yield new THREE.Mesh(geoItem(it), CHARMAT); for (const [id, sk] of W.values()) { yield new THREE.Mesh(weaponGeo(id, sk, 0), CHARMAT); yield new THREE.Mesh(weaponGeo(id, sk, 1), CHARMAT); const v = skinned(weaponViva(id, sk), PECAS[WEAPONS[id].type]); yield v; v.skeleton.dispose(); }
+  }
   quadroAtor(a, dt, fr) {
     if (a !== this.eu && !(a.bot && this.host) && a.alvo) { const q = a.alvo, k = 14; if (Math.hypot(q.x - a.x, q.z - a.z) > 12) { a.x = q.x; a.y = q.y; a.z = q.z; } const ox = a.x, oz = a.z; a.x = damp(a.x, q.x, k, dt); a.y = damp(a.y, q.y, k, dt); a.z = damp(a.z, q.z, k, dt); a.yaw = dampAng(a.yaw, q.yaw, k, dt); a.pitch = damp(a.pitch, q.pitch, k, dt); if (dt > 0) { a.vx = damp(a.vx, (a.x - ox) / dt, 12, dt); a.vz = damp(a.vz, (a.z - oz) / dt, 12, dt); } }
     if (a.act && a !== this.eu) { a.act.t += dt; if (a.act.t >= a.act.d && a.act.k !== 'mapa') a.act = null; } a.kick = damp(a.kick, 0, 13, dt); if (a.spin < 1) a.spin = Math.min(1, a.spin + dt / .36); a.tiroT = Math.max(0, (a.tiroT || 0) - dt);
-    const m = a.corpo, p = m || a; if (m) { m.t += dt; if (m.t > 14 && a.rig) { this.S.remove(a.rig.group); a.rig = null; } } const d = Math.hypot(p.x - this.cam.x, p.z - this.cam.z), on = (this.vivo(a) || (m && m.t < 14)) && d < 270 && !(a === this.eu && this.primeira);
+    const m = a.corpo, p = m || a; if (m) { m.t += dt; if (m.t > 14 && a.rig) { this.S.remove(a.rig.group); a.rig.solta(); a.rig = null; } } const d = Math.hypot(p.x - this.cam.x, p.z - this.cam.z), on = (this.vivo(a) || (m && m.t < 14)) && d < 270 && !(a === this.eu && this.primeira);
     if (!on) { if (a.rig) a.rig.group.visible = false; return; }
-    if (!a.rig) { if (this.criou) return; this.criou = 1; a.rig = new Rig(a.char, a.hat, { jacket: a.jaqueta, gear: a.gear }); this.S.add(a.rig.group); }
+    if (!a.rig) { if (this.criou) return; this.criou = 1; this.veste(a); }
     const R = a.rig, h = a.cav !== null ? this.cavalos[a.cav] : null; R.setLod(d > 38 ? 1 : 0); const vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(p.x, p.y + 1.2, p.z), 1.6)); R.group.visible = vis; if (h) { const f = frente(h.yaw), k = a.gar ? -.52 : 0; const em = h.emp ? h.emp * .72 : 0, e = em + clamp(h.inc || 0, -.7, .7), c = Math.cos(e), s = Math.sin(e), tr = RIDE_Y * s + .55 * (1 - c) + k * -c + k; R.group.position.set(h.x + f[0] * (k - tr), h.y + RIDE_Y * c + .55 * s - Math.sin(Math.min(1, h.pouso || 0) * Math.PI) * .1 + (h.rig?.sobe || 0), h.z + f[2] * (k - tr)); R.group.rotation.order = 'YXZ'; R.group.rotation.x = em * .4 + (e - em) * .3; } else { R.group.position.set(p.x, p.y, p.z); R.group.rotation.x = 0; } R.group.rotation.y = a.yaw;
     if (!m && !h && a.chao && a.st === 'vivo' && d < 60) this.pisa(a, R, dt); else if (!a.chao) a.passo = 9;
     a.acum = (a.acum || 0) + dt; if (!vis || (d > 60 && a.acum < .033) || (d > 130 && a.acum < .066)) return; const w = WEAPONS[a.arma], sp = Math.hypot(a.vx, a.vz), c = Math.cos(a.yaw), s = Math.sin(a.yaw), vf = sp > .1 ? (a.vx * s + a.vz * c) / sp : -1, vr = sp > .1 ? (a.vx * c - a.vz * s) / sp : 0;
@@ -292,6 +300,6 @@ export class Jogo {
   }
   ouvir(s) { if (Math.abs(this.t - s.t) > .4) this.t = s.t; this.vivosRede = s.v; if (this.vivo(this.eu)) this.eu.hp = s.h; for (const [id, hp, ...r] of s.A) { const a = this.atores[id]; a.hp = hp; a.vist = this.t; this.aplicar(a, r); } for (const [id, x, y, z, yaw, v] of s.H) this.cavalos[id].alvo2 = { x, y, z, yaw, v }; }
   saiu(peer) { const a = this.atores.find(q => q.peer === peer); if (!a || a.st === 'morto') return; a.usou = 1; if (a.par != null) this.decidir(this.atores[a.par]); if (this.vivo(a)) this.matar(a, null, 'saiu'); else { a.par = null; this.avisar('eliminado', { a: a.id }); this.conferir(); } }
-  destruir() { this.aves.destruir(); for (const a of this.atores) if (a.rig) this.S.remove(a.rig.group); for (const h of this.cavalos) if (h.rig) this.S.remove(h.rig.group); for (const m of this.malhas) this.S.remove(m); for (const d of this.din) { this.S.remove(d.m); d.s?.parar(); } this.fx.clear(); }
+  destruir() { this.aves.destruir(); for (const a of this.atores) if (a.rig) { this.S.remove(a.rig.group); a.rig.solta(); } for (const h of this.cavalos) if (h.rig) this.S.remove(h.rig.group); for (const m of this.malhas) this.S.remove(m); for (const d of this.din) { this.S.remove(d.m); d.s?.parar(); } this.fx.clear(); }
 }
 export const angN = a => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
