@@ -21,6 +21,7 @@ const PEGA = {
 // gestos soltos
 const G = {
   solta: [[.35, .45, .25, .06], [.4, .5, .3, 0], [.45, .55, .3, -.03], [.5, .55, .3, -.08], [.1, .25, 0, .25, .2]],
+  redea: [[1.3, 1.35, .8, 0], [1.3, 1.4, .85, 0], [1.3, 1.4, .85, 0], [1.3, 1.35, .8, 0], [-.05, .75, .25, .35, .5]],
   punho: [[1.25, 1.55, .9, 0], [1.3, 1.6, .95, 0], [1.3, 1.6, .95, 0], [1.3, 1.55, .9, 0], [.0, .95, .35, .5, .7]],
   ninho: [[.7, .95, .6, .02], [.28, .5, .35, .02], [.32, .55, .35, 0], [.42, .6, .4, -.05], [-.156, -.007, 0, .244, .362]],
   pinca: [[.7, .95, .6, 0], [.95, 1.15, .7, 0], [1.2, 1.4, .8, 0], [1.3, 1.45, .8, 0], [-.156, -.007, 0, .244, .362]],
@@ -70,7 +71,9 @@ export class Maos {
     const sp = p.speed || 0; this.ph += dt * (sp < .1 ? 0 : 4.2 + sp * 1.55); const ph = this.ph; this.A = damp(this.A || 0, clamp(sp / 5, 0, 1.2), 8, dt); const solto = 1 - s.ads * .88, bw = this.A * solto; this.sx = damp(this.sx || 0, clamp(p.swayX || 0, -.05, .05), 18, dt); this.sy = damp(this.sy || 0, clamp(p.swayY || 0, -.05, .05), 18, dt);
     // balanço do passo em oito, respiração e atraso do mouse, comuns a tudo o que está nas mãos
     const bx = sen(ph * .5) * .013 * bw + sen(t * .9) * .0016 * solto - this.sx * solto, by = -Math.abs(cos(ph * .5)) * .013 * bw + sen(t * 1.55) * .0024 * solto - this.sy * solto, kick = p.kick || 0, tiro = kick > this.kA + .25; this.kA = kick; const S1 = [.37, -.43, .06], S2 = [-.36, -.44, .04], P = V(), R = Q(), L = V(), LR = Q(), H = V(), HR = Q(), fora = (i, x = .26) => this.mao(i, H.set(i ? -x : x, -.62, -.12), HR.identity(), G.solta, i ? S2 : S1, 'fora', dt);
-    const fecha = () => { this.primeiro = false; }; if (k !== 'reload') this.uM = 0;
+    const fecha = () => { this.primeiro = false; }; this.naRedea = 0;
+    // a cavalo, a mão esquerda livre segura as rédeas
+    const esq = () => { const r = p.redea; if (!r) return fora(1); this.naRedea = 1; LR.copy(r.q).multiply(qe(.3, -.3, -.12, t2)); L.set(.022, .002, -.074).applyQuaternion(LR); L.subVectors(r.p, L); const e = a4.set(-.3, -.36, .5).applyQuaternion(r.q).add(r.p); this.mao(1, L, LR, G.redea, [e.x, e.y, e.z], 'redea', dt); }; if (k !== 'reload') this.uM = 0;
     if (s.down > .4) { // caído: uma mão no ferimento, a outra puxa o corpo
       this.arma.some(); this.held.visible = false; const m = sp > .15 ? 1 : 0, e = sen(t * 3.4), r = sen(t * 2.3) * .006; this.mao(0, H.set(.12, -.215 + r, -.38), qe(-.5, 1.05, -.9, HR), G.solta, [.4, -.4, .05], 'caido', dt); this.mao(1, m ? L.set(-.2, -.2 + Math.max(0, e) * .05, -.46 + e * .13) : L.set(-.05, -.235 + r, -.38), m ? qe(-.25, -.1, 1.3, LR) : qe(-.4, -1.05, .95, LR), m ? G.aberta : G.solta, S2, 'caido' + m, dt); return fecha();
     }
@@ -83,13 +86,13 @@ export class Maos {
       else if (k === 'bandage') { // o rolo dá voltas no antebraço esquerdo, que fica atravessado na frente
         const w = u * Math.PI * 12; P.set(.01 + sen(w * .17) * .03, -.15 + cos(w) * .075, -.44 + sen(w) * .075).lerp(L.set(.28, -.5, -.25), 1 - io); qe(-w * .15, .1, 1.35 + sen(w) * .15, R); le = () => { L.set(.13, -.12, -.47).lerp(H.set(-.2, -.5, -.2), 1 - io); this.mao(1, L, qe(.12, -1.15, .4, LR), G.punho, [-.42, -.34, -.22], 'enfaixa', dt); }; }
       else { const w = smooth(0, .3, u), r = smooth(.3, .5, u); P.set(.18, -.2, -.48).lerp(L.set(.24, .03, -.3), w).lerp(L.set(.12, .06, -.6), r); qe(-.1 + w * .7 - r * 1.5, .3, -.1, R); }
-      this.held.position.copy(P); this.held.quaternion.copy(R); const d = this.em(nome, 1, P, R, H, HR); this.mao(0, H, HR, d, S1, 'item' + item, dt); if (le) le(); else fora(1); return fecha();
+      this.held.position.copy(P); this.held.quaternion.copy(R); const d = this.em(nome, 1, P, R, H, HR); this.mao(0, H, HR, d, S1, 'item' + item, dt); if (le) le(); else esq(); return fecha();
     }
     this.itA = ''; this.entra = 0; this.held.visible = false;
-    if (k === 'throw') { this.arma.some(); const r = smooth(.6, 1, u); this.mao(0, H.set(.12, .02, -.52).lerp(L.set(.3, -.55, -.2), r), qe(-.5 - r * .4, .5, .2, HR), G.aberta, S1, 'solto', dt); fora(1); return fecha(); }
+    if (k === 'throw') { this.arma.some(); const r = smooth(.6, 1, u); this.mao(0, H.set(.12, .02, -.52).lerp(L.set(.3, -.55, -.2), r), qe(-.5 - r * .4, .5, .2, HR), G.aberta, S1, 'solto', dt); esq(); return fecha(); }
     if (k === 'revive') { this.arma.some(); const e = Math.abs(sen(u * 40)) * .045, i = smooth(0, .05, u); this.mao(0, H.set(.055, -.14 - e - (1 - i) * .3, -.44), qe(-.75, .55, -.75, HR), G.empurra, S1, 'rev', dt); this.mao(1, L.set(-.05, -.165 - e - (1 - i) * .3, -.43), qe(-.75, -.6, .75, LR), G.empurra, S2, 'rev', dt); return fecha(); }
     if (k === 'mapa') { this.arma.some(); for (const i of [0, 1]) { const g = i ? -1 : 1; this.mao(i, H.set(g * .4, -.2, -.4), qe(.35, g * .35, g * -.35, HR), G.folha, [g * .5, -.6, -.1], 'mapa', dt); } return fecha(); }
-    if (!p.weapon) { this.arma.some(); fora(0); fora(1); return fecha(); }
+    if (!p.weapon) { this.arma.some(); fora(0); esq(); return fecha(); }
     // ---- arma na mão ----
     const wt = p.wt, rv = wt === 'rev', esc = wt === 'escopeta', ar = this.arma, tr = ar.k; ar.troca(p.weapon, wt, p.skin); if (tr !== ar.k) this.tr = 0; const mag = PENTE[wt], rec = k === 'reload', tem = rec ? act.tem ?? 0 : mag, n = rec ? clamp(act.n ?? mag - tem, 1, rv ? 6 : esc ? 2 : 30) : 0, C = rec ? recarga(wt, u, n) : null, io = C ? C.io : 0;
     let lev = 0; if (k === 'cycle' && !rv && !esc) lev = pico(.2, .4, .46, .68, u); if (C?.al !== undefined) lev = C.al; const ads = s.ads * (1 - io);
@@ -118,10 +121,8 @@ export class Maos {
     else if (k === 'pickup') this.mao(1, L.set(-.08, -.36 + pico(0, .4, .5, 1, u) * .12, -.5), qe(-.5, -.3, .9, LR), G.solta, S2, 'pega', dt);
     else if (k === 'whistle') { const w = pico(0, .25, .75, 1, u); this.mao(1, L.set(-.17, -.5, -.3).lerp(H.set(-.075, -.215, -.27), w), qe(1.1, -.2, .5, LR), G.pinca, S2, 'assobio', dt); }
     else if (k === 'bate') { const g = Math.abs(sen(u * Math.PI * 3)), e = pico(0, .12, .88, 1, u); this.mao(1, L.set(-.24, -.5, -.2).lerp(H.set(-.17, -.36 + g * .17, -.56), e), qe(-.2, -.1, 1.35, LR), G.aberta, S2, 'bate', dt); }
-    else if (k === 'empina') this.mao(1, L.set(-.1, -.27, -.46), qe(.1, -.5, .5, LR), G.punho, S2, 'redea', dt);
     else if (!rv) { const e = this.em(esc ? 'fusteEsc' : 'fuste', -1, P, R, L, LR); this.mao(1, L, LR, e, [-.34, -.46, .0], 'fuste' + ar.k, dt); }
-    
-    else fora(1); fecha();
+    else esq(); fecha();
   }
   // onde a arma fica em cada fase da recarga
   recarrega(C, wt, u, n, P, R) {

@@ -55,7 +55,7 @@ export class Rig {
     const uw = u.clone(), fw = mk(fd, Q()); B[i + 1].quaternion.copy(uw.invert()).multiply(fw); if (hand) B[i + 2].quaternion.copy(fw.clone().invert()).multiply(hand); else B[i + 2].quaternion.identity();
   }
   update(dt, p) {
-    const B = this.mesh.skeleton.bones, s = this.b, fp = this.fp; this.t += dt; const k = this.first ? 1e3 : 12; this.first = false;
+    const B = this.mesh.skeleton.bones, s = this.b, fp = this.fp; this.t += dt; this.redea = 0; const k = this.first ? 1e3 : 12; this.first = false;
     s.crouch = damp(s.crouch, p.crouch ? 1 : 0, k, dt); s.aim = damp(s.aim, p.aim ? 1 : 0, 16, dt); s.ads = damp(s.ads, p.ads ? 1 : 0, 15, dt); s.ride = damp(s.ride, p.ride ? 1 : 0, 9, dt); s.down = damp(s.down, p.down ? 1 : 0, 7, dt); s.dead = damp(s.dead, p.dead ? 1 : 0, 6, dt); s.air = damp(s.air, p.air ? 1 : 0, 12, dt); s.run = damp(s.run, p.run ? 1 : 0, 9, dt); this.flinch = damp(this.flinch, 0, 9, dt);
     const sp = p.speed || 0; if (sp > .15) { const z = p.mz ?? -1; this.re = this.re ? z > .15 : z > .35; } const back = !fp && this.re ? -1 : 1, Lc = tab(PASSADA, sp) * (1 - s.crouch * .16); this.ph += dt * back * (sp < .1 ? 0 : fp ? 4.2 + sp * 1.55 : sp / Lc * TAU); const A = this.A = damp(this.A || 0, (fp ? 1 : 1.12) * Math.sqrt(clamp(sp / 5.5, 0, 1)) * (fp ? .78 : .7), 10, dt), ph = this.ph;
     { const y = this.group.rotation.y, g = Math.max(dt, .001), dy = this.dyw = Math.atan2(Math.sin(y - (this.yA ?? y)), Math.cos(y - (this.yA ?? y))); this.yA = y; this.tr = damp(this.tr || 0, clamp(dy / g, -5, 5), 7, dt); this.ac = damp(this.ac || 0, clamp((sp - (this.spA ?? sp)) / g, -14, 14), 6, dt); this.spA = sp; const gy = this.group.position.y; this.vv = damp(this.vv || 0, dt > 0 ? clamp((gy - (this.gyA ?? gy)) / g, -9, 9) : 0, 22, dt); this.gyA = gy; if (p.air) this.voo = (this.voo || 0) + dt; else { if (this.voo > .15) this.cai = Math.min(.8, .3 + this.voo * .5); this.voo = 0; } this.cai = damp(this.cai || 0, 0, 6, dt); }
@@ -167,7 +167,7 @@ export class Rig {
     const rh = q2.copy(q).multiply(RX90).clone(), wr = V(0, long ? 0 : -.012, long ? .035 : .012).applyQuaternion(q).add(P).sub(V(-.022, -.055, 0).applyQuaternion(rh)); if (rot) wr.add(V(0, -.05 * rot, .02 * rot)); Rh ? this.arm(1, Rh, null, poleR) : this.arm(1, wr, rh, poleR);
     if (Lh) this.arm(-1, Lh, null, poleL);
     else if (long) { const lh = q.clone().multiply(LFORE); this.arm(-1, V(0, .028, fp ? -.3 : -.36).applyQuaternion(q).add(P).sub(V(.03, -.05, 0).applyQuaternion(lh)), lh, poleL); }
-    else if (p.ride && !fp) this.arm(-1, V(-.06, 1.12, -.36), null, poleL);
+    else if (p.ride && !fp) { const y = clamp(p.hy || 0, -1.15, 1.15), c = Math.cos(y), n = Math.sin(y); this.arm(-1, V(-.05 * c - .4 * n, 1.14 - s.crouch * .1, .05 * n - .4 * c), null, poleL); this.redea = 1; }
     else if (s.ads > .25 || (fp && !p.ride && !s.run > .3)) { const lh = rh.clone(); this.arm(-1, V(-.004, -.045, -.0).applyQuaternion(q).add(P).sub(V(.036, -.05, .0).applyQuaternion(lh)), lh, poleL); }
     else fp ? this.arm(-1, V(-.26, -.6, -.1), null, poleL) : this.free(-1, swing, s);
   }
@@ -221,6 +221,7 @@ export class HorseRig {
     const er = g * .85 + trote * .22 + ar * .5 + em * .4 + bo * .1; qe(B[3].quaternion, er + cr.a * .5 + S(t * 1.2) * .02 - M * .2, R.x * .25, R.x * .55); qe(B[20].quaternion, g * .34 + S(a1 - .9) * .16 * g + S(2 * a1 - .9) * .05 * trote + cr.a * .5, R.x * .2, R.x * .5 - R.v * .022); qe(B[21].quaternion, g * .1 + S(a1 - 1.9) * .24 * g + S(2 * a1 - 1.8) * .07 * trote, 0, R.x * .3 - R.v * .05);
     // vento que os fios sentem: o do mundo menos a corrida do cavalo, com um pouco de atraso
     { const y = this.group.rotation.y, W = VENTO.value, k = .5 + W.z * 5.5, e = B[23].matrixWorld.elements; W2.set(W.x * k + S(y) * v, -p.vy * .5 || 0, W.y * k + C(y) * v); this.vt.lerp(W2, 1 - Math.exp(-5 * dt)); e[12] = this.vt.x; e[13] = this.vt.y; e[14] = this.vt.z; }
+    { const a = p.redea, r = this.rd ||= V(0, .442, -.262); this.rk = damp(this.rk || 0, a ? 1 : 0, 11, dt); if (a) r.copy(a).sub(bp).applyQuaternion(q6.copy(bq).invert()); B[24].position.set(0, .442, -.262).lerp(r, this.rk); } // rédeas: na mão de quem monta ou pousadas no pescoço
     B[22].quaternion.setFromAxisAngle(CRESTA, -Math.max(0, g * (.42 + S(a1 * 2 - .7) * .16 + S(t * 13) * .06) + Math.abs(cr.a) * .8 + trote * .08 + ar * .3 + em * .22 + S(t * 1.6) * .015));
   }
 }

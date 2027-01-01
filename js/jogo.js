@@ -15,7 +15,7 @@ import { clamp, damp, dampAng, lerp, rng, TAU } from './util.js';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), SOM = { rev: 'tiro_rev', winchester: 'tiro_winchester', escopeta: 'tiro_escopeta' };
 export const GALOPE = 12; // m/s do cavalo a galope, sem bônus
-export const RIDE_Y = .62, TIME = { solo: 1, dupla: 2, trio: 3, esquadrao: 4 };
+const REDEA = new THREE.Vector3(-.05, 1.72, -.47); export const RIDE_Y = .62, TIME = { solo: 1, dupla: 2, trio: 3, esquadrao: 4 };
 const RAIO_DIN = 15; // metros alcançados pela explosão da dinamite
 export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drink: 2.4, bandage: 4, throw: 1.05, revive: 8, mapa: 1e9, bate: .85, come: 2.2, empina: 2.2, segura: 1e9, segcantil: 1e9, segband: 1e9, segbife: 1e9 }, ACTS = Object.keys(ACT);
 export const ARMAS = Object.keys(WEAPONS);
@@ -294,7 +294,7 @@ export class Jogo {
     if (h.relT < 2.1) h.relT += dt * h.relV; const bo = h.relT < 2 && h.st !== 'morto' ? ((n, E) => { const i = h.relT / .05, k = i | 0; return clamp(lerp(E[k] || 0, E[k + 1] || 0, i - k) / 48, 0, 1.15) ** .6; })(0, BOCA[h.relK]) : 0;
     const ac = rd?.act?.k === 'empina' && !rd.gar ? rd.act : null, eu_ = ac ? clamp(ac.t / ac.d, 0, 1) : 0, sm = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }; h.emp = ac ? sm(eu_ / .28) * sm((1 - eu_) / .3) : 0; const te = h.emp * .72;
     h.inc = damp(h.inc || 0, h.noAr ? 0 : Math.atan(inc), 6, dt); R.group.rotation.set(h.inc + h.gir + te, h.yaw, 0, 'YXZ'); if (te) R.group.position.set(h.x - f[0] * .55 * (1 - Math.cos(te)), h.y + .55 * Math.sin(te), h.z - f[2] * .55 * (1 - Math.cos(te))); R.setLod(d > 45 ? 1 : 0);
-    h.acum = (h.acum || 0) + dt; if (vis && (d < 60 || h.acum > .033)) { h.giro = damp(h.giro || 0, clamp(angN(h.yaw - (h.yo ?? h.yaw)) / Math.max(h.acum, .001) * .5, -1, 1), 5, h.acum); h.yo = h.yaw; R.update(Math.min(h.acum, .1), { speed: h.vel, dead: h.st === 'morto', graze: h.bebe > 0 || h.r === null && h.st === 'livre' && h.t % 13 > 5, turn: h.giro, ar: h.noAr, vy: h.vyE, emp: h.emp, pouso: h.pouso, boca: bo }); h.acum = 0; }
+    h.acum = (h.acum || 0) + dt; if (vis && (d < 60 || h.acum > .033)) { h.giro = damp(h.giro || 0, clamp(angN(h.yaw - (h.yo ?? h.yaw)) / Math.max(h.acum, .001) * .5, -1, 1), 5, h.acum); h.yo = h.yaw; R.update(Math.min(h.acum, .1), { speed: h.vel, dead: h.st === 'morto', redea: !rd || rd.gar || h.st !== 'montado' ? null : rd === this.eu && this.primeira ? this.redeaEu : rd.rig?.redea ? REDEA : null, graze: h.bebe > 0 || h.r === null && h.st === 'livre' && h.t % 13 > 5, turn: h.giro, ar: h.noAr, vy: h.vyE, emp: h.emp, pouso: h.pouso, boca: bo }); h.acum = 0; }
     const tq = R.toques; if (h.vel > .4 && d < 110 && h.st !== 'morto' && !h.noAr) { h.passo = (h.passo || 0) + h.vel * dt; let n = tq.length; const gal = h.vel > 8, tro = !gal && h.vel > 3.2; if (n) { h.tqT = this.t; if (tro && n > 1) n = 1; } else if (this.t - (h.tqT ?? -9) > .5 && h.passo > (gal ? 1.75 : 1.1)) n = 1;
       for (let i = 0; i < n; i++) { h.passo = 0; this.audio.tocar('casco', { x: h.x, y: h.y, z: h.z, vol: gal ? 1.02 : tro ? .8 : .55 }); } if (n && h.vel > 3) this.fx.galope(h.x, h.y, h.z, f[0], f[2], h.vel); } tq.length = 0;
   }

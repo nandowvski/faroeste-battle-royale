@@ -144,15 +144,7 @@ if 'pelo' in sys.argv:
     TI = .35; out = {}; nr = np.where(M[..., None], nor[..., :2], .5); NN, _ = dilata(nr, M)
     for i, (nome, c_, k) in enumerate((('baio', baio, dict(pele=(.055, .043, .042))), ('preto', preto, dict(pele=(.020, .017, .018), fd=.8, brilho=.42, unha=(.030, .026, .025))), ('branco', branco, dict(pele=(.085, .072, .072), fd=1.25, unha=(.055, .050, .048))), ('pampa', pampa, dict(pele=(.20, .125, .115), unha=(.19, .145, .11))))):
         a, rg = acaba(c_, **k); a, m = dilata(np.dstack([a, rg]), M); a[~m] = np.median(a[M], 0); out['%da' % (C0 + i)] = (np.clip(monta.L8(np.clip(a[..., :3] / (2 * TI), 0, 1)), 0, 1) * 255 + .5).astype(np.uint8); out['%dn' % (C0 + i)] = (np.clip(NN, 0, 1) * 255 + .5).astype(np.uint8); out['%dr' % (C0 + i)] = (np.clip(a[..., 3], 0, 1) * 255 + .5).astype(np.uint8)
-    # ---- mechas: cinco tufos de fios, raiz em cima e ponta rala embaixo; a cobertura vai no canal do brilho
-    S2 = 2; H = N * S2; cob = Image.new('L', (H, H)); luz = Image.new('L', (H, H), 128); dc, dl_ = ImageDraw.Draw(cob), ImageDraw.Draw(luz); tu = 5; lg = H / tu
-    for t in range(tu):
-        x0 = (t + .5) * lg; ms = rn.uniform(-.36, .36, 9) * lg
-        for j in range(330):
-            pf = j / 330; a = rn.uniform(-.45, .45) * lg; b = ms[rn.integers(9)] * (.95 if t < 4 else .7) + rn.normal(0, .032) * lg; cp = H * (.985 if rn.random() < .25 else rn.uniform(.62, .97)) * (1 - .22 * (abs(b) / lg) ** 1.5); q = np.linspace(0, 1, 26); f1, f2, am = rn.uniform(0, 6.28), rn.uniform(2.5, 5.5), rn.uniform(.004, .020) * lg; u = q ** 1.25; px = x0 + a + (b - a) * u * u * (3 - 2 * u) + np.sin(q * f2 + f1) * am * q * 2 + np.sin(q * 2.6 + t) * .035 * lg * q; w_ = rn.uniform(3.2, 6.5); v = int(np.clip(28 + 172 * pf ** .9 + rn.normal(0, 30), 12, 252)); pt = list(zip(px, q * cp))
-            for i in range(25): ww = max(1, round(w_ * (1 - q[i] ** 3 * .85))); dc.line([pt[i], pt[i + 1]], fill=255, width=ww); dl_.line([pt[i], pt[i + 1]], fill=int(v * (.72 + .28 * min(1, q[i] * 6))), width=ww)
-    cb_ = np.asarray(cob.resize((N, N), Image.BOX), float) / 255; lz = np.asarray(luz.resize((N, N), Image.BOX), float) / 255; lz, _ = dilata(np.where(cb_ > .3, lz, .4)[..., None], cb_ > .3, 10); lz = lz[..., 0]; l2 = lz / lz[cb_ > .5].mean() * .5; h = np.clip(l2, 0, 1); gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 1.1; k = C0 + 4
-    out['%da' % k] = np.repeat((np.clip(monta.L8(np.clip(l2, .03, 1)), 0, 1) * 255 + .5).astype(np.uint8)[..., None], 3, 2); out['%dn' % k] = (np.clip(np.stack([.5 - gx * .5, np.full((N, N), .5)], -1), 0, 1) * 255 + .5).astype(np.uint8); out['%dr' % k] = (cb_ * 255 + .5).astype(np.uint8); np.savez_compressed(T + 'camadas_cavalo.npz', **out)
+    k = C0 + 4; import mechas; out.update(mechas.faz(np.random.default_rng(5))); np.savez_compressed(T + 'camadas_cavalo.npz', **out)
     fq = f[iy, ix]; np.save(T + 'cav_pampa_f.npy', np.column_stack([P[iy, ix], fq])[::7])
     W_ = Image.new('RGB', (N * 3, N * 2)); [W_.paste(Image.fromarray(out['%da' % (C0 + i)]), (i % 3 * N, i // 3 * N)) for i in range(5)]; W_.paste(Image.fromarray(out['%dr' % k]), (2 * N, N)); W_.resize((1536, 1024)).save(T + 'pelo.png'); print('pelo pronto', M.mean().round(3)); sys.exit()
 

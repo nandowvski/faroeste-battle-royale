@@ -44,6 +44,9 @@ function sintese(SR) { // biblioteca autocontida: é convertida em texto e execu
   }
   // ---------- partituras ----------
   const ESC = [64, 66, 68, 69, 71, 73, 75], up = s => ESC[((s % 7) + 7) % 7] + 12 * Math.floor(s / 7), AC = { E: [40, 52, 56, 59], Cm: [37 + 12, 52, 56, 61], A: [45, 52, 57, 61], B7: [47, 51, 57, 59], Eg: [44, 52, 59, 64], Fm: [42, 49, 57, 61], Am: [45, 52, 57, 60], E9: [40, 54, 56, 59] };
+  // acabamento: compressor lento em volta fechada (o laço não estala), brilho leve e teto macio
+  function mestre(C, pk) { const n = C[0].length, k = 1 - Math.exp(-1 / (sr * .12)), ka = 1 - Math.exp(-1 / (sr * .015)); let m = 0, e = 0; for (const c of C) for (const v of c) m += v * v; const r = Math.sqrt(m / n / C.length), al = r * 1.25; for (let i = -sr * 2 | 0; i < n; i++) { const q = (i + n) % n, x = C.reduce((s, c) => Math.max(s, Math.abs(c[q])), 0); e += (x > e ? ka : k) * (x - e); if (i >= 0) { const g = e > al ? (al / e) ** .38 : 1; for (const c of C) c[i] = Math.tanh(c[i] * g / r / 5.2); } } return fin(C, pk, 0);
+  }
   // assobio humano: ataque escorregando, portamento que depende do salto, vibrato que cresce, sopro e tremor da boca
   function assob(N, o = {}) {
     const T = N.at(-1)[0] + N.at(-1)[1] + .5, a = A(T), ar = o.ar ?? 1; let p = 0, f = mtof(N[0][2]) * .93, e = 0, bl = 0, bb = 0, tl = 0, tb = 0, j = 0, ja = 0, h = 0, pv = 0, pt = 0, at = 0, fd = 1 - Math.exp(-1 / (sr * .085)), al = f, g = .1, g2 = .3, sop = 0, rv = 5.1, kj = 1 - Math.exp(-PI2 * 5 / sr), kt = 1 - Math.exp(-PI2 * 28 / sr);
