@@ -6,7 +6,7 @@ const U = { giA: { value: tex(A) }, giB: { value: tex(B) }, giM: { value: Array.
 export const giU = s => Object.assign(s.uniforms, U);
 export const GI = `uniform highp sampler3D giA, giB; uniform vec4 giM[${N}]; uniform vec3 giS[${N}], giN[${N}];
   vec3 gi(vec3 irr,vec3 p,vec3 g,vec3 n,inout float fora){ vec3 q=p+g*.12; for(int i=0;i<${N};i++){ if(giM[i].w<.5) continue; vec3 u=(q-giM[i].xyz)/giS[i]; if(min(u.x,min(u.y,u.z))<0.||max(u.x,max(u.y,u.z))>1.) continue;
-    vec3 d=giN[i], t=clamp((q+g*.25-giM[i].xyz)/giS[i]*d,vec3(.5),d-.5); t.z+=float(i)*${SZ}.; t/=vec3(${SX}.,${SY}.,${SZ * N}.); vec3 a=texture(giA,t).rgb, v=texture(giB,t).rgb*2.-1.; fora=0.; return a*a*4.*max(.10,1.+2.*dot(v,n)); } return irr; }`;
+    vec3 d=giN[i], t=clamp((q+g*.25-giM[i].xyz)/giS[i]*d,vec3(.5),d-.5); t.z+=float(i)*${SZ}.; t/=vec3(${SX}.,${SY}.,${SZ * N}.); vec3 a=textureLod(giA,t,0.).rgb, v=textureLod(giB,t,0.).rgb*2.-1.; fora=0.; return a*a*4.*max(.10,1.+2.*dot(v,n)); } return irr; }`;
 export class Luzes {
   constructor(W) { this.W = W; this.F = new Map(); this.slot = Array(N).fill(null); this.n = 0; this.ocupado = null; try { this.w = new Worker(new URL('./gi-calculo.js', import.meta.url), { type: 'module' }); this.w.onmessage = e => { const b = this.ocupado; this.ocupado = null; if (b) { b.gi = e.data; this.n = 0; } }; this.w.onerror = () => { this.w = null; }; } catch { this.w = null; } }
   // luz: cores do momento (sol, céu, chão) e a direção do sol

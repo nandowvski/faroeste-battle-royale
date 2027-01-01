@@ -3,13 +3,21 @@ import { THREE, MAT, TEMPO, TEX, CUBO, REFLEXO, LAMPS, QL, SOL, SOLC, nevoa } fr
 import { GI, giU } from './gi.js';
 // parede virada para o outro lado já não recebe sol: nem procura a sombra ali (são umas 25 leituras de textura por ponto)
 { const k = 'lights_fragment_begin', c = THREE.ShaderChunk; c[k] = c[k].replace(/\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap/, '( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0. ) ? getShadow( directionalShadowMap'); }
+// sombra do sol: a placa compara e mistura sozinha (4 leituras no lugar de 25, com a mesma maciez) e só onde o sol bate
+{ const c = THREE.ShaderChunk, k = 'shadowmap_pars_fragment'; let s = c[k].replace('uniform sampler2D directionalShadowMap[', 'uniform highp sampler2DShadow directionalShadowMap[').replace('float getShadow( sampler2D shadowMap', 'float getShadow( highp sampler2DShadow shadowMap');
+  const i = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), j = s.indexOf('#endif', s.indexOf('#else', s.indexOf('SHADOWMAP_TYPE_VSM )', i))); s = s.slice(0, i) + `vec2 px = 1. / shadowMapSize, uv = shadowCoord.xy * shadowMapSize + .5, f = fract( uv ), b = floor( uv ) - .5, wa = 2. - f, wb = 1. + f, pa = ( b - 1. + 1. / wa ) * px, pb = ( b + 1. + f / wb ) * px;
+      shadow = ( textureLod( shadowMap, vec3( pa, shadowCoord.z ), 0. ) * wa.x * wa.y + textureLod( shadowMap, vec3( pb.x, pa.y, shadowCoord.z ), 0. ) * wb.x * wa.y + textureLod( shadowMap, vec3( pa.x, pb.y, shadowCoord.z ), 0. ) * wa.x * wb.y + textureLod( shadowMap, vec3( pb, shadowCoord.z ), 0. ) * wb.x * wb.y ) / 9.;
+    ` + s.slice(j + 6); c[k] = s; }
+function sombraPlaca(r) { // o mapa de sombra nasce com textura de profundidade comparável; é ela que os materiais leem
+  const m = r.shadowMap, o = m.render; m.render = function (L, S, C) { for (const l of L) { const w = l.shadow; if (!w || w.map) continue; const d = new THREE.DepthTexture(w.mapSize.x, w.mapSize.y, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; const t = new THREE.WebGLRenderTarget(w.mapSize.x, w.mapSize.y, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthTexture: d }); r.initRenderTarget(t); Object.defineProperty(t, 'texture', { get: () => d }); w.map = t; w.camera.updateProjectionMatrix(); } return o.call(m, L, S, C); };
+}
 export const rimU = { value: new THREE.Color(0xffc890) }, sunU = { value: new THREE.Vector3(0, 1, 0) };
 export function rim(m, k = .35) { m.onBeforeCompile = s => { s.uniforms.rimC = rimU; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimC;').replace('#include <opaque_fragment>', `{ vec3 vN=normalize(vNormal); float f=1.-clamp(dot(vN,normalize(vViewPosition)),0.,1.); f=f*f*f; outgoingLight+=rimC*f*${k.toFixed(2)}*(.35+.65*clamp(vN.y*.5+.5,0.,1.))*diffuseColor.rgb*2.2; }\n#include <opaque_fragment>`); }; return m; }
 // superfície por vértice, no alfa da cor: 1 metal, 3 madeira, 4 couro, 5 pano, 6 pele, 8 cabelo e crina, 9 pelo de cavalo, 10 feltro, 11 pena, 0 e 7 liso. A textura fica presa à peça (espaço do modelo) e o metal reflete céu, chão e sol da cena.
 // foto: peça com textura própria (assets/corpo.img): cor e relevo vêm da camada vU.z; a cor do vértice vira tinta
 export const PMG = { a: { value: null }, b: { value: null } }, PMF = { a: { value: null }, b: { value: null } };
 const neutra = { value: null }, SUPF = `
-  bool foto=vU.z>.5; vec3 fB=vec3(.5);
+  bool foto=vU.z>.5; vec3 fB=vec3(.5), oX=dFdx(vOP), oY=dFdy(vOP);
   if(foto){ vec3 uC=vec3(vU.xy,floor(vU.z-.5)); diffuseColor.rgb*=texture(ga,uC).rgb*2.; fB=texture(gb,uC).rgb; }
   int sk=0;
   #ifdef USE_COLOR_ALPHA
@@ -17,7 +25,7 @@ const neutra = { value: null }, SUPF = `
   #endif
   vec3 oN=normalize(vON), oB=vec3(0.); float oL=.5; bool fio=sk==8||sk==9||sk==11, tex3=(!foto||sk==9)&&sk>0&&sk!=6&&sk!=7;
   if(tex3){ vec3 w=pow(abs(oN),vec3(4.)); w/=w.x+w.y+w.z; float cam=sk==1?10.:sk==3||fio?4.:sk==4?8.:9.; vec2 e=sk==1?vec2(3.2):sk==3?vec2(1.35,6.5):sk==4?vec2(5.2):sk==8?vec2(1.7,13.):sk==9?vec2(5.,17.):sk==11?vec2(3.,16.):sk==10?vec2(9.):vec2(9.5);
-    vec3 a=texture(tex,vec3((fio?vOP.yz:vOP.zy)*e,cam)).rgb, b=texture(tex,vec3(vOP.zx*e+.37,cam)).rgb, c=texture(tex,vec3((sk==3||fio?vOP.yx:vOP.xy)*e+.71,cam)).rgb; oL=a.b*w.x+b.b*w.y+c.b*w.z; vec2 p=a.rg*2.-1., q=b.rg*2.-1., r=c.rg*2.-1.;
+    bool vi=sk==3||fio; vec3 a=textureGrad(tex,vec3((fio?vOP.yz:vOP.zy)*e,cam),(fio?oX.yz:oX.zy)*e,(fio?oY.yz:oY.zy)*e).rgb, b=textureGrad(tex,vec3(vOP.zx*e+.37,cam),oX.zx*e,oY.zx*e).rgb, c=textureGrad(tex,vec3((vi?vOP.yx:vOP.xy)*e+.71,cam),(vi?oX.yx:oX.xy)*e,(vi?oY.yx:oY.xy)*e).rgb; oL=a.b*w.x+b.b*w.y+c.b*w.z; vec2 p=a.rg*2.-1., q=b.rg*2.-1., r=c.rg*2.-1.;
     oB=(fio?vec3(0.,p.x,-p.y):vec3(0.,-p.y,p.x))*w.x+vec3(-q.y,0.,q.x)*w.y+(sk==3||fio?vec3(-r.y,r.x,0.):vec3(r.x,-r.y,0.))*w.z; float v=(oL-.5)*(sk==3?1.1:sk==1?.35:sk==4?1.05:sk==8?1.5:sk==9?.34:sk==10?.42:.9); diffuseColor.rgb*=exp2(v*2.1); }
   float RGH=sk==1?.27+(.5-oL)*.34:sk==3?.40+(oL-.5)*.3:sk==4?.52-(oL-.5)*.5:sk==5?.93:sk==6?.47:sk==8?.46:sk==9?.55:sk==10?.96:sk==11?.6:sk==7?.16:.55;
   if(foto) RGH=fB.b;
@@ -87,4 +95,4 @@ SOMBRACAVALO.onBeforeCompile = (s, R) => { s.uniforms.gb = R?.semTex ? PMF.b : P
 export function lights(scene, size = 2048, range = 60) {
   const hemi = new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.75), sun = new THREE.DirectionalLight(0xffd9a4, 3.3), fill = new THREE.DirectionalLight(0x9db8e8, .35); fill.position.set(60, 40, -80); scene.add(hemi, sun, sun.target, fill); sun.castShadow = true; sun.shadow.mapSize.set(size, size); Object.assign(sun.shadow.camera, { left: -range, right: range, top: range, bottom: -range, near: 1, far: 420 }); sun.shadow.normalBias = range / size * 1.6; sun.shadow.bias = -.0003; sun.shadow.radius = 3; return { hemi, sun, fill };
 }
-export function setup(r) { r.debug.checkShaderErrors = /[?&]teste/.test(location.search); /* conferir cada programa faz o processador esperar a placa */ r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; }
+export function setup(r) { r.debug.checkShaderErrors = /[?&]teste/.test(location.search); /* conferir cada programa faz o processador esperar a placa */ r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; sombraPlaca(r); }
