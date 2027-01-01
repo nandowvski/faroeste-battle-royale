@@ -3,7 +3,7 @@
 import sys, os, json, io; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, bpy; from PIL import Image, ImageFilter
 from assa import malha, modo, mascara, conserta
-RAIZ = os.path.abspath(os.path.dirname(__file__) + '/../..'); T = '/tmp/w/c/'; faz = sys.argv[1:] or ['armas', 'maos', 'img']; L8 = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - .055)
+RAIZ = os.path.abspath(os.path.dirname(__file__) + '/../..'); T = '/tmp/w/c/'; faz = (sys.argv[1:] or ['armas', 'maos', 'img']) if __name__ == '__main__' else []; L8 = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - .055)
 CAM = {'mao': 1, 'rev': 2, 'win': 3, 'mad': 4, 'esc': 5}
 SUP = {'metal': 1, 'madeira': 3, 'couro': 4, 'pano': 5, 'pele': 6, 'liso': 0, 'marfim': 7}
 class Bin:

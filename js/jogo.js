@@ -125,7 +125,7 @@ export class Jogo {
   tipo(q) { return q.alvo || q.cavalo || q.ave ? 'carne' : !q.pegou ? '' : q.fim[1] > this.W.height(q.fim[0], q.fim[2]) + .12 || q.fim[2] > 3000 ? 'madeira' : 'areia'; }
   ev_fogo(d, boca, dona = false) {
     const a = this.atores[d.i]; if (!a) return; const w = WEAPONS[d.w || a.arma], b0 = boca || this.boca(a), b = { x: b0.x, y: b0.y, z: b0.z }, o = { x: d.o[0], y: d.o[1], z: d.o[2] }, f0 = d.f, eu = a === this.camA, cd = Math.hypot(b.x - this.cam.x, b.z - this.cam.z); a.kick = 1; a.spin = w.type === 'rev' ? 0 : 1; a.tiroT = 1.6; if (a.rig) a.rig.flinch = Math.max(a.rig.flinch, 0);
-    if (cd < 700) this.fx.muzzle(b.x, b.y, b.z, f0[0], f0[1], f0[2], w.long ? 1.15 : .9, w.type); this.audio.tocar(SOM[w.type], eu ? {} : b);
+    if (cd < 700) this.fx.muzzle(b.x, b.y, b.z, f0[0], f0[1], f0[2], w.long ? 1.15 : .9, eu ? Math.min(.42, Math.max(.16, w.rate * (1 - this.buff(a, 'rate')) * .55)) : 0); this.audio.tocar(SOM[w.type], eu ? {} : b);
     const n = f0.length / 3, g = dona && w.chumbos ? { a, w, arma: d.w, n: d.n, m: [], T: new Map(), resta: n, ate: 0 } : null, vd = this.W.vidros; if (g) this.grupos.push(g); if (Math.hypot(b.x - o.x, b.y - o.y, b.z - o.z) > 3) { o.x = b.x; o.y = b.y; o.z = b.z; }
     for (let i = 0; i < n; i++) {
       const f = [f0[i * 3], f0[i * 3 + 1], f0[i * 3 + 2]], q3 = v => Math.round(v * 100) / 100, id = d.i + ':' + d.n + ':' + i, bala = this.balas.nova({ o, f, k: w.type, boca: b, max: w.range * (w.chumbos ? 1 : 1.25), leve: w.chumbos ? .6 : 1,
