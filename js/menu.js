@@ -26,7 +26,7 @@ const FILAS = [
 const CURTO = { frente: 'Frente', tras: 'Trás', esq: 'Esq.', dir: 'Dir.', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar', recarregar: 'Recar.', cavalo: 'Cavalo', espora: 'Galope', empinar: 'Empinar', arma1: 'Espaço 1', arma2: 'Espaço 2', arma3: 'Espaço 3', dinamite: 'Dinam', cantil: 'Cantil', bandagem: 'Band.', bife: 'Bife', mapa: 'Mapa', inventario: 'Itens' };
 const PROIBIDA = c => !c || c === 'Escape' || /^F\d|^Meta|^OS|^ContextMenu|^PrintScreen|^Audio|^Media|^Browser/.test(c);
 const TEC = { frente: 'Andar para frente', tras: 'Andar para trás', esq: 'Andar para a esquerda', dir: 'Andar para a direita', correr: 'Correr', pular: 'Pular', agachar: 'Agachar', usar: 'Usar / pegar', recarregar: 'Recarregar', cavalo: 'Chamar / montar cavalo', espora: 'Apressar o cavalo', empinar: 'Empinar o cavalo', arma1: 'Espaço 1', arma2: 'Espaço 2', arma3: 'Espaço 3', dinamite: 'Espaço 4 (dinamite)', cantil: 'Espaço 5 (cantil)', bandagem: 'Espaço 6 (bandagem)', bife: 'Espaço 7 (bife)', mapa: 'Mapa', inventario: 'Inventário' };
-const nomeTecla = c => ({ Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl dir.', AltLeft: 'Alt', AltRight: 'Alt Gr', Backspace: '←', Minus: '-', Equal: '=', BracketLeft: '´', BracketRight: '[', Backslash: ']', Semicolon: 'Ç', Quote: '~', Comma: ',', Period: '.', Slash: ';', IntlRo: '/', IntlBackslash: '\\', Escape: 'Esc', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', CapsLock: 'Caps', Enter: 'Enter', Backquote: "'" })[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num ');
+export const nomeTecla = c => ({ Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl dir.', AltLeft: 'Alt', AltRight: 'Alt Gr', Backspace: '←', Minus: '-', Equal: '=', BracketLeft: '´', BracketRight: '[', Backslash: ']', Semicolon: 'Ç', Quote: '~', Comma: ',', Period: '.', Slash: ';', IntlRo: '/', IntlBackslash: '\\', Escape: 'Esc', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', CapsLock: 'Caps', Enter: 'Enter', Backquote: "'" })[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num ');
 
 export function initMenu(hooks = {}) {
   const ui = document.getElementById('ui');
@@ -35,6 +35,7 @@ export function initMenu(hooks = {}) {
   const [raiz, modalEl, carregEl, toastEl] = ui.children;
   const tempoLoja = () => { const m = Math.ceil(faltaOferta() / 6e4); return `${m / 60 | 0} h ${m % 60} min`; };
   let atual = null, anterior = 'menu', abaLoja = 'chapeus', abaCfg = 'conta', selItem = null, capturando = null, abriuEm = 0, sala = null, ultRes = null, toastT = 0, pedindo = false;
+  let trocou = false; const fezTreino = () => { try { return !!localStorage.getItem('faroeste.treino'); } catch { return true; } };
   let listaAmigos = null, modoLogin = 'entrar', dentro = false;
   const op = { tipo: 'solo', modo: 'solo', jogadores: 40, bots: 'completar', dif: 'medio', ctrl: true }; let criando = false;
   const $ = s => raiz.querySelector(s), $$ = s => [...raiz.querySelectorAll(s)];
@@ -72,6 +73,12 @@ export function initMenu(hooks = {}) {
 
   // ---------- telas ----------
   const campo = (nome, rotulo, ico, tipo, dica, auto) => `<label class="campo"><span>${rotulo}</span><div class="caixa-in">${ic(ico)}<input name="${nome}" type="${tipo}" placeholder="${dica}" autocomplete="${auto}" spellcheck="false" maxlength="${tipo === 'password' ? 72 : 120}">${tipo === 'password' ? `<button type="button" class="olho" data-a="olho" aria-label="Mostrar senha">${ic('olho')}</button>` : ''}</div></label>`;
+  function quadroTeclas() {
+    const dono = {}; for (const k in TEC) (dono[settings.teclas[k]] ||= []).push(k); const c = capturando;
+    return `<p class="nota guia">${c ? `<b>${TEC[c]}:</b> aperte a nova tecla ou clique nela no desenho. ESC cancela.` : 'Clique numa ação ou numa tecla dourada para trocar. Aperte qualquer tecla para ver onde ela fica.'}</p>
+    <div class="teclado ${c ? 'pedindo' : ''}"><div class="fileiras">${FILAS.map(f => `<div>${f.map(([k, w]) => { const d = dono[k] || []; return `<button style="flex:${w} 1 0" class="${d.length ? 'usada' : ''} ${c && d.includes(c) ? 'ouvindo' : ''}" ${k ? `data-a="noTeclado" data-v="${k}" title="${nomeTecla(k)}${d.length ? ': ' + d.map(x => TEC[x]).join(' e ') : ''}"` : ''} ${!k || k === 'Escape' ? 'disabled' : ''}><b>${k ? nomeTecla(k).replace(' dir.', '') : ''}</b>${d.length ? `<small>${CURTO[d[0]]}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div>
+    <div class="rato"><svg viewBox="0 0 60 92"><path class="fundo" d="M30 2C13 2 4 13 4 30v30c0 18 10 30 26 30s26-12 26-30V30C56 13 47 2 30 2Z"/><path d="M4 36h52M30 2v34"/><rect x="26" y="12" width="8" height="15" rx="4"/></svg><p><b>Esquerdo</b> Atirar</p><p><b>Direito</b> Mirar</p><p><b>Roda</b> Trocar arma</p></div></div>
+    <div class="teclas">${Object.entries(TEC).map(([k, t]) => `<div class="${dono[settings.teclas[k]].length > 1 ? 'conflito' : ''}"><span>${t}</span><button class="${c === k ? 'ouvindo' : ''}" data-a="tecla" data-v="${k}">${c === k ? 'Aperte…' : nomeTecla(settings.teclas[k])}</button></div>`).join('')}</div>`; }
   const T = {
     login() {
       const m = modoLogin, titulo = { entrar: 'LOGIN', criar: 'CRIAR CONTA', esqueci: 'RECUPERAR', nova: 'NOVA SENHA' }[m];
@@ -92,7 +99,7 @@ export function initMenu(hooks = {}) {
     menu() {
       const p = account.profile, l = levelOf(p.xp);
       const item = (a, i, t) => `<button class="m-item" data-a="${a}">${ic(i)}<span>${t}</span></button>`;
-      return `${lado('')}${novaVersao ? `<div class="novidade">Saiu a versão ${novaVersao}<button class="bt ouro" data-a="renovar">Atualizar agora</button></div>` : ''}<nav class="principal">${item('jogar', 'jogar', 'JOGAR')}${item('configuracoes', 'config', 'CONFIGURAÇÕES')}${item('amigos', 'amigos', 'AMIGOS')}${item('loja', 'loja', 'LOJA')}${item('sair', 'sair', 'SAIR')}</nav>
+      return `${lado('')}${novaVersao ? `<div class="novidade">Saiu a versão ${novaVersao}<button class="bt ouro" data-a="renovar">Atualizar agora</button></div>` : ''}<nav class="principal">${item('jogar', 'jogar', 'JOGAR')}${item('tutorial', 'chapeu', 'TUTORIAL').replace('</button>', fezTreino() ? '</button>' : '<em class="novo-t">NOVO</em></button>')}${item('configuracoes', 'config', 'CONFIGURAÇÕES')}${item('amigos', 'amigos', 'AMIGOS')}${item('loja', 'loja', 'LOJA')}${item('sair', 'sair', 'SAIR')}</nav>
         <div class="perfil"><div class="avatar">${ic('chapeu')}</div><div><b>${esc(p.nick)}</b><span class="nv"><b>Nível ${l.lv}</b>${account.convidado ? '<em>sem conta</em>' : ''}${l.lv < MAXLV ? `<em>${pc(l)}% para o nível ${l.lv + 1}</em>` : '<em>nível máximo</em>'}</span><div class="xp" title="${l.xp} de ${l.need} XP"><i style="width:${pc(l)}%"></i></div></div><button class="engr" data-a="configuracoes" aria-label="Configurações">${ic('config')}</button></div>
         <div class="dicas solta">${dicas(['ENTER', 'Selecionar'], ['↑↓', 'Navegar'])}</div><div class="assina">FAROESTE • BATTLE ROYALE</div>`;
     },
@@ -155,12 +162,7 @@ export function initMenu(hooks = {}) {
           ${barra('mira.tamanho', 'Tamanho', 2, 24, 1, 'n')}${barra('mira.abertura', 'Abertura', 0, 20, 1, 'n')}${barra('mira.espessura', 'Espessura', 1, 6, 1, 'n')}${barra('mira.opacidade', 'Opacidade', .2, 1, .05)}${marcar('mira.ponto', 'Ponto no centro')}${marcar('mira.contorno', 'Contorno')}</div>
           <div class="previa"><canvas class="p-mira" width="260" height="260"></canvas><span>Prévia ao vivo</span></div></div>`,
         audio: () => barra('audio.geral', 'Volume geral', 0, 1, .05) + barra('audio.musica', 'Música', 0, 1, .05) + barra('audio.efeitos', 'Efeitos sonoros', 0, 1, .05) + barra('audio.tiros', 'Tiros', 0, 1, .05) + barra('audio.ambiente', 'Ambiente (vento e pássaros)', 0, 1, .05),
-        teclas: () => {
-          const dono = {}; for (const k in TEC) (dono[settings.teclas[k]] ||= []).push(k); const c = capturando;
-          return `<p class="nota guia">${c ? `<b>${TEC[c]}:</b> aperte a nova tecla ou clique nela no desenho. ESC cancela.` : 'Clique numa ação ou numa tecla dourada para trocar. Aperte qualquer tecla para ver onde ela fica.'}</p>
-          <div class="teclado ${c ? 'pedindo' : ''}"><div class="fileiras">${FILAS.map(f => `<div>${f.map(([k, w]) => { const d = dono[k] || []; return `<button style="flex:${w} 1 0" class="${d.length ? 'usada' : ''} ${c && d.includes(c) ? 'ouvindo' : ''}" ${k ? `data-a="noTeclado" data-v="${k}" title="${nomeTecla(k)}${d.length ? ': ' + d.map(x => TEC[x]).join(' e ') : ''}"` : ''} ${!k || k === 'Escape' ? 'disabled' : ''}><b>${k ? nomeTecla(k).replace(' dir.', '') : ''}</b>${d.length ? `<small>${CURTO[d[0]]}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div>
-          <div class="rato"><svg viewBox="0 0 60 92"><path class="fundo" d="M30 2C13 2 4 13 4 30v30c0 18 10 30 26 30s26-12 26-30V30C56 13 47 2 30 2Z"/><path d="M4 36h52M30 2v34"/><rect x="26" y="12" width="8" height="15" rx="4"/></svg><p><b>Esquerdo</b> Atirar</p><p><b>Direito</b> Mirar</p><p><b>Roda</b> Trocar arma</p></div></div>
-          <div class="teclas">${Object.entries(TEC).map(([k, t]) => `<div class="${dono[settings.teclas[k]].length > 1 ? 'conflito' : ''}"><span>${t}</span><button class="${c === k ? 'ouvindo' : ''}" data-a="tecla" data-v="${k}">${c === k ? 'Aperte…' : nomeTecla(settings.teclas[k])}</button></div>`).join('')}</div>`; },
+        teclas: quadroTeclas,
         hud: () => barra('hud.escala', 'Tamanho do HUD', .7, 1.4, .05) + marcar('hud.minimapa', 'Minimapa') + marcar('hud.bussola', 'Bússola') + marcar('hud.buffs', 'Bônus ativos') + marcar('hud.dano', 'Direção do dano') + marcar('hud.fps', 'Contador de FPS') + marcar('hud.dicas', 'Dicas de ação'),
         camera: () => `<h3>PRIMEIRA PESSOA</h3>${barra('camera.fov1', 'Campo de visão (FOV)', 60, 110, 1, 'graus')}${barra('camera.maos1', 'Distância das mãos e da arma', -10, 15, 1, 'cm')}`,
         graficos: () => `${esc_('graficos.qualidade', 'Qualidade', [['alto', 'Alto'], ['medio', 'Médio'], ['baixo', 'Baixo']])}${barra('graficos.escala', 'Resolução', .5, 1, .05)}${barra('graficos.distancia', 'Distância de visão', .5, 1.5, .1)}${esc_('graficos.sombras', 'Sombras', [['alta', 'Altas'], ['media', 'Médias'], ['off', 'Desligadas']])}
@@ -170,6 +172,14 @@ export function initMenu(hooks = {}) {
       if (dentro && abaCfg === 'conta') abaCfg = 'mira';
       return painel('t-cfg', 'CONFIGURAÇÕES', 'Deixe o jogo do seu jeito.', '', `<nav class="abas">${lista.map(([k, i, t]) => `<button class="${k === abaCfg ? 'sel' : ''}" data-a="abaCfg" data-v="${k}">${ic(i)}${t}</button>`).join('')}</nav><div class="conteudo">${abas[abaCfg]()}</div>`,
         `${['mira', 'audio', 'teclas', 'hud', 'camera', 'graficos'].includes(abaCfg) ? '<button class="bt" data-a="padrao">Restaurar padrão</button>' : ''}<button class="bt ouro" data-a="voltar">Pronto</button>`);
+    },
+    // as teclas aparecem antes do treino: quem quiser troca, quem não quiser pula
+    tutorial() {
+      return painel('t-cfg t-tut', 'TUTORIAL', 'Um treino de uns dois minutos com o cowboy Trinity e o cavalo Pé de Pano.', '', `<div class="conteudo"><div class="abre"><canvas data-p="char:cowboy" width="220" height="300"></canvas><div><b>Estas são as suas teclas.</b><p>Está bom assim? É só começar. Se quiser trocar alguma, clique nela: fica salvo para todas as partidas, e dá para mudar depois em Configurações.</p></div></div>${quadroTeclas()}</div>`,
+        `<button class="bt" data-a="padraoTeclas">Restaurar padrão</button><button class="bt ouro" data-a="treinar">${trocou ? 'Salvar e começar' : 'Pular e começar o treino'}</button>`);
+    },
+    treinado() {
+      const t = ultRes?.tempo || 0, T = settings.teclas, k = c => `<kbd>${nomeTecla(T[c])}</kbd>`; return `${lado('TUTORIAL')}<div class="painel resultado fim-t">${filete}<h1>TREINO COMPLETO</h1><p class="sub">Você terminou em ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}. O Trinity aprovou.</p><ul><li>${k('espora')}Espora: cavalo mais rápido</li><li>${k('empinar')}Empina e relincha (parado)</li><li>${k('cavalo')}Assobia e chama o seu cavalo</li><li>${k('inventario')}Inventário</li><li>${k('dinamite')}Dinamite: machuca até 15 m</li><li>${k('bandagem')}Bandagem: +30 de vida</li></ul><p class="nota">Dica: seja o último de pé e fique dentro da zona segura do mapa.</p><div class="linha"><button class="bt" data-a="abandonar">Menu principal</button><button class="bt" data-a="treinar">Treinar de novo</button><button class="bt ouro" data-a="jogar">JOGAR AGORA</button></div></div>`;
     },
     pausa: () => `<div class="painel pausa">${filete}<h1>PAUSA</h1><button class="m-item" data-a="retomar">${ic('jogar')}<span>VOLTAR AO JOGO</span></button><button class="m-item" data-a="configuracoes">${ic('config')}<span>CONFIGURAÇÕES</span></button><button class="m-item" data-a="abandonar">${ic('sair')}<span>SAIR DA PARTIDA</span></button><p class="versao">${versao}</p></div>`,
     resultado() {
@@ -205,7 +215,7 @@ export function initMenu(hooks = {}) {
   }
 
   function show(tela) {
-    if (tela !== 'login' && tela !== 'resultado' && tela !== 'pausa' && !dentro && !account.logado) tela = 'login';
+    if (tela === 'tutorial') trocou = false; if (tela !== 'login' && tela !== 'resultado' && tela !== 'treinado' && tela !== 'pausa' && !dentro && !account.logado) tela = 'login';
     if (atual !== tela) { anterior = atual || 'menu'; abriuEm = performance.now(); }
     atual = tela; capturando = null;
     if (tela !== 'pausa' && tela !== 'configuracoes' && tela !== 'resultado') dentro = false;
@@ -220,7 +230,7 @@ export function initMenu(hooks = {}) {
     if (atual === 'pausa') { if (performance.now() - abriuEm > 250) retomar(); return; }
     if (atual === 'configuracoes' && dentro) return ir('pausa');
     if (atual === 'menu') return;
-    if (atual === 'resultado') return abandonar();
+    if (atual === 'resultado' || atual === 'treinado') return abandonar();
     ir(atual !== 'jogar' && anterior === 'jogar' ? 'jogar' : 'menu');
   }
   const retomar = () => { hide(); hooks.voltarAoJogo?.(); };
@@ -258,7 +268,7 @@ export function initMenu(hooks = {}) {
   }
 
   const A = {
-    voltar, jogar: () => ir('jogar'), configuracoes: () => ir('configuracoes'), amigos: () => ir('amigos'), loja: () => ir('loja'), sair: sairConta, paraLogin: sairConta, retomar,
+    voltar, jogar: () => ir('jogar'), tutorial: () => ir('tutorial'), treinar: () => hooks.tutorial?.(), padraoTeclas: () => { Object.assign(settings.teclas, DEF.teclas); saveSettings(); render(true); toast('Padrão restaurado.'); }, configuracoes: () => ir('configuracoes'), amigos: () => ir('amigos'), loja: () => ir('loja'), sair: sairConta, paraLogin: sairConta, retomar,
     abandonar: async () => { if (atual === 'pausa' && !await confirmar('Sair da partida', 'Você vai abandonar esta partida.', 'Sair')) return; abandonar(); },
     denovo: () => { if (op.tipo !== 'solo') { ir('jogar'); return A.tipo(op.tipo); } hide(); hooks.jogar?.({ ...op }); },
     ml: v => { modoLogin = v; render(); }, olho: (v, b) => { const i = b.parentElement.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; i.focus(); },
@@ -334,13 +344,13 @@ export function initMenu(hooks = {}) {
   function prender(c) {
     const k = capturando, T = settings.teclas; if (PROIBIDA(c)) { som('erro'); return toast('Essa tecla não pode ser usada.'); }
     capturando = null; const outra = Object.keys(TEC).find(o => o !== k && T[o] === c), velha = T[k]; T[k] = c; if (outra) T[outra] = velha;
-    saveSettings(); render(true); if (outra) toast(`"${TEC[outra]}" passou para ${nomeTecla(velha)}.`);
+    saveSettings(); trocou = true; render(true); if (outra) toast(`"${TEC[outra]}" passou para ${nomeTecla(velha)}.`);
   }
-  const acende = (e, on) => { if (atual === 'configuracoes' && abaCfg === 'teclas') $(`.teclado [data-v="${e.code}"]`)?.classList.toggle('apertada', on); };
+  const noTecl = () => atual === 'tutorial' || atual === 'configuracoes' && abaCfg === 'teclas', acende = (e, on) => { if (noTecl()) $(`.teclado [data-v="${e.code}"]`)?.classList.toggle('apertada', on); };
   addEventListener('keyup', e => acende(e, false), true);
   addEventListener('keydown', e => {
     if (!carregEl.hidden) return;
-    acende(e, true); if (!capturando && modalEl.hidden && atual === 'configuracoes' && abaCfg === 'teclas' && !/^(Escape|Tab|Enter|Space|Arrow.*|F\d+)$/.test(e.code)) e.preventDefault();
+    acende(e, true); if (!capturando && modalEl.hidden && noTecl() && !/^(Escape|Tab|Enter|Space|Arrow.*|F\d+)$/.test(e.code)) e.preventDefault();
     if (capturando) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.code === 'Escape') { capturando = null; render(true); } else if (!e.repeat) prender(e.code); return;
@@ -377,6 +387,7 @@ export function initMenu(hooks = {}) {
       if (carregEl.hidden) { carregEl.innerHTML = `${logo('grande')}<p></p><div class="xp"><i></i></div>`; carregEl.hidden = false; }
       carregEl.querySelector('p').textContent = texto; carregEl.querySelector('i').style.width = Math.round(Math.max(0, p) * 100) + '%';
     },
+    treinado(r) { ultRes = r; dentro = false; atual = null; try { localStorage.setItem('faroeste.treino', '1'); } catch { } show('treinado'); },
     resultado(r) { ultRes = r; dentro = false; atual = null; show('resultado'); },
     pausa(b) { if (b) { if (atual === 'pausa' || (dentro && atual === 'configuracoes')) return; dentro = true; show('pausa'); } else if (dentro) hide(); },
   };

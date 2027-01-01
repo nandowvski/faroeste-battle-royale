@@ -12,13 +12,13 @@ import { Maquete } from './maquete.js';
 import { Diag } from './diag.js';
 import { audio } from './audio.js';
 import { settings, onSettings, saveSettings } from './settings.js';
-import { initMenu } from './menu.js';
+import { initMenu, nomeTecla } from './menu.js';
 import { initHud } from './hud.js';
 import { account, semente as sementeDe } from './account.js';
 import { CHARS, WEAPONS, AMMO, JACKETS, HATS, REVOLVERS, pele } from './data.js';
 import { Jogo } from './jogo.js'; import { Aquece } from './aquece.js'; import { abreTudo } from './assets.js';
 import { Jogador } from './jogador.js';
-import { Rede } from './rede.js';
+import { Rede } from './rede.js'; import { Tutorial, carregaVozes } from './tutorial.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 import { Luzes } from './gi.js';
 import { Vidros } from './vidro.js';
@@ -34,7 +34,7 @@ setup(R); R.autoClear = false; R.info.autoReset = false;
 const S = new THREE.Scene(), F = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .08, 3800), camF = new THREE.PerspectiveCamera(58, 1, .02, 8); S.fog = new THREE.Fog(0xc4b4be, 300, 3200);
 const L = lights(S, 2048, 60), LF = { hemi: new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.7), sun: new THREE.DirectionalLight(0xffd9a4, 2.6) }; F.add(LF.hemi, LF.sun, LF.sun.target); LF.sun.target.position.set(.02, -.2, -.45); LF.sun.shadow.mapSize.set(1024, 1024); Object.assign(LF.sun.shadow.camera, { left: -.75, right: .75, top: .75, bottom: -.75, near: .3, far: 3.4 }); LF.sun.shadow.bias = -.0012; LF.sun.shadow.normalBias = .0016; LF.sun.shadow.radius = 2.4;
 const W = new World(S), fx = new FX(S), balas = new Balas(S, W), hud = initHud(settings), fr = new THREE.Frustum(), frM = new THREE.Frustum(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
-const gi = new Luzes(W), moveis = new Moveis(S); let expo = 1, solMao = 1, espelho = null, papel, pronto = false, jogo = null, jg = null, rede = null, pausado = false, menuG = null, chuva = 0, auto = 1;
+const gi = new Luzes(W), moveis = new Moveis(S); let expo = 1, solMao = 1, espelho = null, papel, pronto = false, jogo = null, jg = null, tut = null, rede = null, pausado = false, menuG = null, chuva = 0, auto = 1;
 
 // ---------- luz do dia, pôr do sol do menu e chuva tóxica ----------
 const C = h => new THREE.Color(h), LUZ = {
@@ -101,7 +101,7 @@ let maq = null, saiT = 0;
 function fechaAbertura() { if (maq) { maq.soltar(); maq = null; ab.classList.add('sai'); document.body.classList.remove('abrindo'); saiT = performance.now(); } else if (performance.now() - saiT > 600) ab.hidden = true; }
 function abertura() {
   const t = jogo.t, c = ab.firstChild, eq = jogo.explorar ? 1 : jogo.tamEq;
-  if (ab.hidden || !maq) { ab.hidden = false; document.body.classList.add('abrindo'); ab.classList.remove('sai'); if (!maq) { maq = new Maquete(W); maq.fila = (function* () { const j = jogo; yield* j.aquecer(); for (const id of fotosDe(j.atores)) if (!fotos.has(id)) yield () => foto(id); })(); } const d = Math.min(devicePixelRatio || 1, 2); c.width = innerWidth * d; c.height = innerHeight * d; ab.querySelector('.t b').textContent = eq > 1 ? 'SUA EQUIPE COMEÇA AQUI' : 'VOCÊ COMEÇA AQUI'; ab.querySelector('.t span').textContent = eq > 1 ? [jogo.eu, ...jogo.aliados(jogo.eu)].map(a => a.nome).join('  ·  ') : 'O lugar é sorteado. Ninguém vê onde os outros estão.'; }
+  if (ab.hidden || !maq) { ab.hidden = false; document.body.classList.add('abrindo'); ab.classList.remove('sai'); if (!maq) { maq = new Maquete(W); maq.fila = (function* () { const j = jogo; yield* j.aquecer(); if (tut) yield* tut.aquecer(); for (const id of fotosDe(j.atores)) if (!fotos.has(id)) yield () => foto(id); })(); } const d = Math.min(devicePixelRatio || 1, 2); c.width = innerWidth * d; c.height = innerHeight * d; ab.querySelector('.t b').textContent = tut ? 'TREINO DO TRINITY' : eq > 1 ? 'SUA EQUIPE COMEÇA AQUI' : 'VOCÊ COMEÇA AQUI'; ab.querySelector('.t span').textContent = tut ? 'Terra Seca: um treino rápido com o Trinity e o Pé de Pano.' : eq > 1 ? [jogo.eu, ...jogo.aliados(jogo.eu)].map(a => a.nome).join('  ·  ') : 'O lugar é sorteado. Ninguém vê onde os outros estão.'; }
   const u = smooth(-6.6, -.7, t); maq.mover(u, t, jogo.eu, innerWidth / innerHeight); papel.abertura(c, t, jogo.eu, u, maq);
   const n = Math.ceil(-t), e = ab.querySelector('.c b'); if (e._n !== n) { e._n = n; e.textContent = n; if (n <= 3) audio.tocar('contagem'); }
 }
@@ -110,9 +110,10 @@ function abertura() {
 // o que está equipado na conta entra vestido na partida, com os mesmos efeitos
 const cara = () => { const p = account.profile, e = p.equip || {}, b = v => (e[v] || '').split('@')[0], n = v => +(b(v).split('-')[1] || 0), pod = {}; for (const v in e) { const s = sementeDe((['hat', 'jaq', 'rev', 'win', 'esc'].includes(v) ? v : 'gear') + ':' + e[v]); if (s) pod[v] = s; } return { nome: p.nick, char: p.personagem, hat: b('hat'), skin: b('rev') || 'cano_longo', win: b('win') || 'padrao', esc: b('esc') || 'padrao', jaqueta: b('jaq'), gear: (e.bandoleira ? 'b' + n('bandoleira') : '') + (e.coldre ? 'c' + n('coldre') : ''), esp: e.esporas ? n('esporas') + 1 : 0, kit: e.kit ? n('kit') + 1 : 0, cantilm: e.cantilm ? n('cantilm') + 1 : 0, pod }; };
 function comecar(cfg, rd = null) {
-  encerrar(); fecharMenu(); jogo = new Jogo({ W, S, fx, audio, balas, nota: k => diag.nota(k) }, cfg, rd); W.vidros?.zera(); papel.ping = null; jg = new Jogador(jogo, { cam, F, papel, hud, audio, fx, settings, W, foto, fim: terminar }); menu.hide(); hud.show(true); hud.ensaio(); audio.musica('jogo'); pausado = false; chuva = 0; jogo.cam = cam.position; fx.cam = cam; cam.position.set(jogo.eu.x, jogo.eu.y + 2, jogo.eu.z); travar(); enviar = 0; if (TESTE) globalThis.T = { jogo, jg, cam, R, S, F, W, settings, hud };
+  encerrar(); fecharMenu(); jogo = new Jogo({ W, S, fx, audio, balas, nota: k => diag.nota(k) }, cfg, rd); W.vidros?.zera(); papel.ping = null; if (cfg.tutorial) tut = new Tutorial(jogo, { eu: jogo.eu, settings, audio, papel, nomeTecla, acabou: treinou }); jg = new Jogador(jogo, { cam, F, papel, hud, audio, fx, settings, W, foto, fim: terminar }); tut?.liga(jg); menu.hide(); hud.show(true); hud.ensaio(); audio.musica('jogo'); pausado = false; chuva = 0; jogo.cam = cam.position; fx.cam = cam; cam.position.set(jogo.eu.x, jogo.eu.y + 2, jogo.eu.z); travar(); enviar = 0; if (TESTE) globalThis.T = { jogo, jg, cam, R, S, F, W, settings, hud, tut };
 }
-function encerrar() { if (!jogo) return; registra(); jg.destruir(); jogo.destruir(); jogo = jg = null; hud.show(false); if (maq) fechaAbertura(); areia.some(); W.view = W.view0; ab.hidden = true; rt.hidden = true; fx.zone(null, cam.position, false, 1); }
+function encerrar() { if (!jogo) return; registra(); tut?.destruir(); tut = null; jg.destruir(); jogo.destruir(); jogo = jg = null; hud.show(false); if (maq) fechaAbertura(); areia.some(); W.view = W.view0; ab.hidden = true; rt.hidden = true; fx.zone(null, cam.position, false, 1); }
+const treinou = r => { encerrar(); soltar(); audio.musica('menu'); menu.treinado(r); };
 async function terminar(r) {
   const rd = rede; encerrar(); soltar(); audio.musica('menu'); let p = { xp: 0, moedas: 0 }; menu.resultado({ ...r, ...p }); if (r.vale) try { p = await account.premiar({ colocacao: r.posicao, abates: r.abates, modo: r.modo, jogadores: r.jogadores, segundos: r.tempo, comBot: r.comBot, proprios: r.proprios }); if (menu.tela() === 'resultado') menu.resultado({ ...r, ...p }); } catch (e) { menu.toast(e.message); }
   if (rd && !rd.morta) { if (rd.host) { rd.sair(); } else rd.sair(); rede = null; menu.sala(null); }
@@ -140,7 +141,8 @@ function novaRede() { rede?.sair(); rede = new Rede(cara, {
   saiu: id => { if (jogo) { const a = jogo.atores.find(q => q.peer === id); if (a) hud.aviso(`${a.nome} saiu`, '', 2); jogo.saiu(id); } }, caiu: t => { rede = null; if (jogo) { encerrar(); soltar(); menu.show('menu'); audio.musica('menu'); } menu.sala(null); menu.toast(t); } }); return rede; }
 const semente = () => TESTE && +new URLSearchParams(location.search).get('seed') || (Math.random() * 2 ** 31 | 0);
 const menu = initMenu({
-  prever, som: n => { audio.init(); audio.tocar(n); }, tela: t => { if (t === 'login' || t === 'menu') account.ready; },
+  prever, som: n => { audio.init(); audio.tocar(n); }, tela: t => { if (t === 'login' || t === 'menu') account.ready; if (t === 'tutorial') carregaVozes(audio); },
+  tutorial: () => { if (!pronto) return menu.show('menu'); carregaVozes(audio); comecar({ tipo: 'solo', modo: 'tutorial', jogadores: 2, bots: 'explorar', dif: 'facil', ctrl: false, cam: 'fp', seed: 2718, eu: 'eu', tutorial: true, humanos: [{ peer: 'eu', ...cara() }, { peer: 'trinity', nome: 'Trinity', char: 'cowboy', hat: 'vaqueiro', skin: 'cano_longo', win: 'padrao', esc: 'padrao', jaqueta: '', gear: '' }] }); },
   jogar: op => { if (!pronto) return menu.show('menu'); comecar({ tipo: 'solo', modo: op.modo, jogadores: op.jogadores, bots: op.bots, dif: op.dif, ctrl: op.ctrl, cam: 'fp', seed: semente(), eu: 'eu', humanos: [{ peer: 'eu', ...cara() }] }); },
   criarSala: async op => { const r = novaRede(); r.op = op; try { return await r.criar(); } catch (e) { rede = null; throw e; } }, entrarSala: async c => { const r = novaRede(); try { await r.entrar(c); } catch (e) { rede = null; throw e; } }, sairSala: () => { rede?.sair(); rede = null; }, iniciarSala: op => iniciar(op), opcoes: op => { if (rede?.host) { rede.op = op; rede.lista(); } },
   voltarAoJogo: () => { pausado = false; if (document.pointerLockElement !== cv) travar(); }, sairDaPartida: () => { encerrar(); rede?.sair(); rede = null; menu.sala(null); audio.musica('menu'); },
@@ -182,7 +184,7 @@ let muT = 0; const muL = []; function musicas(dt) {
 }
 function passo(dt) {
   tempo += dt; TEMPO.value = tempo; R.info.reset(); if (jogo) {
-    const d = pausado ? 0 : dt; if (d) { M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(M4); jg.update(d); if (!jogo) return; jogo.update(d, cam.position, fr); } if (jogo.t < 0) abertura(); else if (!ab.hidden) fechaAbertura(); jg.camera(Math.max(d, 1e-4)); if ((hudT += d) >= .0045 || !d) { hud.update(jg.estado(fps), hudT); hudT = 0; } /* a tela de 200 Hz não mostra mais que isso */ if (jg.abreMapa) papel.atualizar(jg.s, d);
+    const d = pausado ? 0 : dt; if (d) { M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(M4); tut?.update(d); if (!jogo) return; jg.update(d); if (!jogo) return; jogo.update(d, cam.position, fr); } if (jogo.t < 0) abertura(); else if (!ab.hidden) fechaAbertura(); jg.camera(Math.max(d, 1e-4)); if ((hudT += d) >= .0045 || !d) { hud.update(jg.estado(fps), hudT); hudT = 0; } /* a tela de 200 Hz não mostra mais que isso */ if (jg.abreMapa) papel.atualizar(jg.s, d);
     if (rede && !rede.morta && (enviar += dt) > .05) { enviar = 0; if (jg.duelo?.par) jogo.duelistas({ k: 'dx', d: jogo.meu() }, rede.id); if (rede.host) { for (const a of jogo.atores) if (a.peer && a !== jogo.eu) rede.para(a.peer, { k: 'st', d: jogo.retrato(a) }, true); } else rede.paraHost({ k: 'eu', i: jogo.eu.id, d: jogo.meu() }, true); }
     const p = cam.position, z = jogo.z, longe = p.z > 3000, bd = z && !longe ? Math.hypot(p.x - z.x, p.z - z.z) - z.r : -1e9, in_ = bd > 0 && jogo.t > 0; chuva = damp(chuva, in_ ? 1 : 0, 1.6, d || 1e-4); if (chuva < .002) chuva = 0; luz(LUZ.dia, LUZ.chuva, chuva); fx.zone(longe || jogo.t < 0 ? null : z, p, in_, d, W, audio); const vt = areia.update(d, jogo.clima, jogo.t, cam, dentroCasa, chuva, S); W.view = longe ? W.view0 : Math.min(W.view0, Math.max(280, areia.vis * 1.04)); if (vt.perto > .3 && d) jg.tremor = Math.max(jg.tremor, (vt.perto - .3) * .5); if (fx.clarao) { L.hemi.intensity += fx.clarao * 2.6; } W.skyU.raio.value = fx.clarao;
     if ((bordaT += d) > .25) { bordaT = 0; const q = { x: p.x, y: p.y - 1, z: p.z }; dentroCasa = longe || W.ceiling(q, 1.2) < p.y + 6; } audio.ouvinte(p.x, p.y, p.z, cam.rotation.y); const v = jogo.eu.cav !== null ? jogo.cavalos[jogo.eu.cav].vel : 0; audio.ambiente({ vento: longe ? .1 : clamp(.18 + vt.f * .85 + chuva * .3, 0, 1), galope: clamp((v - 4) / 10, 0, 1), interior: dentroCasa, noite: 0, chuva: in_ ? 1 : clamp(1 + bd / 240, 0, 1), dentro: in_, cx: z?.x || 0, cz: z?.z || 0 }); if (in_ && jogo.vivo(jogo.eu) && Math.random() < d * 5) audio.tocar('pingo', { vol: .35 }); if (longe && chuva) chuva = 0; fx.update(d, p, W, audio);
