@@ -2,9 +2,9 @@
 // Uso: node tools/pegadas.mjs [nome,...]. A mão é sempre a direita; a esquerda usa a peça espelhada (s: -1).
 import fs from 'fs'; import { Quaternion, Euler, Vector3 } from '../vendor/three.core.min.js'; import { DEDOS } from '../js/dedos.js';
 const V = (...a) => new Vector3(...a), qe = (x, y, z) => new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ')), M = {}, PAL = [];
-for (const f of ['armas', 'itens', 'maos']) {
+for (const f of ['armas', 'itens', 'petrechos', 'maos']) {
   const b = fs.readFileSync(new URL(`../assets/${f}.bin`, import.meta.url)), l = b.readUInt32LE(0); for (const h of JSON.parse(b.subarray(4, 4 + l))) {
-    if (h.t === 'mao' || h.m.endsWith('_1')) continue; const o = 4 + l + h.p, e = h.e || 8000, P = i => b.readInt16LE(o + i * 2) / e;
+    if (h.t === 'mao' || h.g === 'alca' || h.m.endsWith('_1')) continue; const o = 4 + l + h.p, e = h.e || 8000, P = i => b.readInt16LE(o + i * 2) / e;
     if (f === 'maos') { if (h.g === 'mao') { const Z = new Set(); for (let v = 0; v < h.n; v++) { const s = 4 + l + h.si + v * 4, w = 4 + l + h.sw + v * 4; let m = 0; for (let a = 0; a < 4; a++) if (b[s + a] === 1) m += b[w + a]; const p = [P(v * 3), P(v * 3 + 1), P(v * 3 + 2)], c = p.map(x => Math.round(x / .005)).join(); if (m > 200 && p[2] < -.004 && !Z.has(c)) { Z.add(c); PAL.push(p); } } } continue; }
     (M[h.m] ||= []).push([h.n, P]);
   }
@@ -19,7 +19,7 @@ export const DEF = {
   escopeta: ['escopeta', 1, [.006, .030, .066], [-.36, .40, -.32], [-.024, .000, -.076], [-.008, -.0010, -.0130], [-.020, .038, .036], 0, .012, .11, [[0, -1, .010]]],
   fuste: ['winchester', -1, [-.002, .012, -.235], [.1, .72, -1.30], [-.028, .002, -.075], null, [.023, .046, -.262], 0, .014, .25, [[0, -1, .016], [1, 1, .030]]],
   fusteEsc: ['escopeta', -1, [-.002, .0155, -.210], [.1, .72, -1.30], [-.028, .002, -.075], null, [.026, .048, -.240], 0, .014, .25, [[0, -1, .016], [1, 1, .034]]],
-  cantil: ['cantil', 1, [.1, -.06, .012], [0, .35, .1], [-.016, .004, -.07], null, [.06, .02, -.055], 0, .012, .15, []],
+  cantil: ['cantil_aberto', 1, [.1, -.06, .012], [0, .35, .1], [-.016, .004, -.07], null, [.06, .02, -.055], 0, .012, .15, []],
   bandagem: ['bandagem', 1, [.0515, 0, .006], [0, .25, .0], [-.015, .003, -.062], null, [.028, .036, -.045], 0, .012, .15, []],
   dinamite: ['dinamite', 1, [.054, -.03, .0], [0, .35, 0], [-.0155, .0, -.066], null, [.0, .004, .056], 0, .012, .15, []],
   bife: ['bife', 1, [.086, .0, .01], [.05, .5, -1.4], [-.030, .0, -.082], null, [.066, .036, .0], 0, .012, .15, []],

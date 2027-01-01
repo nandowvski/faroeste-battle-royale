@@ -46,13 +46,35 @@ def recolhe(p, S, folga=.006, alcance=.030, vezes=2): # o que está por baixo de
 def sob(R, ca, co): # camisa por baixo do colete: no peito só encosta, na manga recua mais, para não furar a cava quando o braço desce
     S = bvh(so_fora(co))
     for q in ca[:2]:
-        P0 = q['P'].copy(); recolhe(q, S, .006 + .010 * ss(.10, .45, q['W'][:, list(BR)].sum(1)), .05, 3); D = q['P'] - P0; k, inv = np.unique(np.round(P0 / 1e-4).astype(int), axis=0, return_inverse=True); inv = inv.reshape(-1); m = len(k); d = np.zeros((m, 3)); d[inv] = D; fixo = np.linalg.norm(d, axis=1) > 1e-6; E = inv[np.concatenate([q['F'][:, [0, 1]], q['F'][:, [1, 2]], q['F'][:, [2, 0]]])]
+        P0 = q['P'].copy(); axila = np.minimum(*[np.linalg.norm(P0 - R.Rd[x][2] - A3(g * -.02, -.11, 0), axis=1) for x, g in (('R', 1), ('L', -1))]); recolhe(q, S, .006 + np.maximum(.010 * ss(.10, .45, q['W'][:, list(BR)].sum(1)), .014 * ss(.12, .05, axila)), .05, 3); D = q['P'] - P0; k, inv = np.unique(np.round(P0 / 1e-4).astype(int), axis=0, return_inverse=True); inv = inv.reshape(-1); m = len(k); d = np.zeros((m, 3)); d[inv] = D; fixo = np.linalg.norm(d, axis=1) > 1e-6; E = inv[np.concatenate([q['F'][:, [0, 1]], q['F'][:, [1, 2]], q['F'][:, [2, 0]]])]
         for _ in range(4): s_ = np.zeros((m, 3)); c = np.zeros(m); np.add.at(s_, E[:, 0], d[E[:, 1]]); np.add.at(s_, E[:, 1], d[E[:, 0]]); np.add.at(c, E[:, 0], 1); np.add.at(c, E[:, 1], 1); d = np.where(fixo[:, None], d, s_ / np.maximum(c, 1)[:, None] * 1.05) # o pano mergulha aos poucos antes da beirada do colete
         q['P'] = P0 + d[inv]
-    some_debaixo(ca[0], co, .06)
+    for q in ca[:2]: mesmos_ossos(q, co)
+    for l, g, br in (('R', 1, 4), ('L', -1, 7)): # forro: fecha a fresta entre a manga e o colete na axila
+        m = ca[1]; A = R.Rd[l][2]; V, F = tubo([A + A3(g * x, y, 0) for x, y in ((-.090, -.030), (-.078, -.040), (-.055, -.058), (-.030, -.078), (-.006, -.098), (.012, -.116), (.020, -.126))], (.012, .036, .046, .046, .038, .022, .006), 9); w = np.zeros((len(V), NO)); k = ss(-.045, .020, g * (V[:, 0] - A[0])) * .7 + .1; w[:, br] = k; w[:, 2] = 1 - k
+        j = np.argmin(np.linalg.norm(centro(m) - (A + A3(0, -.1, 0)), axis=1)); u = np.broadcast_to(m['U'][j], (len(F), 3, 2)); n = len(m['P']); m['F'] = np.concatenate([m['F'], F + n]); m['U'] = np.concatenate([m['U'], u]); m['P'] = np.concatenate([m['P'], V]); m['W'] = np.concatenate([m['W'], w])
+    some_debaixo(ca[0], co, .06, fica=lambda P: np.minimum(*[np.linalg.norm(P - R.Rd[x][2] - A3(g * -.02, -.11, 0), axis=1) for x, g in (('R', 1), ('L', -1))]) < .115)
+def beirada_de(L): # pontos da beirada aberta das peças
+    from mathutils.kdtree import KDTree; B = []
+    for q in L:
+        k, inv = np.unique(np.round(q['P'] / 2e-4).astype(int), axis=0, return_inverse=True); inv = inv.reshape(-1); v = np.concatenate([q['F'][:, [0, 1]], q['F'][:, [1, 2]], q['F'][:, [2, 0]]]); s = np.sort(inv[v], 1); _, i, c = np.unique(s, axis=0, return_index=True, return_counts=True); e = v[i[c == 1]]; [B.append(q['P'][e[:, 0]] * (1 - t) + q['P'][e[:, 1]] * t) for t in (0, .5)]
+    B = np.concatenate(B); kd = KDTree(len(B)); [kd.insert(b, i) for i, b in enumerate(B)]; kd.balance(); return kd
+def mesmos_ossos(p, co, alcance=.030): # o pano coberto pelo colete se mexe igual a ele: nenhum passa na frente do outro quando o braço desce
+    L = so_fora(co); S = bvh(L); kd = beirada_de(L); W = p['W'].copy(); K = np.zeros(len(W)); D = W.copy()
+    for i, q in enumerate(p['P']):
+        a, nn, t, d = S['b'].find_nearest(Vector(q), alcance)
+        if a is None: continue
+        a, nn = np.array(a), np.array(nn); h = (q - a) @ nn
+        if h > .004 or np.linalg.norm(q - a - nn * h) > .004: continue
+        T = S['F'][t]; x = S['P'][T]; m = np.linalg.lstsq(np.vstack([x.T, np.ones(3)]), np.append(a, 1.), rcond=None)[0]; m = np.clip(m, 0, 1); D[i] = (S['W'][T] * (m / m.sum())[:, None]).sum(0); K[i] = ss(-.004, .014, kd.find(Vector(a))[2])
+    K = macio(p, K, 3) * (K > 0); p['W'] = W * (1 - K[:, None]) + D * K[:, None]; return p
+def macio(p, v, vezes=25): # espalha um valor por vértice pelos vizinhos: o corte sai redondo, sem dentes
+    k, inv = np.unique(np.round(p['P'] / 1e-4).astype(int), axis=0, return_inverse=True); inv = inv.reshape(-1); m = len(k); c = np.zeros(m); s = np.zeros(m); np.add.at(c, inv, 1); np.add.at(s, inv, v); v = s / c; E = inv[np.concatenate([p['F'][:, [0, 1]], p['F'][:, [1, 2]], p['F'][:, [2, 0]]])]; c = np.ones(m); np.add.at(c, E.reshape(-1), 1)
+    for _ in range(vezes): s = v.copy(); np.add.at(s, E[:, 0], v[E[:, 1]]); np.add.at(s, E[:, 1], v[E[:, 0]]); v = s / c
+    return v[inv]
 def cava(R, p, sobra=.0, desce=.16): # cava sem manga: corte reto do ombro até debaixo do braço
     P, W = p['P'], p['W']
-    for s, sg in (('R', 1), ('L', -1)): A = R.Rd[s][2]; b = W[:, list((4, 5, 6, 16) if sg > 0 else (7, 8, 9, 17))].sum(1); f = np.minimum(sg * P[:, 0] - (sg * A[0] + sobra) + .10 * (P[:, 1] - A[1]) * (P[:, 1] < A[1]) * -1. * 0 - .0, b - .04); p = corta(p, f); P, W = p['P'], p['W']
+    for s, sg in (('R', 1), ('L', -1)): A = R.Rd[s][2]; b = macio(p, W[:, list((4, 5, 6, 16) if sg > 0 else (7, 8, 9, 17))].sum(1)); f = np.minimum(sg * P[:, 0] - (sg * A[0] + sobra) - .30 * np.maximum(0, A[1] - .045 - P[:, 1]), b - .02); p = corta(p, f); P, W = p['P'], p['W']
     return p
 def centro(p): return p['P'][p['F']].mean(1)
 def pw(p, ossos): return p['W'][p['F']].mean(1)[:, list(ossos)].sum(1)
@@ -175,7 +197,7 @@ def tapa(p, maximo=.45): # fecha buracos pequenos da malha (o bolso do paletó �
         for i in range(m): j = (i + 1) % m; nf.append((iv[j], iv[i], ce)); nu.append((uv[j], uv[i], uv.mean(0)))
     if nf: p['P'] = np.concatenate([p['P'], np_]); p['W'] = np.concatenate([p['W'], nw]); p['F'] = np.concatenate([p['F'], np.array(nf)]); p['U'] = np.concatenate([p['U'], np.array(nu)])
     return p
-def some_debaixo(p, L, margem=.028, alcance=.034): # tira da peça o que fica coberto por L longe da beirada: não fura a roupa de cima quando o braço desce
+def some_debaixo(p, L, margem=.028, alcance=.034, fica=None): # tira da peça o que fica coberto por L longe da beirada: não fura a roupa de cima quando o braço desce
     from mathutils.kdtree import KDTree; L = so_fora([q for q in (L if isinstance(L, list) else [L])]); S = bvh(L); B = []
     for q in L:
         k, inv = np.unique(np.round(q['P'] / 2e-4).astype(int), axis=0, return_inverse=True); inv = inv.reshape(-1); v = np.concatenate([q['F'][:, [0, 1]], q['F'][:, [1, 2]], q['F'][:, [2, 0]]]); s = np.sort(inv[v], 1); _, i, c = np.unique(s, axis=0, return_index=True, return_counts=True); e = v[i[c == 1]]; [B.append(q['P'][e[:, 0]] * (1 - t) + q['P'][e[:, 1]] * t) for t in (0, .5)]
@@ -185,6 +207,7 @@ def some_debaixo(p, L, margem=.028, alcance=.034): # tira da peça o que fica co
         if a is None: continue
         a, nn = np.array(a), np.array(nn); h = (q - a) @ nn
         if h < .001 and (np.linalg.norm(q - a - nn * h) < .004 or kd.find(Vector(a))[2] > margem) and kd.find(Vector(q))[2] > margem: dentro[i] = 1
+    if fica: dentro &= ~fica(p['P'])
     m = ~dentro[p['F']].all(1); print('   debaixo', p['g'], len(m), '->', m.sum()); q = filtra(p, m); o = dict(p); p.clear(); p.update(q); p['cheia'] = o; return p
 def abre(p, vao): # abre a frente: some a faixa do meio, |x| < vao(y)
     P = p['P']; return corta(p, np.where(P[:, 2] < .01, vao(P[:, 1]) - abs(P[:, 0]), -1.))
@@ -484,7 +507,7 @@ ROUPAS = ('male_casualsuit01', 'male_casualsuit05', 'male_elegantsuit01', 'shoes
 def prepara(n): # corpo, pele e superfície do rosto
     g = GENTE[n]; R = base(g.get('corpo', G.MASC), ROUPAS, rosto=g['rosto']); cb = {'jaqueta': (.20, .295, .36)}.get(n, (.045, .030, .024)); cam = camada_pele(R, 'pele_' + n, g['tex'], g['olho'], g['barba'], cb, sem=len(n) * .1); pe = pele(R, g['pele'], 'pele_' + n); R.peca_rosto = [p for p in pe if p['g'] == 'rosto']; return R, cam, pe
 def cowboy(R, pe):
-    az = (.055, .13, .24); ca = camisa(R, None, az, t=.035); cl = calca(R, (.42, .33, .20)); tr = ca[0]; S = bvh([tr, cl] + R.peca_rosto[1:]); co = colete_aberto(R, bvh([tr, cl, ca[1]] + R.peca_rosto[1:]), (.19, .075, .03)); sob(R, ca, co); cb, cbi = cinturao(bvh([cl, tr] + co), COURO); ci = cinto(S, 1.045, (.15, .06, .025)); cd = coldre(bvh([cl]), cbi, (.20, .082, .034)); S3 = bvh(co + ca)
+    az = (.055, .13, .24); ca = camisa(R, None, az, t=.035); cl = calca(R, (.42, .33, .20)); tr = ca[0]; S = bvh([tr, cl] + R.peca_rosto[1:]); ci = cinto(S, 1.045, (.15, .06, .025)); co = colete_aberto(R, bvh([tr, cl, ca[1]] + R.peca_rosto[1:] + (ci if isinstance(ci, list) else [ci])), (.19, .075, .03)); sob(R, ca, co); cb, cbi = cinturao(bvh([cl, tr] + co), COURO); cd = coldre(bvh([cl]), cbi, (.20, .082, .034)); S3 = bvh(co + ca)
     return [ca, cl, co, cb, ci, cd, geo2(mochila(S3), t='casaco'), geo2(alcas(S3, (.13, .05, .022)), t='casaco'), geo2(bandoleira(S3, COURO, balas=False, larg=.034), t='casaco'), botina(R, (.16, .07, .032)), barras(bvh([cl]), R, (.36, .28, .17)), cabelo(R, 'short02', (.075, .036, .018)), sobrancelha(R, 'eyebrows/eyebrow001', (.05, .025, .014), 1.8), cilios(R, (.03, .02, .015))]
 def geo2(L, **k): [p.update(k) for p in L]; return L
 def xerife(R, pe):
@@ -501,7 +524,7 @@ def frisos(S, cor): # risquinhos vermelhos na frente do colete
         if len(C) > 3: L.append(tira(np.array(C), np.repeat(FR[None], len(C), 0), .0035, .0012)[:2])
     return geo('frisos', junta_geo(L), S, cor, 5, None, 'casaco')
 def cowgirl(R, pe):
-    bl = (.62, .56, .46); ca = camisa(R, None, bl, t=.01); tr = ca[0]; cl = afina(R, calca(R, (.050, .10, .19), .30), .43, .72); S = bvh([tr, cl] + R.peca_rosto[1:]); co = colete_fino(R, S, (.15, .060, .026), sup=4, yb=.965); sob(R, ca, co); tr.update(corta(tr, 1.03 - tr['P'][:, 1])); cb, cbi = cinturao(bvh([cl] + co), COURO, y=.965); cd = coldre(bvh([cl]), cbi, (.20, .082, .034)); cn = [cano_bota(R, bvh([cl]), s, (.20, .065, .028), .43) for s in 'RL']
+    bl = (.62, .56, .46); ca = camisa(R, None, bl, t=.01); tr = ca[0]; cl = afina(R, calca(R, (.050, .10, .19), .30), .43, .72); S = bvh([tr, cl] + R.peca_rosto[1:]); co = colete_fino(R, S, (.15, .060, .026), sup=4, yb=.965); sob(R, ca, co); tr.update(corta(tr, .90 - tr['P'][:, 1])); recolhe(tr, bvh([cl]), .004, .05, 3); cb, cbi = cinturao(bvh([cl] + co), COURO, y=.965); cd = coldre(bvh([cl]), cbi, (.20, .082, .034)); cn = [cano_bota(R, bvh([cl]), s, (.20, .065, .028), .43) for s in 'RL']
     return [ca, cl, co, cb, cd, presilha_coxa(bvh([cl]), R, COURO, .70), botina(R, (.20, .065, .028)), cn, afasta(cabelo(R, 'long01', (.26, .050, .016)), bvh(so_fora(co) + [tr]), .008), sobrancelha(R, 'eyebrows/eyebrow010', (.13, .035, .016)), cilios(R, (.02, .012, .01), .9)]
 def jaqueta(R, pe):
     cs = (.040, .030, .026); ca = camisa(R, None, (.60, .58, .53)); tr = ca[0]; cl = calca(R, (.036, .030, .028)); S0 = bvh([tr, cl] + R.peca_rosto[1:]); co = geo2(colete_fino(R, S0, (.055, .044, .038)), t=''); sob(R, ca, co); S = bvh([tr, cl, ca[1]] + co + R.peca_rosto[1:]); cb, cbi = cinturao(bvh([cl]), COURO, balas=0); cz = casaco(R, bvh([tr, cl, ca[1]] + co + R.peca_rosto[1:] + cb), cs, .34, liso=True); [some_debaixo(recolhe(q, bvh(so_fora(cz[:1]))), cz[:1], .028, .07) for q in co + ca[:1]]; [q.update(corta(q, np.minimum(np.maximum(abs(q['P'][:, 0]) - w, q['P'][:, 2] + .02), 1.43 - q['P'][:, 1]))) for q, w in [(c_, .104) for c_ in co] + [(tr, .088)]]; cd = coldre(bvh(so_fora(cz[:2])), cbi, (.20, .082, .034))
