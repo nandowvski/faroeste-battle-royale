@@ -6,7 +6,7 @@ export const DEF = {
   teclas: { frente: 'KeyW', tras: 'KeyS', esq: 'KeyA', dir: 'KeyD', correr: 'ShiftLeft', pular: 'Space', agachar: 'ControlLeft', usar: 'KeyE', recarregar: 'KeyR', cavalo: 'KeyV', espora: 'KeyC', empinar: 'KeyN', arma1: 'Digit1', arma2: 'Digit2', arma3: 'Digit3', dinamite: 'Digit4', cantil: 'Digit5', bandagem: 'Digit6', bife: 'Digit7', mapa: 'KeyM', inventario: 'Tab' },
   hud: { escala: 1, minimapa: true, bussola: true, buffs: true, dano: true, fps: true, dicas: true },
   camera: { fov1: 75, maos1: 0, fov3: 75, dist3: 3.6 },
-  graficos: { qualidade: 'alto', escala: 1, distancia: 1, sombras: 'alta', limiteFps: 0, telaCheia: true, sens: 1, sensMira: .7, inverterY: false },
+  graficos: { qualidade: 'alto', escala: 1, distancia: 1, sombras: 'alta', limiteFps: 0, direto: true, telaCheia: true, sens: 1, sensMira: .7, inverterY: false },
 };
 export const PRESETS = { alto: { escala: 1, distancia: 1, sombras: 'alta' }, medio: { escala: .85, distancia: .8, sombras: 'media' }, baixo: { escala: .65, distancia: .6, sombras: 'off' } };
 export const KEYS = DEF.teclas;

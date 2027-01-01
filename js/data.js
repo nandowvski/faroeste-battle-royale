@@ -1,5 +1,5 @@
 // Regras do jogo: armas, itens, chapéus, jaquetas, personagens e níveis. Buffs sempre pequenos.
-export const VERSION = 'v0.0307';
+export const VERSION = 'v0.0308';
 // Efeitos: cada item dá um só, de qualquer tipo. Comum vale 5%, raro 10% e épico 15%. O texto sai sozinho dos números.
 const NOME = { draw: 'de saque', critd: 'de dano crítico', crit: 'de chance de crítico', vel: 'de movimento a pé', prec: 'de precisão de longe', reload: 'de recarga', rate: 'de velocidade de disparo', def: 'de defesa', heal: 'na cura', stam: 'de fôlego a pé', gal: 'de velocidade do cavalo', tox: 'contra a chuva tóxica', sil: 'de passo silencioso', mira: 'de mira estável', dmg: 'de dano' };
 export const textoBuff = b => Object.entries(b).map(([k, v]) => `+${Math.round(v * 100)}% ${NOME[k]}`).join(' · ');
