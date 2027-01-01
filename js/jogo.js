@@ -190,7 +190,7 @@ export class Jogo {
   // ---------- pedidos ----------
   ped_pega(d) { const l = this.loot.get(d.id), a = this.atores[d.i]; if (!l || !a) return; this.avisar('some', { id: d.id }); if (a.bot) this.bots.ganhou(a, l.it); else this.avisar('da', { a: a.id, it: l.it }); }
   ped_solta(d) { this.avisar('nasce', { id: this.lid++, it: d.it, x: d.x, y: (d.y ?? this.W.height(d.x, d.z)) + .02, z: d.z, ry: Math.random() * TAU }); }
-  ped_cura(d) { const a = this.atores[d.i]; if (a.st === 'vivo') this.avisar('cura', { a: a.id, h: Math.min(100, Math.round(a.hp + (d.b ? 50 : 30) * (1 + this.buff(a, 'heal')))) }); }
+  ped_cura(d) { const a = this.atores[d.i]; if (a.st === 'vivo') this.avisar('cura', { a: a.id, h: Math.min(100, Math.round(a.hp + (d.b ? 50 * (1 + this.buff(a, 'heal')) : 30)) /* bandagem: sempre 30, como o Trinity ensina; o kit só a deixa mais rápida */) }); }
   ped_reviveu(d) { const b = this.atores[d.a], a = this.atores[d.i]; if (b.st === 'caido' && a.st === 'vivo' && !this.espera(b) && Math.hypot(a.x - b.x, a.z - b.z) < 4) this.avisar('levanta', { a: b.id }); }
   ped_look(d) { this.avisar('look', { a: d.i, o: d.o }); }
   // quem morreu de vez assume um bot vivo; o anfitrião confirma, para dois não pegarem o mesmo

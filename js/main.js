@@ -34,7 +34,7 @@ setup(R); R.autoClear = false; R.info.autoReset = false;
 const S = new THREE.Scene(), F = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .08, 3800), camF = new THREE.PerspectiveCamera(58, 1, .02, 8); S.fog = new THREE.Fog(0xc4b4be, 300, 3200);
 const L = lights(S, 2048, 60), LF = { hemi: new THREE.HemisphereLight(0xd4def0, 0xc89a70, 1.7), sun: new THREE.DirectionalLight(0xffd9a4, 2.6) }; F.add(LF.hemi, LF.sun, LF.sun.target); LF.sun.target.position.set(.02, -.2, -.45); LF.sun.shadow.mapSize.set(1024, 1024); Object.assign(LF.sun.shadow.camera, { left: -.75, right: .75, top: .75, bottom: -.75, near: .3, far: 3.4 }); LF.sun.shadow.bias = -.0012; LF.sun.shadow.normalBias = .0016; LF.sun.shadow.radius = 2.4;
 const W = new World(S), fx = new FX(S), balas = new Balas(S, W), hud = initHud(settings), fr = new THREE.Frustum(), frM = new THREE.Frustum(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
-const gi = new Luzes(W), moveis = new Moveis(S); let expo = 1, solMao = 1, espelho = null, papel, pronto = false, jogo = null, jg = null, tut = null, rede = null, pausado = false, menuG = null, chuva = 0; const nit = new Nitidez();
+const gi = new Luzes(W), moveis = new Moveis(S); let expo = 1, solMao = 1, espelho = null, papel, pronto = false, jogo = null, jg = null, tut = null, rede = null, pausado = false, menuG = null, chuva = 0; const nit = new Nitidez(); let troca = false;
 
 // ---------- luz do dia, pôr do sol do menu e chuva tóxica ----------
 const C = h => new THREE.Color(h), LUZ = {
@@ -165,8 +165,8 @@ canal.port1.onmessage = () => {
 };
 if (TESTE) globalThis.LACO = () => ({ folga, ritmo, fila: fila.length });
 function quadro(agora) {
-  agenda(); if (!pronto) return; const lim = G.limiteFps, e = agora - ant; if (lim > 0 && e < 1000 / lim - .4) return; ant = lim > 0 ? agora - (e < 2000 / lim ? e % (1000 / lim) : 0) : agora; let dt = Math.min(e / 1000, .1); diag.comeco(); if (e > 0) { mq = damp(mq, Math.min(e, 250), 3, dt); fps = 1000 / mq; } const c0 = performance.now(); passo(dt); const c = performance.now() - c0; med.n++; med.cpu += c; med.max = Math.max(med.max, c); diag.quadro(e, c, regra - c0, folga, pausado || document.hidden ? null : jogo?.t);
-  if (jogo && !TESTE) { if (pausado || document.hidden || jogo.t < 1) nit.zera(); else if (nit.passo(dt, fps, c / Math.max(mq, 1), lim)) qualidade(); }
+  agenda(); if (!pronto) return; const lim = G.limiteFps, e = agora - ant; if (lim > 0 && e < 1000 / lim - .4) return; ant = lim > 0 ? agora - (e < 2000 / lim ? e % (1000 / lim) : 0) : agora; let dt = Math.min(e / 1000, .1); diag.comeco(); if (e > 0) { mq = damp(mq, Math.min(e, 250), 3, dt); fps = 1000 / mq; } const c0 = performance.now(); if (troca) { troca = false; qualidade(); } /* mudar o tamanho apaga a tela: só antes de desenhar, senão ela pisca preta */ passo(dt); const c = performance.now() - c0; med.n++; med.cpu += c; med.max = Math.max(med.max, c); diag.quadro(e, c, regra - c0, folga, pausado || document.hidden ? null : jogo?.t);
+  if (jogo && !TESTE) { if (pausado || document.hidden || jogo.t < 1) nit.zera(); else if (nit.passo(dt, fps, c / Math.max(mq, 1), lim)) troca = true; }
 }
 // o olho se acostuma: dentro de casa a imagem clareia devagar, e as mãos recebem a luz do cômodo
 const fazEspelho = () => G.qualidade === 'baixo' ? null : espelho ||= new Espelho(R, S, W, gi, G.qualidade === 'alto' ? 256 : 128);

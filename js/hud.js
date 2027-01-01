@@ -87,7 +87,7 @@ export function initHud(settings) {
   const CORES = { cavalo: '#8fe0ff', amigo: '#6fe06f', ping: '#ffd24a', cidade: '#fff' };
 
   function minimapa(s) {
-    const W = 340, C = W / 2, alcance = 230, k = C / alcance, mapa = s.mapCanvas;
+    const W = 340, C = W / 2, alcance = 230 / Math.min(3, Math.max(.5, settings.hud.zoom || 1)), k = C / alcance, mapa = s.mapCanvas;
     mx.save(); mx.clearRect(0, 0, W, W); mx.beginPath(); mx.arc(C, C, C - 5, 0, 7); mx.clip();
     mx.fillStyle = '#8a6a44'; mx.fillRect(0, 0, W, W);
     if (mapa) { const E = s.mapSize * k; mx.drawImage(mapa, C - (s.x + s.mapSize / 2) * k, C - (s.z + s.mapSize / 2) * k, E, E); }

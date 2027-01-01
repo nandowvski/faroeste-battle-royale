@@ -2,7 +2,7 @@
 import { G, MAT, TMAT, SPLAT, LAMPS, DET, SOL, SOLC, TEMPO, K, nevoa, detail, THREE, lin } from './geo.js';
 import { rng, noise, fbm, smooth, lerp, clamp } from './util.js';
 import { Site, SIGNS } from './buildings.js';
-import { Relva } from './relva.js';
+import { Relva } from './relva.js'; import { Arvores } from './arvores.js';
 import { Rede } from './luz.js';
 import './lugares.js';
 
@@ -232,12 +232,12 @@ export class World {
     place(850, (g, x, y, z) => { const s = r.range(.3, .6); g.kind = K.cacto; g.suave = 1; for (let i = 0; i < 3; i++) g.loft([{ p: [x + (i - 1) * s * 1.3, y - .05, z + (i % 2) * s], rx: s * .5, col: 0x71904a }, { p: [x + (i - 1) * s * 1.3, y + s * .6, z + (i % 2) * s], rx: s * .62, col: 0x71904a }, { p: [x + (i - 1) * s * 1.3, y + s * 1.2, z + (i % 2) * s], rx: s * .3, col: 0x86a356 }, { p: [x + (i - 1) * s * 1.3, y + s * 1.32, z + (i % 2) * s], rx: s * .08, col: 0x86a356 }], 12); g.kind = 0; g.suave = 0; });
     place(4300, (g, x, y, z) => bush(g, x, y - .05, z, r.range(.6, 1.3), r.pick([0x8f9350, 0xa8934c, 0xc49a4a, 0x7f8a4a])));
     place(2500, (g, x, y, z) => { const s = r() < .16 ? r.range(1.8, 4) : r.range(.35, 1.2), q = r.range(.7, 1.3); g.rock(x, y - s * .25, z, s, s * r.range(.9, 1.5), s * q, r.pick([0xc0623f, 0xb3573a, 0xc97a50, 0xa85038]), 7); if (s > .7) cyl(x, z, y, s * .9 * Math.min(1, q + .1), s * .95); });
-    place(250, (g, x, y, z) => { tree(g, x, y, z); cyl(x, z, y, .22, 2); });
+    /* os sorteios antigos continuam iguais, para nada mais mudar de lugar no mapa; o desenho das árvores é de js/arvores.js */ const lixo = new G(r), AR = []; lixo.jit = .08; place(250, (g, x, y, z) => { tree(lixo, x, y, z); AR.push([x, y, z, .85 + (AR.length * .618 % 1) * .5, 1]); cyl(x, z, y, .22, 2); });
     // verde só na beira do rio
-    for (let i = 0; i < 2100; i++) { const l = r.pick(RIVER), k = r.int(1, l.length - 1), t = r(), x = lerp(l[k - 1].x, l[k].x, t) + r.range(-60, 60), z = lerp(l[k - 1].z, l[k].z, t) + r.range(-60, 60), d = riverDist(x, z); if (d < 17 || d > 52 || roadDist(x, z) < 9 || Math.abs(x) > HALF - 10 || Math.abs(z) > HALF - 10 || !free(x, z)) continue; if (TOWNS.some(q => Math.hypot(q.x - x, q.z - z) < 100)) continue; const y = this.height(x, z), g = bin(x, z); if (r() < .13) { const s = r.range(1.6, 2.8); g.loft([{ p: [x, y - .2, z], rx: .16 * s, col: 0x6b4a34 }, { p: [x, y + 1.3 * s, z], rx: .1 * s, col: 0x6b4a34 }], 5); for (let q = 0; q < 3; q++) g.rock(x + r.range(-.6, .6) * s, y + (.9 + q * .35) * s, z + r.range(-.6, .6) * s, s * .75, s * .9, s * .75, r.pick([0x6f9440, 0x7ea04a, 0x5f8438]), 7); cyl(x, z, y, .3, 3); } else bush(g, x, y - .05, z, r.range(.6, 1.2), r.pick([0x7f9c45, 0x6f8f3f, 0x9aa850])); }
+    for (let i = 0; i < 2100; i++) { const l = r.pick(RIVER), k = r.int(1, l.length - 1), t = r(), x = lerp(l[k - 1].x, l[k].x, t) + r.range(-60, 60), z = lerp(l[k - 1].z, l[k].z, t) + r.range(-60, 60), d = riverDist(x, z); if (d < 17 || d > 52 || roadDist(x, z) < 9 || Math.abs(x) > HALF - 10 || Math.abs(z) > HALF - 10 || !free(x, z)) continue; if (TOWNS.some(q => Math.hypot(q.x - x, q.z - z) < 100)) continue; const y = this.height(x, z), g = bin(x, z); if (r() < .13) { const s = r.range(1.6, 2.8); lixo.loft([{ p: [x, y - .2, z], rx: .16 * s, col: 0x6b4a34 }, { p: [x, y + 1.3 * s, z], rx: .1 * s, col: 0x6b4a34 }], 5); for (let q = 0; q < 3; q++) lixo.rock(x + r.range(-.6, .6) * s, y + (.9 + q * .35) * s, z + r.range(-.6, .6) * s, s * .75, s * .9, s * .75, r.pick([0x6f9440, 0x7ea04a, 0x5f8438]), 7); AR.push([x, y, z, .62 + s * .17, 0]); cyl(x, z, y, .3, 3); } else bush(g, x, y - .05, z, r.range(.6, 1.2), r.pick([0x7f9c45, 0x6f8f3f, 0x9aa850])); }
     // pedaços de vida perto das cidades
     for (const t of TOWNS) for (let i = 0; i < 46; i++) { const a = r() * 6.28, d = r.range(60, 125), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; const lz = Math.abs(t.k ? x - t.x : z - t.z); if (lz < 34 || this.rede.perto(x, z, 3)) continue; const y = this.height(x, z), g = bin(x, z); if (i % 5 === 0) { saguaro(g, x, y, z, r.range(.8, 1.3)); cyl(x, z, y, .3, 3.6); } else bush(g, x, y, z, r.range(.6, 1.2), r.pick([0xa8934c, 0xc49a4a, 0x8f9350])); }
-    for (const b of bins.values()) { const m = World.mesh(b.g.build()); this.group.add(m); this.propCells.push({ x: b.x, z: b.z, m }); }
+    this.arvores = new Arvores(AR, this.group); for (const b of bins.values()) { const m = World.mesh(b.g.build()); this.group.add(m); this.propCells.push({ x: b.x, z: b.z, m }); }
   }
   // a água usa a mesma malha do chão e só existe onde o leito está mais baixo que ela: nunca passa por cima da terra
   riverMesh(mat) {
@@ -299,7 +299,7 @@ export class World {
     for (const s of this.sites) { const d = Math.hypot(p.x - s.x, p.z - s.z) - s.r; s.near.visible = d < 160; s.far.visible = !s.near.visible && d < V; s.nn.visible = s.inn.visible = d < 25 && s.near.visible; s.nf.visible = d < 60; if (s.sg) s.sg.visible = d < 200; }
     for (const c of this.propCells) c.m.visible = Math.hypot(p.x - c.x, p.z - c.z) < V * .42 + 140; }
     if (this.lampL && (this.lt = (this.lt || 0) + 1) % 12 === 1) { const L = []; for (const l of this.lampL) { const d = Math.hypot(l[0] - p.x, (l[1] - p.y) * 1.5, l[2] - p.z); if (d < 60) L.push([d - l[3], l]); } L.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 6; i++) L[i] ? LAMPS.value[i].set(...L[i][1]) : LAMPS.value[i].set(0, -999, 0, 0); }
-    this.rede.update(p); this.relva.R = this.grassR; this.relva.update(p); this.skyG.position.set(p.x, 0, p.z);
+    this.rede.update(p); this.arvores.update(p, V * .42 + 140); this.relva.R = this.grassR; this.relva.update(p); this.skyG.position.set(p.x, 0, p.z);
   }
   // ---------- física ----------
   near(x, z, r, fn) {
