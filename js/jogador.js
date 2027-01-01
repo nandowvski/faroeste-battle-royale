@@ -99,7 +99,7 @@ export class Jogador {
   }
   // ---------- quadro ----------
   update(dt) {
-    const j = this.j, a = this.a, S = this.settings, G = S.graficos, jogando = j.t >= 0; let [dx, dy] = this.m; this.m = [0, 0]; if (dt > 0) { this.sway[0] = damp(this.sway[0], clamp(dx * .0016, -.05, .05), 10, dt); this.sway[1] = damp(this.sway[1], clamp(-dy * .0016, -.05, .05), 10, dt); }
+    const j = this.j, a = this.a, S = this.settings, G = S.graficos, jogando = j.t >= 0; let [dx, dy] = this.m; this.m = [0, 0]; if (dt > 0) { const q = .0016 / Math.max(.25, dt * 120); this.sway[0] = damp(this.sway[0], clamp(dx * q, -.05, .05), 10, dt); this.sway[1] = damp(this.sway[1], clamp(-dy * q, -.05, .05), 10, dt); }
     if (this.irDuelo > 0 && (this.irDuelo -= dt) <= 0) { this.irDuelo = 0; this.duelo = new Duelo(this, this.par); this.par = null; } if (this.irVer > 0 && (this.irVer -= dt) <= 0) { this.irVer = 0; this.assistir(); } if (this.acabou > 0 && (this.acabou -= dt) <= 0) { this.fim(this.resultado()); return; }
     const vivo = a.st === 'vivo' || a.st === 'caido' || this.duelo, w = this.arma; const z = this.primeira || a.ads > .3 ? 1 + (w.zoom - 1) * a.ads : 1, s = .0021 * G.sens * (a.ads > .3 ? G.sensMira / Math.sqrt(z) : 1);
     if (this.abreMapa) { this.papel[this.bt[0] ? 'arrastar' : 'mover'](dx * 1.1, dy * 1.1); if (this.rodou) this.papel.roda(this.rodou); if (this.clq[2] && vivo) { const p = this.papel.mundo(); this.ping = this.ping && Math.hypot(this.ping.x - p.x, this.ping.z - p.z) < 60 ? null : p; this.papel.t = 9; this.audio.tocar('clique'); this.j.pedir('ping', { i: a.id, p: this.ping }); } }
