@@ -13,7 +13,7 @@ export class Aquece {
   }
   // o mundo inteiro, em lotes, na tela de carregar
   async mundo(g, aviso, lote = 2.5e5) {
-    const T = [], L = [], ja = new Set(); g.traverse(o => { T.push([o, o.visible, o.frustumCulled]); const q = o.geometry; if (q && !(o.isInstancedMesh && !o.count)) { o.visible = false; if (!ja.has(q) || o.isInstancedMesh) { ja.add(q); L.push(o); } } else o.visible = true; }); let i = 0;
+    const T = [], L = [], ja = new Set(); g.traverse(o => { T.push([o, o.visible, o.frustumCulled]); const q = o.geometry; if (q && !(o.isInstancedMesh && !o.count)) { o.visible = false; const k = q.id + ':' + o.material.id; if (!ja.has(k) || o.isInstancedMesh) { ja.add(k); L.push(o); } } else o.visible = true; }); let i = 0;
     while (i < L.length) { const B = []; let n = 0; while (i < L.length && n < lote) { const o = L[i++]; n += (o.geometry.index || o.geometry.attributes.position).count / 3 * (o.count || 1); o.visible = true; o.frustumCulled = false; B.push(o); } this.desenha([g]); for (const o of B) o.visible = false; aviso?.(i / L.length); await new Promise(r => setTimeout(r)); }
     for (const [o, v, f] of T) { o.visible = v; o.frustumCulled = f; }
   }

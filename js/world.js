@@ -131,15 +131,17 @@ export class World {
   rim() { const g = new G(rng(2)), a = [], q = 40; for (let i = 0; i < q; i++) { const t = i / q * Math.PI * 2, m = Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))); a.push([Math.cos(t) * (HALF - 4) / m, Math.sin(t) * (HALF - 4) / m, Math.cos(t) * 3400, Math.sin(t) * 3400]); } for (let i = 0; i < q; i++) { const A = a[i], B = a[(i + 1) % q]; g.quad([A[0], 45, A[1]], [B[0], 45, B[1]], [B[2], 60, B[3]], [A[2], 60, A[3]].slice(), 0xc98f52); } const m = World.mesh(g.build(), false); const N_ = m.geometry.attributes.normal; for (let i = 0; i < N_.count; i++) N_.setXYZ(i, 0, 1, 0); m.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.material.onBeforeCompile = s => { nevoa(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;'); }; this.group.add(m); }
   addCol(c) { const S = 16; for (let i = Math.floor(c.x0 / S); i <= Math.floor(c.x1 / S); i++) for (let j = Math.floor(c.z0 / S); j <= Math.floor(c.z1 / S); j++) { const k = i * 4096 + j; let a = this.cells.get(k); if (!a) this.cells.set(k, a = []); a.push(c); } }
   static mesh(g, shadow = true) { const m = new THREE.Mesh(g, MAT); m.matrixAutoUpdate = false; m.castShadow = shadow; m.receiveShadow = true; return m; }
+  // só a distância das paredes, antes da pintura: o que fica atrás de outra parede nem chega a ser colorido. O empurrãozinho para trás evita falha na face da frente
+  static fundo(m) { const q = new THREE.Mesh(m.geometry, World.mF ||= new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 })); q.renderOrder = -1; q.matrixAutoUpdate = false; q.visible = false; q.name = 'fundo'; return q; }
   finish(s, x, z, r) {
-    const near = World.mesh(s.g.build()), far = World.mesh(s.far.build(), false), inn = World.mesh(s.gi.build()); this.group.add(near, far, inn);
+    const near = World.mesh(s.g.build()), far = World.mesh(s.far.build(), false), inn = World.mesh(s.gi.build()); const nf = World.fundo(near), nn = World.fundo(inn); this.group.add(nf, nn, near, far, inn);
     let sg = null; if (s.signs.length) { sg = this.signMesh(s.signs); this.group.add(sg); }
     if (s.gv.p.length) this.group.add(sg = juntos(sg, this.vitrais(s)));
     (this.lampL ||= []).push(...s.lamps); s.cols.forEach(c => this.addCol(c)); s.loot.forEach(l => { l.site = this.sites.length; this.loot.push(l); });
     (this.vidroL ||= []).push(...s.vidros);
     s.builds.forEach((b, i) => { b.loot = s.loot.slice(b.loot0, s.builds[i + 1]?.loot0); b.site = this.sites.length; this.builds.push(b); });
     { const D = new Map(); for (const q of s.pecas) { const k = q.b >= 0 ? 'b' + q.b : (q.alc || '') + ':' + Math.floor(q.x / 24) + ',' + Math.floor(q.z / 24); let g = D.get(k); if (!g) D.set(k, g = { L: [], alc: q.alc || (q.b >= 0 ? 30 : 75) }); g.L.push(q); } for (const g of D.values()) { const c = i => { const v = g.L.map(q => q['xyz'[i]]); return (Math.min(...v) + Math.max(...v)) / 2; }; g.x = c(0); g.y = c(1); g.z = c(2); g.r = Math.max(...g.L.map(q => Math.hypot(q.x - g.x, q.z - g.z))); (this.moveisL ||= []).push(g); } }
-    this.sites.push({ x, z, r, near, far, inn, sg });
+    this.sites.push({ x, z, r, near, far, inn, sg, nf, nn });
   }
   // vitrais acesos e feixes de sol, sem receber luz; só aparecem de perto
   vitrais(s) {
@@ -275,7 +277,7 @@ export class World {
   // escolhe o detalhe por distância
   update(p) {
     const V = this.view, u = this.ulod ||= [1e9, 1e9, 0]; if (Math.hypot(p.x - u[0], p.z - u[1]) > 1 || V !== u[2]) { u[0] = p.x; u[1] = p.z; u[2] = V; for (const c of this.chunks) { const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)); c.near.visible = d < 400; c.far.visible = !c.near.visible && d < V + 200; }
-    for (const s of this.sites) { const d = Math.hypot(p.x - s.x, p.z - s.z) - s.r; s.near.visible = d < 160; s.far.visible = !s.near.visible && d < V; s.inn.visible = d < 25 && s.near.visible; if (s.sg) s.sg.visible = d < 200; }
+    for (const s of this.sites) { const d = Math.hypot(p.x - s.x, p.z - s.z) - s.r; s.near.visible = d < 160; s.far.visible = !s.near.visible && d < V; s.nn.visible = s.inn.visible = d < 25 && s.near.visible; s.nf.visible = d < 60; if (s.sg) s.sg.visible = d < 200; }
     for (const c of this.propCells) c.m.visible = Math.hypot(p.x - c.x, p.z - c.z) < V * .42 + 140; }
     if (this.lampL && (this.lt = (this.lt || 0) + 1) % 12 === 1) { const L = []; for (const l of this.lampL) { const d = Math.hypot(l[0] - p.x, (l[1] - p.y) * 1.5, l[2] - p.z); if (d < 60) L.push([d - l[3], l]); } L.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 6; i++) L[i] ? LAMPS.value[i].set(...L[i][1]) : LAMPS.value[i].set(0, -999, 0, 0); }
     this.rede.update(p); this.relva.R = this.grassR; this.relva.update(p); this.skyG.position.set(p.x, 0, p.z);
