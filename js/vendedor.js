@@ -33,6 +33,7 @@ export function estoque(seed, v, fase) {
   for (let i = 0; i < 2; i++) { const id = de(HATS, raridade(r)); poe({ t: 'chapeu', id, s: s() }, HATS[id], 'hat', ROUPA, 'hat:' + id); } for (let i = 0; i < 2; i++) { const id = de(JACKETS, raridade(r)); poe({ t: 'jaqueta', id, s: s() }, JACKETS[id], 'jaq', ROUPA, 'i:jaqueta_' + id); }
   const eq = ['esporas', 'coldre', 'bandoleira', 'kit', 'cantilm'].sort(() => r() - .5).slice(0, 2); for (const t of eq) { const k = raridade(r); poe({ t, r: k, s: s() }, GEAR[t + (k ? '-' + k : '')], t, EQUIP, t === 'kit' ? 'i:bandagem' : t === 'cantilm' ? 'i:cantil' : t === 'esporas' ? 'i:esporas' : 'gear:' + t); }
   { const id = r.pick(['revolver_raro', 'winchester_rara', 'escopeta_rara']); poe({ t: 'arma', id, s: s() }, null, 'arma', ROUPA, 'w:' + id); } L.push({ k: 'escova', escova: 1, nome: 'Escova Épica', txt: 'Uma escovada: +20% de velocidade no cavalo', rar: 2, preco: 10, ic: 'escova', um: 1 });
+  L.push({ k: 'cavalo', cavalo: 1, nome: 'Cavalo Elétrico', txt: 'Não cansa, +20% de velocidade e dá tiro elétrico', rar: 2, preco: 20, ic: 'cavalo' });
   return L.map(q => ({ ...q, um: 1, cor: q.rar === undefined ? '#f4e6cb' : RARC[q.rar], sel: q.rar === undefined ? '' : `${SIMB[q.rar]} ${RAR[q.rar]}` }));
 }
 
