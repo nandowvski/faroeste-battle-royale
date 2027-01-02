@@ -1,6 +1,6 @@
 // Faca Bowie e binóculo: as duas peças que todo mundo leva no cinto. O cabo da faca e o corpo do binóculo ficam no eixo y, no tamanho real.
 import { THREE } from './geo.js';
-const peca = () => { const P = [], N = [], C = [], U = []; return {
+export const peca = () => { const P = [], N = [], C = [], U = []; return {
   tri(a, b, c, cor, sup, na, nb, nc) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1, f = n.map(q => q / l); for (const [p, m] of [[a, na], [b, nb], [c, nc]]) { P.push(...p); N.push(...(m || f)); C.push(...cor, 1 - sup / 12.75); U.push(0, 0, 0); } },
   quad(a, b, c, d, cor, sup, na, nb, nc, nd) { this.tri(a, b, c, cor, sup, na, nb, nc); this.tri(a, c, d, cor, sup, na, nc, nd); },
   // torno: anéis [y, raio x, raio z] em volta do eixo y, com centro em x0

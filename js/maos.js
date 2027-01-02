@@ -1,7 +1,7 @@
 // Mãos e armas em primeira pessoa: dedos de verdade, recarga bala a bala, saque, mira, coice e itens.
 // Tudo no espaço da câmera (x direita, y cima, -z frente). A mão esquerda é a direita espelhada.
 import { THREE } from './geo.js'; import { MAOMAT, MAOOSSO } from './render.js'; import { Mola, clamp, damp, lerp, smooth } from './util.js'; import { SEG } from './data.js'; import { models } from './assets.js';
-import { itemGeo, skinned } from './models.js'; import { DEDOS } from './dedos.js'; import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { dentada, enfaixa, gole } from './usa.js'; import { geoFaca, geoBino } from './faca.js';
+import { itemGeo, skinned } from './models.js'; import { DEDOS } from './dedos.js'; import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { dentada, enfaixa, gole } from './usa.js'; import { geoFaca, geoBino } from './faca.js'; import { geoCoelho } from './coelhos.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), qe = (x, y, z, q = Q()) => q.setFromEuler(E.set(x, y, z)), M4 = new THREE.Matrix4(), sen = Math.sin, cos = Math.cos;
 const EIXO = V(...DEDOS[4].d).normalize().cross(V(...DEDOS[4].n).normalize()).negate().normalize(), X = V(1, 0, 0), Y = V(0, 1, 0), t1 = Q(), t2 = Q(), a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), EB = V();
 // mão em cada peça: [punho, giro, dedos (indicador, médio, anelar, mínimo, polegar)]. Gerado por tools/pegadas.mjs
@@ -100,6 +100,21 @@ export class Maos {
     HR.copy(R).multiply(qe(0, 0, Math.PI / 2, t2)).multiply(qe(.10, 0, 0, t1)); H.set(0, .052, .085).applyQuaternion(R).add(P); this.mao(0, H, HR, G.escova, [.42, -.42, .02], 'escova', dt, 26);
     qe(.25, .55, -.10, LR); L.set(-.27, -.17, -.52).lerp(a5.set(-.30, -.56, -.25), 1 - io); this.mao(1, L, LR, G.tapa, [-.38, -.48, .02], 'apoia', dt);
   }
+  // carnear o coelho: ajoelha, segura o bicho com a esquerda, dá quatro cortes compridos, limpa a lâmina, ergue a carne e guarda no bolso
+  carneia(u, act, P, R, H, HR, L, LR, dt, S1, S2) {
+    this.arma.some(); const B = this.bicho ||= (() => { const m = new THREE.Mesh(geoCoelho(0), MAOMAT); m.frustumCulled = false; this.group.add(m); return m; })(), C = this.carne ||= (() => { const m = new THREE.Mesh(itemGeo('bife'), MAOMAT); m.frustumCulled = false; this.group.add(m); return m; })(); B.geometry = geoCoelho(act.cor || 0);
+    const chega = smooth(.03, .17, u), corte = clamp((u - .24) / .40, 0, 1), vale = smooth(.20, .26, u) * smooth(.68, .63, u), q = corte * 4, f = q - Math.floor(Math.min(3.999, q)), puxa = smooth(.12, .72, f), volta = smooth(.74, 1, f), t = this.t, mexe = Math.sin(f * Math.PI) * vale, sobe = smooth(.69, .80, u), bolso = smooth(.83, .95, u), limpa = smooth(.64, .69, u) * smooth(.82, .74, u);
+    // o bicho deitado de lado, que cede um pouco a cada corte
+    const bx = -.005, by = -.190 - (1 - chega) * .42, bz = -.585; const sai = smooth(.665, .76, u); B.visible = u > .03 && u < .765; B.position.set(bx + mexe * .004 + sai * .10, by - mexe * .008 - sai * .34, bz + puxa * (1 - volta) * vale * .010); B.quaternion.copy(qe(.05, 1.42, 1.32 + mexe * .05, t1)); B.scale.setScalar(.80);
+    // faca: desce perto do pescoço e corta puxando para o corpo, mudando de lugar a cada vez
+    const passo = Math.min(3, Math.floor(q)), px = .075 - passo * .030; P.set(.30, -.50, -.28).lerp(a5.set(.20, -.10, -.46), chega); qe(-1.05, .35, .25, R); const w = vale, serra = sen(f * 12.566) * (1 - volta) * smooth(.05, .2, f); /* lâmina atravessada, fio para baixo: serra duas vezes enquanto desce */ a1.set(-.90, -.16 - mexe * .10, -.30 + passo * .05).normalize(); a2.set(0, .80, .60); a2.addScaledVector(a1, -a2.dot(a1)).normalize(); t2.setFromRotationMatrix(M4.makeBasis(a3.crossVectors(a1, a2), a1, a2)); const ty = -.088 - smooth(.05, .74, f) * .050 * (1 - volta); a5.set(px - .03, ty, -.555).addScaledVector(a1, -.155 + serra * .045); P.lerp(a5, w); R.slerp(t2, w);
+    if (limpa > 0) { P.lerp(a5.set(.155 + sen(t * 13) * .012, -.175 + cos(t * 13) * .010, -.40), limpa); R.slerp(qe(-.55, .95, .75 + sen(t * 13) * .10, t2), limpa); } const guarda = smooth(.80, .92, u); P.lerp(a5.set(.34, -.56, -.20), guarda); R.slerp(qe(-2.6, .2, .1, t2), guarda);
+    this.held.visible = guarda < .98; if (this.itB !== 'faca') { this.held.geometry = geoFaca(); this.itB = 'faca'; } this.itA = ''; this.held.scale.setScalar(1); this.held.position.copy(P); this.held.quaternion.copy(R); const d = this.em('faca', 1, P, R, H, HR); this.mao(0, H, HR, d, S1, 'faca', dt, 34);
+    // esquerda: palma firme no lombo; depois junta os dedos na carne, ergue, confere e leva ao bolso
+    L.set(-.34, -.56, -.26).lerp(a5.set(-.150, -.108 - mexe * .008, -.490), chega); qe(-.72, -.62, .78 + mexe * .05, LR); const pega = smooth(.66, .72, u); L.lerp(a5.set(-.075, -.155, -.44), pega); LR.slerp(qe(-.25, -.45, 1.25, t2), pega); L.lerp(a5.set(-.085, -.110 + sen(t * 2.1) * .003, -.40), sobe); LR.slerp(qe(.30, -.28, 1.42 + sen(u * 60) * .03, t2), sobe); L.lerp(a5.set(-.335, -.50, -.20), bolso); LR.slerp(qe(-1.1, -.15, 1.1, t2), bolso);
+    C.visible = u > .69 && bolso < .97; if (C.visible) { const e = smooth(.69, .74, u); C.quaternion.copy(LR).multiply(qe(.2, 1.3, -1.35, t2)); C.position.set(-.012, -.030, -.100); C.position.x *= -1; C.position.applyQuaternion(LR).add(L); C.scale.setScalar(.35 + .55 * e); }
+    this.mao(1, L, LR, pega > .5 ? G.pinca : G.empurra, S2, pega > .5 ? 'carne' : 'bicho', dt, 20);
+  }
   toca(n) { this.som?.(n); }
   marca(u, L) { const a = this.uM ?? 0; for (const [t, n] of L) if (a < t && u >= t) this.toca(n); this.uM = u; }
   update(dt, p) {
@@ -131,12 +146,14 @@ export class Maos {
       else { const w = smooth(0, .3, u), r = smooth(.3, .5, u); P.set(.18, -.2, -.48).lerp(L.set(.24, .03, -.3), w).lerp(L.set(.12, .06, -.6), r); qe(-.1 + w * .7 - r * 1.5, .3, -.1, R); }
       this.held.position.copy(P); this.held.quaternion.copy(R); const d = this.em(nome, 1, P, R, H, HR); this.mao(0, H, HR, d, S1, 'item' + item, dt); if (le) le(); else esq(); return fecha();
     }
-    this.itA = ''; this.entra = 0; this.held.visible = false;
+    if (this.carne) this.carne.visible = false; this.itA = ''; this.entra = 0; this.held.visible = false;
     if (k === 'escova') { this.escovar(u, P, R, H, HR, L, LR, dt); return fecha(); }
-    if (k === 'feno') { // tira o feno do bolso e estende na boca do cavalo
-      this.arma.some(); this.held.visible = true; if (this.itB !== 'feno') { this.held.geometry = geoFeno(); this.itB = 'feno'; } this.itA = ''; const e = smooth(.08, .36, u), v = smooth(.86, 1, u), m = smooth(.42, .55, u) * sen(t * 15) * .006, c = 1 - smooth(.50, .86, u) * .85; P.set(.30, -.58, -.24).lerp(a5.set(.03 + bx, -.085 + by + m, -.60 - m), e * (1 - v)); qe(-.15, .12, .05, R); this.held.position.copy(P); this.held.quaternion.copy(R); this.held.scale.setScalar(Math.max(.05, c));
+    if (k === 'feno' || k === 'curaam') { // tira o feno do bolso e estende na boca do cavalo
+      this.arma.some(); this.held.visible = true; const am = k === 'curaam'; if (this.itB !== k) { this.held.geometry = am ? itemGeo('bandagem') : geoFeno(); this.itB = k; } this.itA = ''; const e = smooth(.08, .36, u), v = smooth(.86, 1, u), m = smooth(.42, .55, u) * sen(t * 15) * .006, c = am ? 1 : 1 - smooth(.50, .86, u) * .85; P.set(.30, -.58, -.24).lerp(a5.set(.03 + bx, -.085 + by + m, -.60 - m), e * (1 - v)); if (am) { P.x += cos(u * 26) * .055 * e * (1 - v); P.y += sen(u * 26) * .05 * e * (1 - v); } qe(-.15, .12, .05, R); this.held.position.copy(P); this.held.quaternion.copy(R); this.held.scale.setScalar(Math.max(.05, c));
       HR.copy(R).multiply(qe(0, 0, -Math.PI / 2, t2)).multiply(qe(0, -.22, 0, t1)); H.set(-.005, -.020, .085).applyQuaternion(R).add(P); this.mao(0, H, HR, G.tapa, S1, 'feno', dt); fora(1); return fecha();
     } this.held.scale.setScalar(1);
+    if (this.bicho) this.bicho.visible = false;
+    if (k === 'carneia') { this.carneia(u, act, P, R, H, HR, L, LR, dt, S1, S2); return fecha(); }
     if (k === 'faca' || k === 'facada') { // empunhada como um martelo, com a lâmina para a frente; a facada recolhe e entra reta
       this.arma.some(); this.held.visible = true; if (this.itB !== 'faca') { this.held.geometry = geoFaca(); this.itB = 'faca'; } const e = this.entraF = Math.min(1, (this.entraF || 0) + dt * 5), q = k === 'facada', A = q ? pico(0, .24, .26, .40, u) : 0, B = q ? smooth(.24, .40, u) * (1 - smooth(.52, 1, u)) : 0;
       P.set(.175 + bx, -.185 + by, -.44).lerp(L.set(.235, -.17, -.33), A).lerp(L.set(.10, -.150, -.60), B); P.y -= (1 - e) ** 2 * .34; qe(-.82, .30, .16, R); R.slerp(qe(-1.05, .42, .30, t2), A); R.slerp(qe(-1.18, .46, -.10, t2), B); this.held.position.copy(P); this.held.quaternion.copy(R); const d = this.em('faca', 1, P, R, H, HR); this.mao(0, H, HR, d, S1, 'faca', dt, 30); esq(); return fecha();

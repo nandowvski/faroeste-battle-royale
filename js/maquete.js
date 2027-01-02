@@ -62,9 +62,9 @@ export class Maquete {
   }
   // no mapa de papel, cada casa é uma construção de verdade, no lugar e na direção em que ela está
   reais(m) {
-    const r = this.r, PA = [0xc98a54, 0xb47644, 0xd49c62, 0xa56a40, 0xdcb07a].map(lin), TE = [0x8a5236, 0x9c5a38, 0x74432e, 0xa86c44].map(lin), branca = lin(0xeadfc6), ESC = { igrejona: .30, usina: .36, poco: .40 }, n0 = m.p.length;
+    const r = this.r, PA = [0xc98a54, 0xb47644, 0xd49c62, 0xa56a40, 0xdcb07a].map(lin), TE = [0x8a5236, 0x9c5a38, 0x74432e, 0xa86c44].map(lin), branca = lin(0xeadfc6), vinho = lin(0x9c3c48), ESC = { igrejona: .30, usina: .36, poco: .40 }, n0 = m.p.length;
     for (const t of RANCHES) if (this[t.kind]) { const i0 = m.p.length, k = ESC[t.kind], y = this.y(t.x, t.z); this[t.kind](m, t); for (let i = i0; i < m.p.length; i += 3) { const x = t.x + (m.p[i] - t.x) * k, z = t.z + (m.p[i + 2] - t.z) * k, h = m.p[i + 1] - this.y(m.p[i], m.p[i + 2]); m.p[i] = x; m.p[i + 1] = this.y(x, z) + h * k; m.p[i + 2] = z; } }
-    for (const b of this.W.builds) { if (b.z > 3000 || b.grande || b.aberto) continue; const a = Math.round(Math.atan2(b.out[0] - b.x, b.out[2] - b.z) / (Math.PI / 2)) * Math.PI / 2, ig = b.h > 7 && b.d > b.w * 1.3; this.casa(m, b.x, b.z, a, b.w * .95, b.d * .95, (b.h || 4.5) * .9 + 4, ig ? branca : r.pick(PA), r.pick(TE), ig); }
+    for (const b of this.W.builds) { if (b.z > 3000 || b.grande || b.aberto) continue; const a = Math.round(Math.atan2(b.out[0] - b.x, b.out[2] - b.z) / (Math.PI / 2)) * Math.PI / 2, ig = b.h > 7 && b.d > b.w * 1.3; this.casa(m, b.x, b.z, a, b.w * .95, b.d * .95, (b.h || 4.5) * .9 + 4, ig ? branca : b.tipo === 'cabare' ? vinho : r.pick(PA), r.pick(TE), ig); }
     for (const t of TOWNS) { const a = t.k ? Math.PI / 2 : 0, c = Math.cos(a), s = Math.sin(a), x = t.x - 58 * c - 24 * s, z = t.z + 58 * s - 24 * c, y = this.y(x, z); for (const [u, v] of [[-2, -2], [2, -2], [2, 2], [-2, 2]]) this.caixa(m, x + u, y - 4, z + v, 0, 1.2, 13, 1.2, PA[3]); this.caixa(m, x, y + 8, z, .4, 7, 6, 7, PA[0]); this.caixa(m, x, y + 14, z, .4, 8, 1.5, 8, TE[2]); }
     for (let i = n0; i < m.p.length; i += 3) { m.p[i + 1] += 14; m.p[i + 2] += 14 * Math.tan(.5); } // por cima do desenho da estrada, sem sair do lugar na foto
   }

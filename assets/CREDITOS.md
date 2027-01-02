@@ -20,6 +20,10 @@ Tudo o que não foi feito para o jogo está aqui. Os arquivos foram cortados, ni
 | Barbearia | OneTwoThreeFour | Alex McCulloch (Pro Sensory) | CC0 1.0 |
 | Igrejas | arranjos próprios, tocados com amostras da [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | | CC0 1.0 |
 | Saloon | ragtime de Scott Joplin (domínio público), partitura do [Mutopia Project](https://www.mutopiaproject.org), tocado com a VCSL | | domínio público e CC0 1.0 |
+| Cabaré | galope de Jacques Offenbach (1858, domínio público) com partes e arranjo próprios (`tools/musica_cabare.py`), piano da VCSL | | domínio público e CC0 1.0 |
+| Tiroteio | composição própria, gerada por `tools/musica_combate.py` | | |
+
+Os quadros, a placa e as roupas do cabaré são desenhos próprios (`tools/cabare_arte.mjs`).
 
 ## Sons
 

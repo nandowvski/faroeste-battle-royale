@@ -5,7 +5,7 @@ import { rng, noise, fbm, smooth, lerp, clamp } from './util.js';
 import { Site, SIGNS } from './buildings.js';
 import { Relva } from './relva.js'; import { Arvores } from './arvores.js';
 import { Rede } from './luz.js';
-import './lugares.js';
+import './lugares.js'; import { malhaArte } from './cabare.js';
 
 export const SIZE = 3200, HALF = SIZE / 2, N = 400, CELL = SIZE / N, ARENA = { x: 0, z: 5000 };
 // Posições tiradas da imagem do mapa (pixels da imagem -> metros).
@@ -35,7 +35,7 @@ export const ROADS = [
 export const RIVER = [line([[786, -22], [798, 95], [806, 150], [800, 195], [770, 218], [715, 235], [705, 278], [650, 320], [606, 360], [612, 410], [690, 462], [745, 510], [760, 545], [820, 590], [826, 660], [872, 745], [900, 800]]), line([[662, -22], [690, 100], [712, 145], [765, 172], [800, 195]])];
 // Montanhas vermelhas da imagem: [px, py, raio, altura]
 const PEAKS = [[380, 75, 60, 120], [452, 62, 50, 80], [345, 110, 48, 70], [300, 140, 70, 130], [340, 185, 60, 80], [250, 190, 62, 90], [265, 290, 62, 120], [235, 330, 60, 90], [225, 400, 56, 110], [195, 440, 55, 90], [150, 490, 62, 90], [250, 440, 40, 60], [965, 60, 62, 110], [1015, 82, 58, 90], [1065, 100, 54, 95], [1105, 130, 52, 80], [1160, 165, 50, 70], [1120, 225, 30, 45], [910, 65, 40, 55], [1030, 487, 42, 85], [1065, 500, 40, 80], [1098, 522, 32, 70], [822, 500, 34, 60], [850, 494, 30, 55], [872, 535, 36, 70], [985, 645, 38, 95], [1040, 640, 40, 90], [938, 638, 30, 55], [515, 530, 42, 60], [560, 590, 46, 70], [600, 580, 40, 75], [585, 625, 36, 60], [455, 672, 34, 40], [495, 655, 34, 45], [600, 692, 46, 65], [1040, 290, 26, 40], [610, 95, 24, 35], [935, 285, 22, 40], [1190, 440, 40, 70], [1230, 230, 50, 90], [440, 610, 26, 45], [720, 690, 24, 60]];
-const LEN = { saloon: 15, igreja: 20, hospital: 13, estande: 13, estabulo: 13 };
+const LEN = { cabare: 17, saloon: 15, igreja: 20, hospital: 13, estande: 13, estabulo: 13 };
 
 const raw = (x, z) => {
   const r = Math.max(Math.abs(x), Math.abs(z));
@@ -139,6 +139,7 @@ export class World {
     const near = World.mesh(s.g.build()), far = World.mesh(s.far.build(), false), inn = World.mesh(s.gi.build()); const nf = World.fundo(near), nn = World.fundo(inn); this.group.add(nf, nn, near, far, inn);
     let sg = null; if (s.signs.length) { sg = this.signMesh(s.signs); this.group.add(sg); }
     if (s.gv.p.length) this.group.add(sg = juntos(sg, this.vitrais(s)));
+    if (s.arte) inn.add(malhaArte(s.arte)); if (s.arteF) this.group.add(sg = juntos(sg, malhaArte(s.arteF)));
     (this.lampL ||= []).push(...s.lamps); s.cols.forEach(c => this.addCol(c)); s.loot.forEach(l => { l.site = this.sites.length; this.loot.push(l); });
     (this.vidroL ||= []).push(...s.vidros);
     s.builds.forEach((b, i) => { b.loot = s.loot.slice(b.loot0, s.builds[i + 1]?.loot0); b.site = this.sites.length; this.builds.push(b); });
@@ -162,8 +163,8 @@ export class World {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); const m = new THREE.Mesh(g, this.signMat); m.matrixAutoUpdate = false; return m;
   }
   put(s, type) {
-    ({ saloon: () => s.saloon(), igreja: () => s.church(), hospital: () => s.hospital(), estande: () => s.range(), estabulo: () => s.stable(), xerife: () => s.store(3, 'xerife'), banco: () => s.store(4, 'banco'), armazem: () => s.store(5), barbearia: () => s.store(9), ferreiro: () => s.store(10), correio: () => s.store(11), house: () => s.house() })[type]();
-    const b = s.builds.at(-1), z = b.d / 2, p = { saloon: [6.4, 8.3, z + .5], igreja: [2.3, 5.9, z + .5], hospital: [5.4, 5.6, z + .5], estande: [5, 5.2, z + .5], estabulo: [2.4, 4.9, z + .5], house: [1.1, 3.85, z + .45] }[type] || [b.w / 2 - .7, 5.1, z + .5]; b.fio = s.w(...p); b.tipo = type;
+    ({ cabare: () => s.cabare(), saloon: () => s.saloon(), igreja: () => s.church(), hospital: () => s.hospital(), estande: () => s.range(), estabulo: () => s.stable(), xerife: () => s.store(3, 'xerife'), banco: () => s.store(4, 'banco'), armazem: () => s.store(5), barbearia: () => s.store(9), ferreiro: () => s.store(10), correio: () => s.store(11), house: () => s.house() })[type]();
+    const b = s.builds.at(-1), z = b.d / 2, p = { cabare: [7.4, 8.6, z + .5], saloon: [6.4, 8.3, z + .5], igreja: [2.3, 5.9, z + .5], hospital: [5.4, 5.6, z + .5], estande: [5, 5.2, z + .5], estabulo: [2.4, 4.9, z + .5], house: [1.1, 3.85, z + .45] }[type] || [b.w / 2 - .7, 5.1, z + .5]; b.fio = s.w(...p); b.tipo = type;
   }
   town(t, i) {
     const s = new Site(900 + i * 31), r = s.r;
@@ -174,13 +175,15 @@ export class World {
           const e = side ? -(x + w + 4) : x + w + 4, ez = side ? 13 : -13; const q = r(); if (q < .3) s.barrel(e, ez); else if (q < .6) { s.crate(e, ez, .9); s.crate(e + .1, ez + (side ? 1 : -1), .75); } else s.hay(e, ez);
           x += w + 6; if (!side) t.postes.push(rua(x - 1)); else { const q = -(x - 1); if (Math.abs(q + 22) > 4 && Math.abs(q - 64) > 4) s.lampiaoRua(q, 7.1, Math.PI / 2); } }
       });
+      // o cabaré fica na ponta da rua, sem tirar nenhuma construção do lugar
+      const cab = -(t.b.reduce((a, n) => a + (LEN[n] || 10) + 6, 0) / 2 + 10.5), sai = x => Math.abs(x - cab) < 3.4 ? x + (x < -40 ? -5 : 5.5) : x; s.at(cab, 0, 17.5, 2, () => this.put(s, 'cabare')); s.lampiaoRua(cab - 11, 7.1, Math.PI / 2);
       t.postes = t.postes.map(([x, z]) => { const p = s.w(x, 0, z); return [p[0], p[2]]; });
       const W = (x, z) => { const p = s.w(x, 0, z); this.water.push([p[0], p[2]]); };
       s.at(-22, 0, 8.4, 0, () => s.trough()); W(-22, 8.4); s.at(26, 0, -8.6, 0, () => s.trough()); W(26, -8.6); s.at(64, 0, 0, 0, () => s.well()); W(64, 0); this.water.at(-1)[2] = .98;
       s.at(-58, 0, -24, 0, () => s.tower()); s.at(54, 0, 27, 0, () => s.windmill()); s.at(38, 0, 7.5, 0, () => s.wagon()); s.at(-46, 0, -7, 2, () => s.wagon());
       s.fence(-84, 9.5, -66, 9.5); s.fence(-84, -9.5, -66, -9.5); s.fence(72, 9.5, 88, 9.5); s.fence(72, -9.5, 88, -9.5);
-      for (const x of [-34, 4, 46]) { s.barrel(x, 7.6); s.barrel(x + .8, 7.9); s.crate(x - 1.1, 7.8, .8); }
-      s.fence(-26, 9.8, -18, 9.8); s.hitch(-12, 7.7, 3); s.hitch(14, -7.7, 3); s.hitch(-31, -7.7, 3); s.logs(30, 7.4); s.logs(-52, 7.6, .2); s.logs(20, -7.2, .1); s.hay(-15.6, -7.6); s.hay(-14.6, -7.7); s.hay(-15.1, -7.65, .75); s.hay(8, 7.5); s.sacks(-5, -7.4); s.sacks(34, -7.6); s.barrel(-41, 7.4); s.crate(-42, 7.6, .9); s.crate(40.2, -7.6, .85); s.barrel(41.1, -7.4); s.barrel(41.4, -8.1);
+      for (const x of [sai(-34), 4, 46]) { s.barrel(x, 7.6); s.barrel(x + .8, 7.9); s.crate(x - 1.1, 7.8, .8); }
+      s.fence(-26, 9.8, -18, 9.8); s.hitch(-12, 7.7, 3); s.hitch(14, -7.7, 3); s.hitch(-31, -7.7, 3); s.logs(30, 7.4); s.logs(sai(-52), 7.6, .2); s.logs(20, -7.2, .1); s.hay(-15.6, -7.6); s.hay(-14.6, -7.7); s.hay(-15.1, -7.65, .75); s.hay(8, 7.5); s.sacks(-5, -7.4); s.sacks(34, -7.6); s.barrel(sai(-41), 7.4); s.crate(sai(-42), 7.6, .9); s.crate(40.2, -7.6, .85); s.barrel(41.1, -7.4); s.barrel(41.4, -8.1);
     });
     this.finish(s, t.x, t.z, 110);
   }

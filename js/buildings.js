@@ -117,7 +117,7 @@ export class Site {
     L ? this.col(x, y + h / 2, z, D, h, w) : this.col(x, y + h / 2, z, w, h, D);
   }
   porch(w, d, z, h, rail, y = .3) {
-    const n = Math.round(w / 3), g = this.g;
+    const n = this.nCol || Math.round(w / 3), g = this.g; this.nCol = 0;
     this.solid(0, y / 2, z + d / 2, w, y, d, 0x8d5c38);
     for (let i = 0; i < d / .3; i++) g.box(0, y + .012, z + .15 + i * .3, w, .025, .27, FLOOR, 'yXx');
     for (const x of [-w / 2 + .06, w / 2 - .06]) g.box(x, y - .06, z + d / 2, .16, .2, d + .1, TRIM); g.box(0, y - .06, z + d - .02, w + .1, .2, .16, TRIM); for (let i = 0; i <= n * 2; i++) { const x = -w / 2 + .12 + (w - .24) * i / n / 2; g.box(x, y / 2 - .1, z + d + .02, .2, y - .06, .14, 0x6b4a32); }

@@ -10,7 +10,7 @@ import { itemGeo, weaponGeo, weaponName, weaponViva, hatGeo, muzzle, skinned, PE
 import { CHARMAT } from './render.js'; import { alca, sobe } from './balas.js';
 import { Zona, duracao } from './zona.js'; import { noiteEm } from './noite.js'; import { poeLampiao } from './faca.js';
 import { Bots } from './bots.js'; import { Monta } from './monta.js';
-import { Aves } from './aves.js';
+import { Aves } from './aves.js'; import { Vendedores } from './vendedor.js'; import { Coelhos } from './coelhos.js';
 import { clamp, damp, dampAng, lerp, rng, TAU } from './util.js';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), SOM = { rev: 'tiro_rev', winchester: 'tiro_winchester', escopeta: 'tiro_escopeta' };
@@ -21,7 +21,7 @@ export const tombo = h => { const te = (h.emp || 0) * .72, e = (h.inc || 0) + (h
  export const RIDE_Y = .62, TIME = { solo: 1, dupla: 2, trio: 3, esquadrao: 4 };
 const RAIO_DIN = 15; // metros alcançados pela explosão da dinamite
 export const FACADA = 24; // pouco dano: cinco facadas para derrubar
-export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drink: 2.4, bandage: 4, throw: 1.05, revive: 8, mapa: 1e9, bate: .85, come: 2.2, empina: 2.2, segura: 1e9, segcantil: 1e9, segband: 1e9, segbife: 1e9, escova: 2.4, feno: 2, faca: 1e9, facada: .52, bino: 1e9 }, ACTS = Object.keys(ACT);
+export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drink: 2.4, bandage: 4, throw: 1.05, revive: 8, mapa: 1e9, bate: .85, come: 2.2, empina: 2.2, segura: 1e9, segcantil: 1e9, segband: 1e9, segbife: 1e9, escova: 2.4, feno: 2, faca: 1e9, facada: .52, bino: 1e9, curaam: 3, carneia: 3.8 }, ACTS = Object.keys(ACT);
 export const ARMAS = Object.keys(WEAPONS);
 export const frente = (yaw, p = 0) => [-Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)];
 const G_ = (t, r) => GEAR[t + (r ? '-' + r : '')];
@@ -40,7 +40,7 @@ export class Jogo {
   // cfg: {modo, jogadores, bots:'completar'|'amigos'|'explorar', seed, humanos:[{peer,nome,char,hat,skin,gear}], eu: peer}
   constructor(amb, cfg, rede = null) {
     Object.assign(this, { W: amb.W, S: amb.S, fx: amb.fx, audio: amb.audio, balas: amb.balas, nota: amb.nota || (() => { }), cfg, rede }); this.grupos = []; this.voando = new Map(); this.host = !rede || rede.host; this.r = rng(cfg.seed); this.t = -8; this.T = duracao(cfg.jogadores); this.atores = []; this.cavalos = []; this.loot = new Map(); this.din = []; this.fim = null; this.ouv = {}; this.dif = DIFS[cfg.dif] || DIFS.medio; this.tamEq = TIME[cfg.modo] || 1; this.explorar = cfg.bots === 'explorar'; this.lid = 0; this.som3 = 0; this.malhas = [];
-    this.zona = this.explorar ? null : new Zona(this.W, cfg.seed, this.T); this.z = this.zona?.em(0) || null; this.clima = new Clima(cfg.seed, this.T, this.zona); this.montar(); this.bots = this.host ? new Bots(this) : null; this.eu = this.atores.find(a => a.peer === cfg.eu); this.aves = new Aves(this);
+    this.zona = this.explorar ? null : new Zona(this.W, cfg.seed, this.T); this.z = this.zona?.em(0) || null; this.clima = new Clima(cfg.seed, this.T, this.zona); this.montar(); this.bots = this.host ? new Bots(this) : null; this.eu = this.atores.find(a => a.peer === cfg.eu); this.aves = new Aves(this); if (!cfg.tutorial) { this.vend = new Vendedores(this); this.coelhos = new Coelhos(this); }
   }
   // ---------- preparação (igual para todos, pela semente) ----------
   montar() {
@@ -103,6 +103,7 @@ export class Jogo {
       for (const [k, r] of [[1.3, .31], [1.02, .31], [.72, .29], [.4, .28], [.15, .25]]) { if (b.cav !== null && k < .7) break; const dc = cu * Math.max(0, k - .75) * .3, t = esf(b.x + f[0] * dc, y + k * (1 - b.cr * .25), b.z + f[2] * dc, k < .8 ? r + b.cr * .09 : r); if (t > 0 && t < d) { d = t; alvo = b; cabeca = false; cavalo = null; parte = k > 1.2 ? 2 : k > .8 ? 0 : 1; } }
     }
     for (const h of this.cavalos) { if (h.st === 'morto' || h.st === 'sumiu' || h.r === a.id || h.g === a.id) continue; const px = h.x - ox, pz = h.z - oz, pr = px * dx + pz * dz; if (pr < -3 || pr > d + 3) continue; const f = frente(h.yaw); for (const [k, y, r] of [[.5, 1.25, .42], [0, 1.25, .45], [-.5, 1.25, .44], [1.05, 1.85, .26], [.4, .5, .22], [-.55, .5, .22]]) { const t = esf(h.x + f[0] * k, h.y + y, h.z + f[2] * k, r); if (t > 0 && t < d) { d = t; alvo = null; cavalo = h; cabeca = false; } } }
+    if (this.vend) { const t = this.vend.raio(ox, oy, oz, dx, dy, dz, d); if (t < d) { d = t; alvo = cavalo = null; cabeca = false; } }
     return { d, alvo, cabeca, cavalo, parte, fim: [ox + dx * d, oy + dy * d, oz + dz * d], pegou: d < max - .01 };
   }
   boca(a) { const w = WEAPONS[a.arma]; if (a.rig?.group.visible && a.rig.held.visible) { a.rig.group.updateMatrixWorld(true); const m = muzzle[w.type]; return V.set(...m).applyMatrix4(a.rig.held.matrixWorld); } const f = frente(a.yaw, a.pitch); return V.set(a.x + f[0] * .7, this.olho(a) - .12, a.z + f[2] * .7); }
@@ -142,7 +143,7 @@ export class Jogo {
   }
   // a bala chegou: marca, lasca e som no lugar certo
   ev_bate(d) { let som = ''; for (const [x, y, z, k, i] of d.m) { const id = d.i + ':' + d.n + ':' + i, b = this.voando.get(id); if (b) { this.balas.tira(b); this.voando.delete(id); } if (!k || Math.hypot(x - this.cam.x, z - this.cam.z) > 260) continue; this.fx.impact(x, y, z, k, b?.v); if (som !== k) { som = k; this.audio.tocar(k === 'carne' ? 'carne' : k === 'madeira' ? 'madeira' : 'ricochete', { x, y, z }); } } }
-  tiros(dt) { this.balas.update(dt, this.cam, (x, y, z, e) => this.audio.tocar('zunido', { x, y, z, vol: clamp(1.25 - e * .35, .3, 1) })); for (const g of this.grupos) if (g.ate && this.t > g.ate || !g.resta && (g.m.length || g.T.size)) this.junta(g); if (this.grupos.length) this.grupos = this.grupos.filter(g => g.resta || g.m.length || g.T.size); }
+  tiros(dt) { this.balas.update(dt, this.cam, (x, y, z, e) => { if (!(e > 4)) this.ouv.zuniu?.(); this.audio.tocar('zunido', { x, y, z, vol: clamp(1.25 - e * .35, .3, 1) }); }); for (const g of this.grupos) if (g.ate && this.t > g.ate || !g.resta && (g.m.length || g.T.size)) this.junta(g); if (this.grupos.length) this.grupos = this.grupos.filter(g => g.resta || g.m.length || g.T.size); }
   // ---------- dano (anfitrião) ----------
   ped_hit(d) { const by = this.atores[d.i]; if (d.v > 400) return; if (d.h !== undefined) return this.ferirCavalo(this.cavalos[d.h], d.v, by); this.ferir(this.atores[d.a], d.v, by, d.c, d.w, d.p); }
   ferir(a, v, by, cab, w, parte) {
@@ -210,6 +211,16 @@ export class Jogo {
   // escovado, o cavalo corre um pouco mais (uma vez só, não soma) e fica 15 segundos sem cansar
   ped_escovou(d) { const h = this.cavalos[d.h]; if (h && !['morto', 'sumiu'].includes(h.st)) this.avisar('escovou', d); }
   ev_escovou(d) { const h = this.cavalos[d.h]; h.pelo = Math.max(h.pelo || 0, d.v); h.descansa = this.t + 15; this.relincha(h, .5, 1.05); }
+  // bandagem num amigo
+  ped_curaam(d) { const a = this.atores[d.i], b = this.atores[d.a]; if (b && a.st === 'vivo' && b.st === 'vivo' && a.time === b.time && b.hp < 100 && Math.hypot(a.x - b.x, a.z - b.z) < 5) this.avisar('cura', { a: b.id, h: Math.min(100, Math.round(b.hp + 30)), de: a.id }); }
+  // alguém está comprando: a carroça espera
+  ped_vpara(d) { this.avisar('vpara', { v: d.v, s: this.vend.V[d.v]?.s, d: this.vend.V[d.v]?.d }); }
+  ev_vpara(d) { const v = this.vend?.V[d.v]; if (!v) return; v.para = this.t + 2; if (!this.host && d.s !== undefined) { v.s += (d.s - v.s) * .5; v.d = d.d; } }
+  // alguém pegou o coelho: ele para, deitado na frente de quem está agachado
+  ped_pegac(d) { if (this.coelhos?.viva(d.n) && !(this.coelhos.L[d.n].preso > this.t)) this.avisar('pegac', d); }
+  ev_pegac(d) { const c = this.coelhos?.L[d.n], a = this.atores[d.i]; if (!c) return; const f = frente(d.y); c.preso = this.t + 4.4; c.some = this.t + 2.7; c.x = a.x + f[0] * .50; c.z = a.z + f[2] * .50; c.y = this.W.height(c.x, c.z) + .07; c.yaw = d.y + 1.45; c.inc = 0; c.meu = a === this.eu; }
+  ped_coelho(d) { const a = this.atores[d.i]; if (this.vivo(a) && this.coelhos?.viva(d.n)) this.avisar('coelho', { a: d.i, n: d.n }); }
+  ev_coelho(d) { const c = this.coelhos?.L[d.n]; if (!c) return; this.coelhos.mortos.add(d.n); this.fx.dust(c.x, c.y, c.z, .8); }
   ped_lamp(d) { const a = this.atores[d.i]; if (a && this.vivo(a)) this.avisar('lamp', d); }
   ev_lamp(d) { const a = this.atores[d.i]; a.lamp = !!d.v; if (d.h != null) this.cavalos[d.h].lamp = !!d.v; this.audio.tocar('clique', { ...this.pos(a), tom: d.v ? 1.1 : .85 }); }
   ped_din(d) { this.avisar('din', d); }
@@ -276,7 +287,7 @@ export class Jogo {
     }
     // quem ficar 3 s embaixo do chão ou dentro de uma rocha volta para cima, com o cavalo junto
     if ((this.lt = (this.lt || 0) + dt) > .25) { const q = this.lt; this.lt = 0; for (const a of this.atores) if (this.local(a) && this.vivo(a) && !a.gar) { const o = a.cav !== null ? this.cavalos[a.cav] : a; a.lim = this.W.limbo(o) ? (a.lim || 0) + q : 0; if (a.lim > 2.7) { a.lim = 0; this.resgatar(o); if (o !== a) { a.x = o.x; a.y = o.y; a.z = o.z; } } } if (this.host) for (const h of this.cavalos) if (h.r === null && !['morto', 'sumiu'].includes(h.st)) { h.lim = this.W.limbo(h) ? (h.lim || 0) + q : 0; if (h.lim > 2.7) { h.lim = 0; this.resgatar(h); } } }
-    for (const h of this.cavalos) this.quadroCavalo(h, dt, frustum); /* o cavalo primeiro: quem monta usa a posição dele neste mesmo quadro */ for (const a of this.atores) this.quadroAtor(a, dt, frustum); this.quadroLoot(dt); this.aves.update(dt);
+    for (const h of this.cavalos) this.quadroCavalo(h, dt, frustum); /* o cavalo primeiro: quem monta usa a posição dele neste mesmo quadro */ for (const a of this.atores) this.quadroAtor(a, dt, frustum); this.quadroLoot(dt); this.aves.update(dt); this.vend?.update(dt, cam); this.coelhos?.update(cam);
   }
   umSegundo() {
     const z = this.z; if (this.fim) return; for (const a of this.atores) { if (a.st === 'caido') { a.hp -= 100 / 40; // 40 s caído
@@ -293,6 +304,7 @@ export class Jogo {
   veste(a) { a.rig = new Rig(a.char, a.hat, { jacket: a.jaqueta, gear: a.gear }); poeLampiao(a.rig.mesh.skeleton.bones[0], -.235, -.10, .03, CHARMAT); this.S.add(a.rig.group); }
   // o que a placa precisa receber antes de a partida começar: cada tarefa monta uma pessoa, um cavalo ou uma peça e diz o que desenhar
   *aquecer() {
+    if (this.vend) yield* this.vend.aquecer();
     for (const a of this.atores) { if (!a.rig) this.veste(a); const g = a.rig.group; for (const l of [0, 1]) { a.rig.setLod(l); g.visible = true; yield [g]; g.visible = false; } }
     for (const h of this.cavalos) { if (!h.rig) { h.rig = new HorseRig(h.coat); poeLampiao(h.rig.mesh.skeleton.bones[0], .34, .06, -.46, CHARMAT, 1.15); this.S.add(h.rig.group); } const g = h.rig.group; for (const l of [0, 1]) { h.rig.setLod(l); g.visible = true; yield [g]; g.visible = false; } }
     const V = new Map(), W = new Map(), poe = (id, sk) => W.set(weaponName(id, sk), [id, sk]); for (const l of this.loot.values()) { V.set([l.it.t, l.it.id, l.it.skin].join(), l.it); if (l.it.t === 'arma') poe(l.it.id, l.it.skin); } for (const a of this.atores) for (const [k, s] of [['revolver', a.skin], ['winchester', a.win], ['escopeta', a.esc]]) poe(k, s);
@@ -302,7 +314,7 @@ export class Jogo {
     if (a !== this.eu && !(a.bot && this.host) && a.alvo) { const q = a.alvo, k = 14; if (Math.hypot(q.x - a.x, q.z - a.z) > 12) { a.x = q.x; a.y = q.y; a.z = q.z; } const ox = a.x, oz = a.z; a.x = damp(a.x, q.x, k, dt); a.y = damp(a.y, q.y, k, dt); a.z = damp(a.z, q.z, k, dt); a.yaw = dampAng(a.yaw, q.yaw, k, dt); a.pitch = damp(a.pitch, q.pitch, k, dt); if (dt > 0) { a.vx = damp(a.vx, (a.x - ox) / dt, 12, dt); a.vz = damp(a.vz, (a.z - oz) / dt, 12, dt); } }
     if (a.mon) { const m = a.mon, pr = m.preso; if (!m.passo(dt) || a.st !== 'vivo' || m.sobe && a.cav !== m.h.id) { a.mon = null; if (!m.sobe && a.rig) a.rig.cai = .4; } if (pr && !m.preso && a.st === 'vivo' && !a.act) this.acao(a, 'draw', WEAPONS[a.arma]?.draw || .34); }
     if (a.act && a !== this.eu) { a.act.t += dt; if (a.act.t >= a.act.d && a.act.k !== 'mapa') a.act = null; } a.kick = damp(a.kick, 0, 13, dt); if (a.spin < 1) a.spin = Math.min(1, a.spin + dt / .36); a.tiroT = Math.max(0, (a.tiroT || 0) - dt);
-    let eu1 = false; const m = a.corpo, p = m || a; if (m) { m.t += dt; if (m.t > 14 && a.rig) { this.S.remove(a.rig.group); a.rig.solta(); a.rig = null; } } const d = Math.hypot(p.x - this.cam.x, p.z - this.cam.z) / (this.lupa || 1), on = (this.vivo(a) || (m && m.t < 14)) && d < 270 && !(a === this.eu && this.primeira && !(eu1 = a.st === 'vivo' && !a.mon && a.pitch < -.42 && a.act?.k !== 'bino' && this.cam.y < 900));
+    let eu1 = false; const m = a.corpo, p = m || a; if (m) { m.t += dt; if (m.t > 14 && a.rig) { this.S.remove(a.rig.group); a.rig.solta(); a.rig = null; } } const d = Math.hypot(p.x - this.cam.x, p.z - this.cam.z) / (this.lupa || 1), on = (this.vivo(a) || (m && m.t < 14)) && d < 270 && !(a === this.eu && this.primeira && !(eu1 = a.st === 'vivo' && !a.mon && a.pitch < -.42 && a.act?.k !== 'bino' && a.act?.k !== 'carneia' && this.cam.y < 900));
     if (!on) { if (a.rig) a.rig.group.visible = false; return; }
     if (!a.rig) { if (this.criou) return; this.criou = 1; this.veste(a); }
     const R = a.rig, h = a.cav !== null ? this.cavalos[a.cav] : null; R.setLod(d > 38 * QL.corpo ? 1 : 0); const vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(p.x, p.y + 1.2, p.z), 1.6)); R.group.visible = vis; if (h) { // preso à sela: a mesma posição e a mesma inclinação do cavalo, em ladeira, salto ou empinada
@@ -348,6 +360,6 @@ export class Jogo {
   }
   ouvir(s) { if (Math.abs(this.t - s.t) > .4) this.t = s.t; this.vivosRede = s.v; if (this.vivo(this.eu)) this.eu.hp = s.h; for (const [id, hp, ...r] of s.A) { const a = this.atores[id]; a.hp = hp; a.vist = this.t; this.aplicar(a, r); } for (const [id, x, y, z, yaw, v] of s.H) this.cavalos[id].alvo2 = { x, y, z, yaw, v }; }
   saiu(peer) { const a = this.atores.find(q => q.peer === peer); if (!a || a.st === 'morto') return; a.usou = 1; if (a.par != null) this.decidir(this.atores[a.par]); if (this.vivo(a)) this.matar(a, null, 'saiu'); else { a.par = null; this.avisar('eliminado', { a: a.id }); this.conferir(); } }
-  destruir() { this.balas.some(); this.aves.destruir(); for (const a of this.atores) if (a.rig) { this.S.remove(a.rig.group); a.rig.solta(); } for (const h of this.cavalos) if (h.rig) this.S.remove(h.rig.group); for (const m of this.malhas) this.S.remove(m); for (const d of this.din) { this.S.remove(d.m); d.s?.parar(); } this.fx.clear(); }
+  destruir() { this.balas.some(); this.aves.destruir(); this.vend?.destruir(); this.coelhos?.destruir(); for (const a of this.atores) if (a.rig) { this.S.remove(a.rig.group); a.rig.solta(); } for (const h of this.cavalos) if (h.rig) this.S.remove(h.rig.group); for (const m of this.malhas) this.S.remove(m); for (const d of this.din) { this.S.remove(d.m); d.s?.parar(); } this.fx.clear(); }
 }
 export const angN = a => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
