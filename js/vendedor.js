@@ -2,7 +2,8 @@
 // O caminho sai da semente e do relógio da partida; só a parada (enquanto alguém compra) passa pela rede.
 import { THREE } from './geo.js'; import { CHARMAT } from './render.js'; import { ROADS, TOWNS, RANCHES, HALF, riverDist } from './world.js'; import { naEstrada } from './luz.js';
 import { placaMascate } from './cabare.js'; import { Rig, HorseRig } from './anim.js'; import { rng, clamp, damp, dampAng, smooth } from './util.js'; import { peca, poeLampiao } from './faca.js'; import { HATS, JACKETS, GEAR, WEAPONS, AMMO, comEfeito, armaItem, RARC, RAR, SIMB, textoBuff } from './data.js';
-export const QTD = 2, MIN_VIVOS = 10, VEL = .95;
+export const QTD = 2, MIN_VIVOS = 10, AVISO = 30, // segundos entre decidir ir embora e sumir: dá tempo de terminar a compra
+  VEL = .95;
 const PRETO = [.020, .018, .018], MAD = [.075, .034, .018], MAD2 = [.13, .058, .028], OURO = [.50, .33, .10], COURO = [.06, .032, .018], LONA = [.30, .055, .035], CREME = [.62, .50, .32];
 const caixa = (g, x, y, z, w, h, d, c, s = 3) => { const X = w / 2, Y = h / 2, Z = d / 2, p = (a, b, e) => [x + a * X, y + b * Y, z + e * Z]; g.quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), c, s); g.quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), c, s); g.quad(p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), c, s); g.quad(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1), c, s); g.quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1), c, s); g.quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), c, s); };
 // tubo por pontos, com raio em cada um
@@ -49,10 +50,13 @@ export class Vendedores {
     return S.map(P => { for (let k = 0; k < 6; k++) P = P.map((p, i) => i && i < P.length - 1 ? [(P[i - 1][0] + p[0] * 2 + P[i + 1][0]) / 4, (P[i - 1][1] + p[1] * 2 + P[i + 1][1]) / 4] : p); const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, L, n: L.at(-1) }; });
   }
   ponto(t, s) { const { P, L, n } = t; s = clamp(s, 0, n); let i = Math.min(P.length - 2, Math.max(0, s / n * P.length | 0)); while (i > 0 && L[i] > s) i--; while (i < P.length - 2 && L[i + 1] < s) i++; const k = (s - L[i]) / (L[i + 1] - L[i] || 1); return [P[i][0] + (P[i + 1][0] - P[i][0]) * k, P[i][1] + (P[i + 1][1] - P[i][1]) * k]; }
+  // quantos segundos faltam para ele ir embora; 0 = vai ficar
+  resta(v) { return v.sai ? Math.max(.01, v.sai - this.j.t) : 0; }
+  poeira(v) { if (!v.fora && v.g?.visible) for (const k of [-1.6, 0, 1.6]) this.j.fx.dust(v.x - Math.sin(v.yaw) * k, v.y + .5, v.z - Math.cos(v.yaw) * k, 1.8); }
   // a cada fase da chuva, quem ia ficar de fora reaparece em outra estrada dentro do próximo círculo
   sorteia(fase) {
     const j = this.j, z = j.z, r = rng((j.cfg.seed ^ 0x19c3) + fase * 7919), dentro = (x, y) => !z || z.nr === undefined || Math.hypot(x - z.nx, y - z.nz) < Math.max(z.nr * .96, 20); for (const v of this.V) {
-      if (v.tr >= 0 && !v.fora) { const t = this.T[v.tr]; if (dentro(v.x, v.z)) continue; } const C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i) && this.T[i].P.some(p => dentro(...p))); v.fora = !C.length; if (v.fora) continue; v.tr = r.pick(C); const t = this.T[v.tr], K = t.P.map((p, i) => i).filter(i => dentro(...t.P[i])); v.s = t.L[r.pick(K)]; v.d = r() < .5 ? 1 : -1; v.novo = true; }
+      if (v.tr >= 0 && !v.fora && !v.sai) continue; this.poeira(v); v.sai = 0; const C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i) && this.T[i].P.some(p => dentro(...p))); v.fora = !C.length; if (v.fora) continue; v.tr = r.pick(C); const t = this.T[v.tr], K = t.P.map((p, i) => i).filter(i => dentro(...t.P[i])); v.s = t.L[r.pick(K)]; v.d = r() < .5 ? 1 : -1; v.novo = true; }
   }
   get aberto() { const j = this.j; return j.explorar || this.total >= MIN_VIVOS && (j.host ? j.vivos : j.vivosRede ?? j.vivos) >= MIN_VIVOS; }
   perto(a, r) { let m = null, d = r; for (const v of this.V) { if (v.fora) continue; const q = Math.hypot(v.x - a.x, v.z - a.z); if (q < d && Math.abs(v.y - a.y) < 4) { d = q; m = v; } } return m; }
@@ -60,7 +64,14 @@ export class Vendedores {
   empurra(o, r) { for (const v of this.V) { if (v.fora) continue; const s = Math.sin(v.yaw), c = Math.cos(v.yaw); for (const [k, R] of [[.55, 1.05], [-.55, 1.05], [-1.9, .75], [-3.3, .6], [-4.3, .6]]) { const x = v.x + s * k, z = v.z + c * k, dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz), m = R + r; if (d < m && d > .001 && Math.abs(o.y - v.y) < 2.6) { o.x = x + dx / d * m; o.z = z + dz / d * m; } } } }
   raio(ox, oy, oz, dx, dy, dz, d) { for (const v of this.V) { if (v.fora) continue; const s = Math.sin(v.yaw), c = Math.cos(v.yaw); for (const [k, y, r] of [[.6, 1.6, .95], [-.6, 1.6, .95], [-1.6, 1.7, .5], [-3.4, 1.3, .48], [-4.1, 1.35, .42]]) { const x = ox - v.x - s * k, h = oy - v.y - y, z = oz - v.z - c * k, b = x * dx + h * dy + z * dz, q = b * b - (x * x + h * h + z * z - r * r); if (q < 0) continue; const t = -b - Math.sqrt(q); if (t > 0 && t < d) d = t; } } return d; }
   update(dt, cam) {
-    const j = this.j; if (j.t < 0) return; const f = j.z ? j.z.i : 0; if (!this.aberto) { if (!this.foi) { this.foi = true; for (const v of this.V) { v.fora = true; if (v.g) v.g.visible = false; } } return; } if (f !== this.fase) { this.fase = f; this.sorteia(f); }
+    const j = this.j; if (j.t < 0) return; const f = j.z ? j.z.i : 0; if (this.foi) return;
+    if (!this.aberto) { // sobrou pouca gente: ninguém some de repente, cada um ainda fica AVISO segundos
+      if (this.total < MIN_VIVOS) { this.foi = true; return; } this.sai ||= j.t + AVISO; for (const v of this.V) { if (!v.fora) v.sai = v.sai ? Math.min(v.sai, this.sai) : this.sai; if (!v.fora && j.t >= v.sai) { this.poeira(v); v.fora = true; v.sai = 0; if (v.g) v.g.visible = v.cg.visible = false; } } if (this.V.every(v => v.fora)) { this.foi = true; return; }
+    } else {
+      if (this.sai) { this.sai = 0; for (const v of this.V) v.sai = 0; } // alguém foi reerguido: ele desiste de ir
+      if (f !== this.fase) { const z = j.z, ini = this.fase < 0; this.fase = f; for (const v of this.V) if (!v.fora && z && z.nr !== undefined && Math.hypot(v.x - z.nx, v.z - z.nz) >= Math.max(z.nr * .96, 20)) v.sai ||= j.t + AVISO; this.muda = ini ? j.t : j.t + AVISO; }
+      if (this.muda !== undefined && j.t >= this.muda) { this.muda = undefined; this.sorteia(f); }
+    }
     for (const v of this.V) { if (v.fora) { if (v.g) v.g.visible = false; continue; } const t = this.T[v.tr], anda = j.t > v.para; v.vel = damp(v.vel, anda ? VEL : 0, 2.5, dt); v.s += v.vel * v.d * dt; if (v.s > t.n - 1) { v.s = t.n - 1; v.d = -1; } else if (v.s < 1) { v.s = 1; v.d = 1; }
       const [x, z] = this.ponto(t, v.s), [a, b] = this.ponto(t, v.s + v.d * 3.5), yaw = Math.hypot(a - x, b - z) > .3 ? Math.atan2(-(a - x), -(b - z)) : v.yaw; v.x = x; v.z = z; v.y = j.W.height(x, z); v.yaw = v.novo ? yaw : dampAng(v.yaw, yaw, .9, dt); v.novo = false; this.quadro(v, dt, cam); }
   }
