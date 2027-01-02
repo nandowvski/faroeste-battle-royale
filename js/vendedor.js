@@ -2,7 +2,7 @@
 // O caminho sai da semente e do relógio da partida; só a parada (enquanto alguém compra) passa pela rede.
 import { THREE } from './geo.js'; import { CHARMAT } from './render.js'; import { ROADS, TOWNS, RANCHES, HALF, riverDist } from './world.js'; import { naEstrada } from './luz.js';
 import { placaMascate } from './cabare.js'; import { Rig, HorseRig } from './anim.js'; import { rng, clamp, damp, dampAng, smooth } from './util.js'; import { peca, poeLampiao } from './faca.js'; import { HATS, JACKETS, GEAR, WEAPONS, AMMO, comEfeito, armaItem, RARC, RAR, SIMB, textoBuff } from './data.js';
-export const QTD = 5, MIN_VIVOS = 10, COBRE = 1, AVISO = 30, // COBRE: em quanto tempo a fumaça esconde a carroça. AVISO: segundos entre decidir ir embora e sumir: dá tempo de terminar a compra
+export const QTD = 8, MIN_VIVOS = 10, COBRE = 1, AVISO = 30, // COBRE: em quanto tempo a fumaça esconde a carroça. AVISO: segundos entre decidir ir embora e sumir: dá tempo de terminar a compra
   VEL = .95;
 const PRETO = [.020, .018, .018], MAD = [.075, .034, .018], MAD2 = [.13, .058, .028], OURO = [.50, .33, .10], COURO = [.06, .032, .018];
 const caixa = (g, x, y, z, w, h, d, c, s = 3) => { const X = w / 2, Y = h / 2, Z = d / 2, p = (a, b, e) => [x + a * X, y + b * Y, z + e * Z]; g.quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), c, s); g.quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), c, s); g.quad(p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), c, s); g.quad(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1), c, s); g.quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1), c, s); g.quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), c, s); };
@@ -72,7 +72,7 @@ export class Vendedores {
   // a cada fase da chuva, quem ia ficar de fora reaparece em outra estrada dentro do próximo círculo
   sorteia(fase) {
     const j = this.j, z = j.z, r = rng((j.cfg.seed ^ 0x19c3) + fase * 7919), dentro = (x, y) => !z || z.nr === undefined || Math.hypot(x - z.nx, y - z.nz) < Math.max(z.nr * .96, 20); for (const v of this.V) {
-      if (v.acabou || v.vai || v.tr >= 0 && !v.fora && !v.sai) continue; v.sai = 0; v.fum = false; const C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i) && this.T[i].P.some(p => dentro(...p))); v.fora = !C.length; if (v.fora) continue; const [tr, s] = this.longe(v, C, r, dentro); v.tr = tr; v.s = s; v.fl = fase; v.vend = null; [v.x, v.z] = this.ponto(this.T[tr], s); v.d = r() < .5 ? 1 : -1; v.novo = true; }
+      if (v.acabou || v.vai || v.tr >= 0 && !v.fora && !v.sai) continue; v.sai = 0; v.fum = false; const C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i) && this.T[i].P.some(p => dentro(...p))); if (!C.length) C.push(...this.T.map((t, i) => i).filter(i => this.T[i].n > 260 && this.T[i].P.some(p => dentro(...p)))); /* faltou estrada livre: dois dividem uma comprida */ v.fora = !C.length; if (v.fora) continue; const [tr, s] = this.longe(v, C, r, dentro); v.tr = tr; v.s = s; v.fl = fase; v.vend = null; v.fez?.clear(); v.foi?.clear(); v.pend = 0; [v.x, v.z] = this.ponto(this.T[tr], s); v.d = r() < .5 ? 1 : -1; v.novo = true; }
   }
   // dos pontos de estrada sorteados, fica o que está mais longe dos outros vendedores: eles se espalham pelo mapa
   longe(v, C, r, dentro) {
@@ -80,9 +80,13 @@ export class Vendedores {
     return m;
   }
   // no modo de explorar o mapa ele aparece de novo em outra estrada, com mercadoria nova
-  reaparece(v) { const j = this.j, r = rng((j.cfg.seed ^ 0x5a17) + v.i * 31 + (v.vez = (v.vez || 0) + 1) * 977), C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i)); [v.tr, v.s] = this.longe(v, C.length ? C : this.T.map((t, i) => i), r, () => true); [v.x, v.z] = this.ponto(this.T[v.tr], v.s); v.d = r() < .5 ? 1 : -1; v.fora = v.acabou = v.deu = false; v.volta = 0; v.fez?.clear(); v.vend = null; v.novo = true; v.oi = 0; }
+  reaparece(v) { const j = this.j, r = rng((j.cfg.seed ^ 0x5a17) + v.i * 31 + (v.vez = (v.vez || 0) + 1) * 977), C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i)); [v.tr, v.s] = this.longe(v, C.length ? C : this.T.map((t, i) => i), r, () => true); [v.x, v.z] = this.ponto(this.T[v.tr], v.s); v.d = r() < .5 ? 1 : -1; v.fora = v.acabou = v.deu = false; v.volta = 0; v.fez?.clear(); v.foi?.clear(); v.pend = 0; v.vend = null; v.novo = true; v.oi = 0; }
   get aberto() { const j = this.j; return j.explorar || this.total >= MIN_VIVOS && (j.host ? j.vivos : j.vivosRede ?? j.vivos) >= MIN_VIVOS; }
   perto(a, r) { let m = null, d = r; for (const v of this.V) { if (v.fora) continue; const q = Math.hypot(v.x - a.x, v.z - a.z); if (q < d && Math.abs(v.y - a.y) < 4) { d = q; m = v; } } return m; }
+  // alguém está com a loja aberta agora? (cada tela avisa de segundo em segundo enquanto compra)
+  nela(v) { const t = this.j.t; if (v.na) for (const [i, q] of v.na) if (q < t || !this.j.vivo(this.j.atores[i])) v.na.delete(i); return !!v.na?.size; }
+  // tiroteio: outro bando chegou perto de quem está comprando e saiu tiro ali em volta. Tiro do próprio bando, sem inimigo por perto, não conta
+  tiroteio(v) { const j = this.j, L = j.atores.filter(a => a.st === 'vivo' && Math.hypot(a.x - v.x, a.z - v.z) < 55), B = new Set([...v.foi].map(i => j.atores[i].time)); return L.some(a => B.has(a.time)) && L.some(a => !B.has(a.time)) && L.some(a => j.t - (a.atirou ?? -99) < 6); }
   // a carroça é sólida: empurra quem encosta
   empurra(o, r) { for (const v of this.V) { if (v.fora) continue; const s = Math.sin(v.yaw), c = Math.cos(v.yaw); for (const [k, R] of [[.55, 1.05], [-.55, 1.05], [-1.9, .75], [-3.3, .6], [-4.3, .6]]) { const x = v.x + s * k, z = v.z + c * k, dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz), m = R + r; if (d < m && d > .001 && Math.abs(o.y - v.y) < 2.6) { o.x = x + dx / d * m; o.z = z + dz / d * m; } } } }
   raio(ox, oy, oz, dx, dy, dz, d) { for (const v of this.V) { if (v.fora) continue; const s = Math.sin(v.yaw), c = Math.cos(v.yaw); for (const [k, y, r] of [[.6, 1.6, .95], [-.6, 1.6, .95], [-1.6, 1.7, .5], [-3.4, 1.3, .48], [-4.1, 1.35, .42]]) { const x = ox - v.x - s * k, h = oy - v.y - y, z = oz - v.z - c * k, b = x * dx + h * dy + z * dz, q = b * b - (x * x + h * h + z * z - r * r); if (q < 0) continue; const t = -b - Math.sqrt(q); if (t > 0 && t < d) d = t; } } return d; }
@@ -96,7 +100,8 @@ export class Vendedores {
       if (this.muda !== undefined && j.t >= this.muda) { this.muda = undefined; this.sorteia(f); }
     }
     this.neblina(dt, cam); for (const v of this.V) { if (v.fora) { if (v.g) v.g.visible = v.cg.visible = false; if (j.explorar && v.volta && j.t > v.volta) this.reaparece(v); continue; } this.bebida(v);
-      if (j.host && v.pend && !v.vai && !v.agua && j.t > v.pend && j.t > v.para) { v.pend = 0; j.avisar('vsome', { v: v.i }); } // todo o bando já comprou e ninguém mais está na loja
+      if (j.host && !v.vai && !v.agua) { // some quando o último do bando que comprou fecha a loja; ou, com outro bando atirando ali perto, quando fecha o último que estava nela
+        const na = this.nela(v); if (v.pend && j.t > v.pend && !na) { v.pend = 0; j.avisar('vsome', { v: v.i }); } else if (v.foi?.size && !na && this.tiroteio(v)) { if (j.t > (v.calma ||= j.t + 1.6)) { v.calma = 0; v.pend = 0; j.avisar('vsome', { v: v.i }); } } else v.calma = 0; }
       if (!v.fum && (v.sai && j.t > v.sai - COBRE || v.vai)) { v.fum = true; this.magia(v); } if (v.vai && j.t >= v.vai) { this.esconde(v); v.acabou = true; if (j.explorar) v.volta = j.t + 8; continue; }
       const t = this.T[v.tr], anda = j.t > v.para && !v.agua && !v.vai; v.vel = damp(v.vel, anda ? VEL : 0, 2.5, dt); v.s += v.vel * v.d * dt; if (v.s > t.n - 1) { v.s = t.n - 1; v.d = -1; } else if (v.s < 1) { v.s = 1; v.d = 1; }
       const [x, z] = this.ponto(t, v.s), [a, b] = this.ponto(t, v.s + v.d * 3.5), yaw = Math.hypot(a - x, b - z) > .3 ? Math.atan2(-(a - x), -(b - z)) : v.yaw; v.x = x; v.z = z; v.y = j.W.height(x, z); v.yaw = v.novo ? yaw : dampAng(v.yaw, yaw, .9, dt); v.novo = false; this.quadro(v, dt, cam); }

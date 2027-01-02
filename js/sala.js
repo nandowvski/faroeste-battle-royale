@@ -3,12 +3,12 @@ import { THREE } from './geo.js'; import { LUZN, NU, RUIDO } from './et.js';
 export const SALA = { x: 0, z: 7000, r: 15.2 }, TANQUES = [0, 1, 2, 3, 4, 5].map(i => { const a = (i + .5) * Math.PI / 3; return [Math.sin(a) * 9.6, -Math.cos(a) * 9.6, a]; }), PORTAS = [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3; return [Math.sin(a), -Math.cos(a), a]; });
 const FIM = `\n #include <tonemapping_fragment>\n #include <colorspace_fragment>\n}`, VP = 'varying vec3 P,N,O; varying vec4 K; attribute vec4 k; void main(){ K=k; O=position; vec4 w=modelMatrix*vec4(position,1.); P=w.xyz; N=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }';
 // montador de peças: k.x tipo do material, k.yzw dados
-class Peca {
+export class Peca {
   constructor() { this.P = []; this.N = []; this.K = []; this.I = []; this.m = new THREE.Matrix4(); this.v = new THREE.Vector3(); this.q = new THREE.Matrix3(); }
   poe(g, k, m = new THREE.Matrix4()) { const p = g.attributes.position, n = g.attributes.normal, b = this.P.length / 3; this.q.getNormalMatrix(m); for (let i = 0; i < p.count; i++) { this.v.fromBufferAttribute(p, i).applyMatrix4(m).toArray(this.P, this.P.length); this.v.fromBufferAttribute(n, i).applyMatrix3(this.q).normalize().toArray(this.N, this.N.length); this.K.push(...k); } const I = g.index; for (let i = 0; i < (I ? I.count : p.count); i++) this.I.push(b + (I ? I.getX(i) : i)); return this; }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(this.K, 4)); g.setIndex(this.I); return g; }
 }
-const M = (x, y, z, ry = 0, rx = 0, rz = 0, s = [1, 1, 1]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(...s)), L2 = P => P.map(p => new THREE.Vector2(...p));
+export const M = (x, y, z, ry = 0, rx = 0, rz = 0, s = [1, 1, 1]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(...s)), L2 = P => P.map(p => new THREE.Vector2(...p));
 const caixaR = (w, h, d, r = .04) => { const s = new THREE.Shape(), X = w / 2 - r, Y = d / 2 - r; s.absarc(X, Y, r, 0, Math.PI / 2); s.absarc(-X, Y, r, Math.PI / 2, Math.PI); s.absarc(-X, -Y, r, Math.PI, Math.PI * 1.5); s.absarc(X, -Y, r, Math.PI * 1.5, Math.PI * 2); const g = new THREE.ExtrudeGeometry(s, { depth: h - .03, bevelEnabled: true, bevelThickness: .015, bevelSize: .015, bevelSegments: 2, curveSegments: 6 }); g.rotateX(-Math.PI / 2).translate(0, .015, 0); return g; };
 // tubo entre pontos
 const tubo = (P, r, n = 24, l = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(p => new THREE.Vector3(...p))), n, r, l, false);

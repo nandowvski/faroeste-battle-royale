@@ -1,4 +1,4 @@
-// A missão dentro da nave: 30 ETs com seringa contra um revólver que não acaba. Uma agulhada e a pessoa dorme de vez.
+// A missão dentro da nave: 30 ETs com seringa contra um revólver que não acaba. Uma agulhada e a pessoa dorme: volta viva e com a arma amaldiçoada, mas sem o cavalo.
 // Para o resto do jogo ela se comporta como o duelo (js/duelo.js): o jogador local a guarda em jg.duelo enquanto dura.
 import { THREE } from './geo.js'; import { alca, sobe } from './balas.js'; import { ET, NU, carregaET, temET, clamp, dampAng } from './et.js'; import { Sala, SALA, TANQUES, PORTAS } from './sala.js'; import { damp, lerp, smooth } from './util.js';
 export const META = 30; const R = Math.random, V = new THREE.Vector3(), SANGUE = [.35, 1.5, .35];
