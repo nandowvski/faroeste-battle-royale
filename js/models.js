@@ -3,9 +3,9 @@ import { THREE } from './geo.js';
 import { merge, models } from './assets.js';
 import { CHAROSSO, SOMBRAOSSO } from './render.js';
 import { WEAPONS } from './data.js';
-import { HB, INV, ROSTO } from './esqueleto.js'; ROSTO.vendedor = { ...ROSTO.jaqueta, chapeu: [0, 1.776, -.062] }; /* o mascate: tools/vendedor.py */ export { HB, ROSTO };
+import { HB, INV, ROSTO } from './esqueleto.js'; ROSTO.vendedor = { ...ROSTO.jaqueta, chapeu: [0, 1.776, -.062] }; ROSTO.dorminhoco = ROSTO.cowboy; /* o mascate e o homem que ronca no cabaré: tools/vendedor.py e tools/dorminhoco.py */ export { HB, ROSTO };
 export const QB = [[-1, 0, 1.2, 0], [0, 0, .18, -.52], [1, 0, .56, -.42], [0, 0, .17, .76], [0, .168, -.12, -.5], [4, 0, -.54, 0], [5, 0, -.34, 0], [0, -.168, -.12, -.5], [7, 0, -.54, 0], [8, 0, -.34, 0], [0, .17, -.06, .52], [10, 0, -.56, .052], [11, 0, -.38, .04], [0, -.17, -.06, .52], [13, 0, -.56, .052], [14, 0, -.38, .04], [2, 0, -.288, -.245], [2, 0, -.329, -.422], [2, .0866, .0792, -.0432], [2, -.0866, .0792, -.0432], [3, 0, -.1, .13], [20, 0, -.33, .04], [1, 0, .42, -.05], [-1, 0, 0, 0], [0, 0, .442, -.262]]; // 16 queixo, 17 beiço, 18-19 orelhas, 20-21 cauda, 22 crina, 23 vento (não é osso: leva a direção do vento até os fios), 24 ponta das rédeas
-export const MODEL_FILES = ['p_cowboy.bin', 'p_xerife.bin', 'p_foradalei.bin', 'p_cowgirl.bin', 'p_jaqueta.bin', 'p_vendedor.bin', 'p_roupas.bin', 'cavalos.bin', 'itens.bin', 'petrechos.bin', 'armas.bin', 'maos.bin'];
+export const MODEL_FILES = ['p_cowboy.bin', 'p_xerife.bin', 'p_foradalei.bin', 'p_cowgirl.bin', 'p_jaqueta.bin', 'p_vendedor.bin', 'p_dorminhoco.bin', 'p_roupas.bin', 'cavalos.bin', 'itens.bin', 'petrechos.bin', 'armas.bin', 'maos.bin'];
 export const COATS = { baio: 'Baio', preto: 'Preto', branco: 'Branco', pampa: 'Pampa' };
 // o corpo é montado de braços abertos: o inverso dos ossos vem pronto do modelo, um para homem e um para mulher
 const MI = {}; export const inversos = id => MI[id] ||= INV[(ROSTO[id] || ROSTO.cowboy).inv].map(m => new THREE.Matrix4().fromArray(m));

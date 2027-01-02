@@ -33,6 +33,7 @@ Cavalos e cascos: `assets/som/CREDITOS.md`. Vozes do tutorial: `assets/voz/CREDI
 
 - Texturas de madeira, terra, rocha, tecido e couro, e vários móveis: [Poly Haven](https://polyhaven.com), CC0 1.0.
 - Corpo, rosto, mãos e parte das roupas: [MakeHuman](http://www.makehumancommunity.org), CC0 1.0.
+- Dorminhoco do cabaré: corpo do MakeHuman; camisolão, cabelo, bigode e tatuagens feitos para o jogo (`tools/dorminhoco.py`).
 - Cavalo: "Horse", [OpenGameArt](https://opengameart.org), CC0 1.0.
 - Revólver: [Detective Special Revolver](https://opengameart.org/content/detective-special-revolver), LonesomeDucky, CC0 1.0.
 - Winchester: [Lightning Pump Action Rifle](https://opengameart.org/content/lightning-pump-action-rifle), LonesomeDucky, CC0 1.0.

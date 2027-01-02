@@ -1,5 +1,5 @@
 // Regras do jogo: armas, itens, chapéus, jaquetas, personagens e níveis. Buffs sempre pequenos.
-export const VERSION = 'v0.501', BUILD = 11, /* sobe 1 a cada envio, junto com o número no versao.txt: é o que avisa a aba velha */ NOVO = '?' + VERSION; // NOVO vai no endereço dos modelos e texturas: versão nova nunca usa arquivo velho guardado no navegador
+export const VERSION = 'v0.502', BUILD = 12, /* sobe 1 a cada envio, junto com o número no versao.txt: é o que avisa a aba velha */ NOVO = '?' + VERSION; // NOVO vai no endereço dos modelos e texturas: versão nova nunca usa arquivo velho guardado no navegador
 // Efeitos: cada item dá um só, de qualquer tipo. Comum vale 5%, raro 10% e épico 15%. O texto sai sozinho dos números.
 const NOME = { draw: 'de saque', critd: 'de dano crítico', crit: 'de chance de crítico', vel: 'de movimento a pé', prec: 'de precisão de longe', reload: 'de recarga', rate: 'de velocidade de disparo', def: 'de defesa', heal: 'na cura', stam: 'de fôlego a pé', gal: 'de velocidade do cavalo', tox: 'contra a chuva tóxica', sil: 'de passo silencioso', mira: 'de mira estável', dmg: 'de dano' };
 export const textoBuff = b => Object.entries(b).map(([k, v]) => `+${Math.round(v * 100)}% ${NOME[k]}`).join(' · ');
@@ -7,14 +7,15 @@ export const textoBuff = b => Object.entries(b).map(([k, v]) => `+${Math.round(v
 // O sorteio sai sempre igual para a mesma semente: 'L123' é a oferta 123 da loja (troca a cada 12 h) e um número é um item da partida.
 export const LOJA_H = 12, ofertaAtual = () => Math.floor(Date.now() / (LOJA_H * 3600e3)), faltaOferta = () => LOJA_H * 3600e3 - Date.now() % (LOJA_H * 3600e3);
 // esporas, kit e cantil têm sempre o efeito da sua função; o resto sorteia entre todos
-const PODE = ['draw', 'critd', 'crit', 'vel', 'prec', 'reload', 'rate', 'def', 'heal', 'stam', 'gal', 'tox', 'sil', 'mira'], FIXO = { esporas: 'gal', kit: 'heal', cantilm: 'stam' }, FORCA = [.05, .1, .15], FORCAV = [.1, .2, .25]; // o que o vendedor ambulante vende é mais forte: semente que começa com V
+const PODE = ['draw', 'critd', 'crit', 'vel', 'prec', 'reload', 'rate', 'def', 'heal', 'stam', 'gal', 'tox', 'sil', 'mira'], FIXO = { esporas: 'gal', kit: 'heal', cantilm: 'stam' }, FORCA = [.05, .1, .15], FORCAV = [.1, .2, .25]; // o que o vendedor ambulante vende é mais forte: semente que começa com V. Com Z é lendário (30%): só o presente secreto dele
+export const lendario = s => String(s ?? '')[0] === 'Z';
 const cacheP = new Map();
 export function efeitos(tipo, rar, s, nome = '') { // {efeito: valor}
   const chave = tipo + rar + nome + '|' + s; let b = cacheP.get(chave); if (b) return b; let h = 2166136261; for (const c of chave) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822519); h ^= h >>> 13; h = Math.imul(h, 3266489917); h ^= h >>> 16;
-  b = { [FIXO[tipo] || PODE[(h >>> 0) % PODE.length]]: (String(s)[0] === 'V' ? FORCAV : FORCA)[Math.min(rar, 2)] }; cacheP.set(chave, b); return b;
+  b = { [FIXO[tipo] || PODE[(h >>> 0) % PODE.length]]: lendario(s) ? .3 : (String(s)[0] === 'V' ? FORCAV : FORCA)[Math.min(rar, 2)] }; cacheP.set(chave, b); return b;
 }
 const cacheI = new Map();
-export function comEfeito(base, tipo, s) { if (!base) return base; s ??= 'L0'; const k = base.name + s; let o = cacheI.get(k); if (!o) { const buff = efeitos(tipo, base.rar || 0, s, base.name); cacheI.set(k, o = { ...base, buff, txt: textoBuff(buff) }); } return o; }
+export function comEfeito(base, tipo, s) { if (!base) return base; s ??= 'L0'; const k = base.name + s; let o = cacheI.get(k); if (!o) { const buff = efeitos(tipo, base.rar || 0, s, base.name); cacheI.set(k, o = { ...base, ...(lendario(s) ? { rar: 3 } : {}), buff, txt: textoBuff(buff) }); } return o; }
 const PRECO = [300, 1000, 2000]; // comum, raro e épico
 export const PREMIO_NIVEL = 250, moedasDaVaga = (pos, times) => times > 1 ? 50 + Math.round(200 * (times - Math.min(Math.max(pos, 1), times)) / (times - 1)) : 50; // 250 para quem vence, 50 para o último
 export const REVOLVERS = {
@@ -56,7 +57,7 @@ export const HATS = {
   'pistoleiro-9': { name: 'Chapéu do Pioneiro', beta: 1, level: 1, rar: 2 },
 };
 // arma achada na partida: a especial sai rara ou épica conforme a semente
-export const armaRar = it => !WEAPONS[it.id].rare ? 0 : it.s == null ? 1 : (+String(it.s).replace(/^\D/, '')) % 10 < 4 ? 2 : 1, armaItem = it => comEfeito({ ...WEAPONS[it.id], rar: armaRar(it) }, 'arma', it.s);
+export const armaRar = it => !WEAPONS[it.id].rare ? 0 : lendario(it.s) ? 3 : it.s == null ? 1 : (+String(it.s).replace(/^\D/, '')) % 10 < 4 ? 2 : 1, armaItem = it => comEfeito({ ...WEAPONS[it.id], rar: armaRar(it) }, 'arma', it.s);
 // jaquetas e equipamentos existem nas três raridades: a base é a comum, -1 a rara e -2 a épica
 export const JACKETS = {
   'couro-9': { name: 'Jaqueta do Pioneiro', beta: 1, level: 1, rar: 2 },
@@ -78,7 +79,7 @@ export const PACKS = { beta: { name: 'Pacote Beta', beta: 1, level: 1, rar: 2, i
 export const CHARS = {
   cowboy: { name: 'Cowboy', hat: 'cowboy' }, xerife: { name: 'Xerife', hat: 'vaqueiro' }, foradalei: { name: 'Fora da Lei', hat: 'pistoleiro' }, cowgirl: { name: 'Cowgirl', hat: 'cowboy' }, jaqueta: { name: 'Jaqueta Longa', hat: 'xerife' },
 };
-export const SIMB = ['●', '◆', '★'], RAR = ['Comum', 'Raro', 'Épico'], RARC = ['#d9d4c8', '#5fb4dc', '#c97be0'];
+export const SIMB = ['●', '◆', '★', '✦'], RAR = ['Comum', 'Raro', 'Épico', 'Lendário'], RARC = ['#d9d4c8', '#5fb4dc', '#c97be0', '#ffb52e'];
 export const MAXLV = 30, xpFor = lv => lv < 10 ? 150 + (lv - 1) * 20 : lv < 20 ? 600 + (lv - 10) * 60 : 2000 + (lv - 20) * 200; // rápido até o 10, mais lento até o 20 e bem mais lento até o 30; // xp do nível lv para lv+1
 export function levelOf(xp) { let lv = 1; while (lv < MAXLV && xp >= xpFor(lv)) { xp -= xpFor(lv); lv++; } return { lv, xp: lv >= MAXLV ? 0 : xp, need: xpFor(lv) }; }
 export const BOTNAMES = ['Zé Pólvora', 'Maria Fumaça', 'Tonho Bala', 'Cascavel', 'João Poeira', 'Lobo Seco', 'Rosa Brava', 'Pé de Vento', 'Chico Faísca', 'Dama do Sul', 'Carcará', 'Nego D\'Água', 'Bento Ligeiro', 'Trovão', 'Tereza Tiro', 'Raposa', 'Mão de Ferro', 'Ana Coldre', 'Coiote', 'Juca Navalha', 'Falcão', 'Sete Léguas', 'Corisco', 'Dona Brasa', 'Urubu Rei', 'Tião Espora', 'Lampejo', 'Viúva Negra', 'Zeca Trinta', 'Pedra Lascada', 'Vento Norte', 'Severino', 'Jararaca', 'Olho Vivo', 'Lina Chumbo', 'Barba Ruiva', 'Gavião', 'Quebra Queixo', 'Mandacaru', 'Rita Chumbinho', 'Boca de Fogo', 'Sombra', 'Matias', 'Cangalha', 'Estrela', 'Bigode', 'Tatu', 'Flor de Cacto', 'Ferradura', 'Poeira'];

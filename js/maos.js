@@ -148,8 +148,8 @@ export class Maos {
     }
     if (this.carne) this.carne.visible = false; this.itA = ''; this.entra = 0; this.held.visible = false;
     if (k === 'escova') { this.escovar(u, P, R, H, HR, L, LR, dt); return fecha(); }
-    if (k === 'feno' || k === 'curaam') { // tira o feno do bolso e estende na boca do cavalo
-      this.arma.some(); this.held.visible = true; const am = k === 'curaam'; if (this.itB !== k) { this.held.geometry = am ? itemGeo('bandagem') : geoFeno(); this.itB = k; } this.itA = ''; const e = smooth(.08, .36, u), v = smooth(.86, 1, u), m = smooth(.42, .55, u) * sen(t * 15) * .006, c = am ? 1 : 1 - smooth(.50, .86, u) * .85; P.set(.30, -.58, -.24).lerp(a5.set(.03 + bx, -.085 + by + m, -.60 - m), e * (1 - v)); if (am) { P.x += cos(u * 26) * .055 * e * (1 - v); P.y += sen(u * 26) * .05 * e * (1 - v); } qe(-.15, .12, .05, R); this.held.position.copy(P); this.held.quaternion.copy(R); this.held.scale.setScalar(Math.max(.05, c));
+    if (k === 'feno' || k === 'curaam' || k === 'entrega') { // tira o feno do bolso e estende na boca do cavalo
+      this.arma.some(); this.held.visible = true; const am = k === 'curaam', ca = k === 'entrega'; if (ca && u > .76) this.held.visible = false; if (this.itB !== k) { this.held.geometry = am ? itemGeo('bandagem') : ca ? itemGeo('cantil') : geoFeno(); this.itB = k; } this.itA = ''; const e = smooth(.08, .36, u), v = smooth(.86, 1, u), m = smooth(.42, .55, u) * sen(t * 15) * .006, c = am || ca ? 1 : 1 - smooth(.50, .86, u) * .85; P.set(.30, -.58, -.24).lerp(a5.set(.03 + bx, -.085 + by + m, -.60 - m), e * (1 - v)); if (am) { P.x += cos(u * 26) * .055 * e * (1 - v); P.y += sen(u * 26) * .05 * e * (1 - v); } qe(-.15, .12, .05, R); this.held.position.copy(P); this.held.quaternion.copy(R); this.held.scale.setScalar(Math.max(.05, c));
       HR.copy(R).multiply(qe(0, 0, -Math.PI / 2, t2)).multiply(qe(0, -.22, 0, t1)); H.set(-.005, -.020, .085).applyQuaternion(R).add(P); this.mao(0, H, HR, G.tapa, S1, 'feno', dt); fora(1); return fecha();
     } this.held.scale.setScalar(1);
     if (this.bicho) this.bicho.visible = false;
