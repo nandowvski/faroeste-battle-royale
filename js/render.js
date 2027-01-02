@@ -47,7 +47,7 @@ const LUZC = `
 const LUZ0 = 'vec3 solV=vec3(0.); if(fio){ material.specularColor=vec3(sk==8?.010:.020); material.specularF90=.35; }\n' + THREE.ShaderChunk.lights_fragment_begin.replace(/(NUM_DIR_LIGHTS[\s\S]*?RE_Direct\([^;]*;)/, '$1\n#if UNROLLED_LOOP_INDEX == 0\n solV=directLight.color;\n#endif\n');
 const COM_GI = `irradiance=gi(irradiance,vWP,wn,nW,fora);
     #ifdef LN
-    for(int i=0;i<LN;i++){ vec3 d=lamps[i].xyz-vWP; float q=max(0.,1.-dot(d,d)/(lamps[i].w*lamps[i].w+.001)); L+=q*q*(.45+.55*max(dot(nW,normalize(d)),0.)); } reflectedLight.indirectDiffuse+=L*vec3(1.,.60,.26)*.8*fora*diffuseColor.rgb;
+    for(int i=0;i<LN;i++) L+=lampada(lamps[i],vWP,nW); L+=ruas(vWP,nW.y); reflectedLight.indirectDiffuse+=L/(1.+L*.55)*1.25*vec3(1.,.60,.26)*fora*diffuseColor.rgb;
     #endif`;
 // crina e cauda: cada ponto do fio sabe a que distância está da raiz e vira na direção do vento, tremulando mais na ponta
 const FIO = `

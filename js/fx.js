@@ -1,4 +1,5 @@
 // Efeitos: fumaça, poeira, faíscas, rastro das balas, chuva tóxica, parede da zona e fenos rolando.
+import { CLARAO } from './gi.js';
 import { THREE, G, MATI, DET } from './geo.js';
 import { HALF } from './world.js';
 import { sunU, SOMBRACOPIA } from './render.js';
@@ -16,17 +17,17 @@ export class FX {
     this.pC = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage); q.setAttribute('h', this.pC);
     // b.a: semente + 256 x tipo, e a opacidade na fração. Tipos: 0 fumaça, 1 poeira que nasce no chão, 2 explosão, 3 clarão, 4 grão de terra. h.x: calor; h.y: idade de 0 a 1
     if (!FUMO.a.value) for (const k of 'ab') { const t = new THREE.DataArrayTexture(new Uint8Array(16), 1, 1, 4); t.needsUpdate = true; FUMO[k].value = t; }
-    const pm = this.pU = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { fa: FUMO.a, fb: FUMO.b, sol: sunU, luz: this.luz = { value: new THREE.Color(1, .93, .82) }, dp: { value: null }, px: { value: new THREE.Vector3() }, pj: { value: new THREE.Vector2() } }, vertexShader: `attribute vec4 a,b; attribute vec2 h; uniform vec3 sol; varying vec3 A,B; varying vec2 u,g; varying vec4 c; varying vec3 L,C; varying float pe,pz,pr,mx,sd; flat varying int tp;
+    const pm = this.pU = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { fa: FUMO.a, fb: FUMO.b, sol: sunU, nt: CLARAO.nt, luz: this.luz = { value: new THREE.Color(1, .93, .82) }, dp: { value: null }, px: { value: new THREE.Vector3() }, pj: { value: new THREE.Vector2() } }, vertexShader: `attribute vec4 a,b; attribute vec2 h; uniform vec3 sol; varying vec3 A,B; varying vec2 u,g; varying vec4 c; varying vec3 L,C; varying float pe,pz,pr,mx,sd; flat varying int tp;
     vec3 quadro(float q,float l,vec2 p){ float i=mod(q,16.); return vec3((vec2(mod(i,4.),floor(i*.25))+vec2(p.x*.49+.5,.5-p.y*.49))*.25,l+floor(q/16.)); }
     void main(){ float cod=floor(b.a), k=floor(cod/256.), id=cod-k*256.; tp=int(k+.5); vec4 m=viewMatrix*vec4(a.xyz,1.); pz=-m.z; pr=k<1.5?a.w*.6:a.w*.35; pe=pr>.3?smoothstep(.3,1.+pr*.6,pz):1.; c=vec4(b.rgb,fract(b.a)*1.02); g=h; sd=id;
       float s=id*.0246, vira=1.; if(k>.5&&k<2.5){ s=(fract(id*.37)-.5)*.34; vira=mod(id,2.)<.5?1.:-1.; } float co=cos(s), se=sin(s); vec2 p=position.xy, q=p*a.w; if(k>.5&&k<2.5) q.y+=.78*a.w; m.xy+=mat2(co,se,-se,co)*q; u=p; vec2 t=vec2(p.x*vira,p.y);
       float n=k>1.5?31.:15., f=clamp(pow(h.y,k>1.5?.667:.741),0.,1.)*n, f0=min(floor(f),n-1.), ly=k>1.5?2.:k; mx=f-f0; A=quadro(f0,ly,t); B=quadro(f0+1.,ly,t);
-      vec3 V=(viewMatrix*vec4(sol,0.)).xyz, W=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; L=vec3((co*V.x+se*V.y)*vira,-se*V.x+co*V.y,V.z); C=vec3((co*W.x+se*W.y)*vira,-se*W.x+co*W.y,W.z); gl_Position=projectionMatrix*m; }`, fragmentShader: `uniform mediump sampler2DArray fa,fb; uniform highp sampler2D dp; uniform vec3 luz,px; uniform vec2 pj; varying vec3 A,B; varying vec2 u,g; varying vec4 c; varying vec3 L,C; varying float pe,pz,pr,mx,sd; flat varying int tp;
+      vec3 V=(viewMatrix*vec4(sol,0.)).xyz, W=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; L=vec3((co*V.x+se*V.y)*vira,-se*V.x+co*V.y,V.z); C=vec3((co*W.x+se*W.y)*vira,-se*W.x+co*W.y,W.z); gl_Position=projectionMatrix*m; }`, fragmentShader: `uniform mediump sampler2DArray fa,fb; uniform highp sampler2D dp; uniform float nt; uniform vec3 luz,px; uniform vec2 pj; varying vec3 A,B; varying vec2 u,g; varying vec4 c; varying vec3 L,C; varying float pe,pz,pr,mx,sd; flat varying int tp;
     float seis(vec4 a,vec4 b,vec3 l){ vec3 w=l*l; return (l.x>0.?a.r:a.g)*w.x+(l.y>0.?a.b:a.a)*w.y+(l.z>0.?b.r:b.g)*w.z; }
     void main(){ float so=1.; if(px.z>0.){ float d=texture2D(dp,gl_FragCoord.xy*px.xy).x, z=pj.x/(d*2.-1.+pj.y); so=d<.02?0.:smoothstep(0.,1.,(z-pz)/(.05+pr*.30)+.5); if(so<.004) discard; }
       if(tp==3){ float r=length(u), a=atan(u.y,u.x), e=.5+.5*sin(a*3.+sd*1.7)*sin(a*5.-sd*2.3), R=.20+.78*e*e*e, n=exp(-r*r*22.), f=smoothstep(R,R*.12,r)*(1.-r*.6); float al=clamp(n*1.4+f,0.,1.)*c.a*so*smoothstep(1.,.8,r); if(al<.004) discard; gl_FragColor=vec4(c.rgb*(vec3(1.3,1.5,2.)*n*1.7+vec3(1.15,.62,.30)*f),al); }
-      else if(tp==4){ float a=atan(u.y,u.x), r=length(u)/(.72+.2*sin(a*3.+sd)+.08*sin(a*7.-sd)); float al=c.a*smoothstep(1.,.8,r); if(al<.01) discard; vec3 N=normalize(vec3(u,.8)); gl_FragColor=vec4(c.rgb*(vec3(.40,.43,.52)+luz*max(0.,dot(N,normalize(L)))*.9),al); }
-      else { vec4 b=mix(texture(fb,A),texture(fb,B),mx); float al=min(1.,b.a*1.06)*c.a*pe*so; if(al<.004) discard; vec4 a=mix(texture(fa,A),texture(fa,B),mx); vec3 k=c.rgb*(luz*1.12*seis(a,b,L)+vec3(.30,.34,.43)*(.20+.90*seis(a,b,C)));
+      else if(tp==4){ float a=atan(u.y,u.x), r=length(u)/(.72+.2*sin(a*3.+sd)+.08*sin(a*7.-sd)); float al=c.a*smoothstep(1.,.8,r); if(al<.01) discard; vec3 N=normalize(vec3(u,.8)); gl_FragColor=vec4(c.rgb*(vec3(.40,.43,.52)*(1.-.85*nt)+luz*max(0.,dot(N,normalize(L)))*.9),al); }
+      else { vec4 b=mix(texture(fb,A),texture(fb,B),mx); float al=min(1.,b.a*1.06)*c.a*pe*so; if(al<.004) discard; vec4 a=mix(texture(fa,A),texture(fa,B),mx); vec3 k=c.rgb*(luz*1.12*seis(a,b,L)+vec3(.30,.34,.43)*(1.-.85*nt)*(.20+.90*seis(a,b,C)));
         if(tp==2){ float q=b.b*g.x; k*=1.-.7*smoothstep(0.,.3,q); k+=vec3(4.2,.86,.06)*pow(q,1.35)*1.8+vec3(.9,2.1,.75)*smoothstep(.46,1.,q)*2.8; } gl_FragColor=vec4(k,al); }
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

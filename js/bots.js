@@ -42,7 +42,7 @@ export class Bots {
   livre(p) { return livreProximo(this.j.W, p.x, p.z) || p; }
   pensar(a) {
     const j = this.j, b = a.b, z = j.z, W = j.W, lim = Math.min(170, j.visao(a)), acha = Math.min(this.longa(a) ? 125 : 95, lim); let m = null, md = 1e9; b.dentro = abrigado(W, a.x, a.z, .3);
-    for (const q of j.atores) { if (q.time === a.time || !j.vivo(q)) continue; const d = dst(a, q), p = d + (q.st === 'caido' ? 60 : 0) - (q === b.alvo ? 15 : 0) + (q.cr > .5 && d > 30 ? 20 : 0) - (q.b?.alvo === a ? 12 : 0); if (d > (b.manso && q.bot ? 22 : acha) && q !== b.alvo || p > md || d > lim || (b.manso && q.bot && d > 40)) continue; if (!this.ve(a, q, d)) continue; md = p; m = q; }
+    for (const q of j.atores) { if (q.time === a.time || !j.vivo(q)) continue; const d = dst(a, q), p = d + (q.st === 'caido' ? 60 : 0) - (q === b.alvo ? 15 : 0) + (q.cr > .5 && d > 30 ? 20 : 0) - (q.b?.alvo === a ? 12 : 0); if (j.noite > .3 && !q.aceso && q !== b.alvo && d > 130 - 92 * j.noite && !(j.claro?.claro(q.x, q.z) > .25) && !(q.tiroT > 0)) continue; /* de noite, quem apaga o lampião some no escuro */ if (d > (b.manso && q.bot ? 22 : acha) && q !== b.alvo || p > md || d > lim || (b.manso && q.bot && d > 40)) continue; if (!this.ve(a, q, d)) continue; md = p; m = q; }
     if (m) { if (m !== b.alvo) { b.alvo = m; b.pertoT = 0; b.reag = (.35 + R() * .6 + dst(a, m) * .006) * j.dif.reag; } b.visto = 0; b.ux = m.x; b.uy = m.y; b.uz = m.z; }
     else if (b.alvo) { b.visto += .3; if (b.visto > (b.dentro ? 6 : 8) || !j.vivo(b.alvo)) { if (j.vivo(b.alvo) && a.hp > 45 && R() < .5) this.irA(a, { x: b.ux, y: b.uy, z: b.uz, busca: 1 }); b.alvo = null; b.cob = null; } }
     // companheiro caído: vem antes de tudo se não há inimigo à vista

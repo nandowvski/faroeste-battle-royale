@@ -8,7 +8,7 @@ import { WEAPONS, AMMO, HATS, JACKETS, GEAR, BOTNAMES, CHARS, DIFS, RAR, doGear,
 import { Rig, HorseRig, meiaPassada } from './anim.js';
 import { itemGeo, weaponGeo, weaponName, weaponViva, hatGeo, muzzle, skinned, PECAS, COATS } from './models.js';
 import { CHARMAT } from './render.js'; import { alca, sobe } from './balas.js';
-import { Zona, duracao } from './zona.js';
+import { Zona, duracao } from './zona.js'; import { noiteEm } from './noite.js'; import { poeLampiao } from './faca.js';
 import { Bots } from './bots.js'; import { Monta } from './monta.js';
 import { Aves } from './aves.js';
 import { clamp, damp, dampAng, lerp, rng, TAU } from './util.js';
@@ -20,7 +20,8 @@ const REDEA = new THREE.Vector3(-.07, 1.75, -.33), EU = new THREE.Euler(), QU = 
 export const tombo = h => { const te = (h.emp || 0) * .72, e = (h.inc || 0) + (h.gir || 0) + te; return { te, e, l: (e - te) * .3 + te * .7 }; };
  export const RIDE_Y = .62, TIME = { solo: 1, dupla: 2, trio: 3, esquadrao: 4 };
 const RAIO_DIN = 15; // metros alcançados pela explosão da dinamite
-export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drink: 2.4, bandage: 4, throw: 1.05, revive: 8, mapa: 1e9, bate: .85, come: 2.2, empina: 2.2, segura: 1e9, segcantil: 1e9, segband: 1e9, segbife: 1e9, escova: 2.4, feno: 2 }, ACTS = Object.keys(ACT);
+export const FACADA = 24; // pouco dano: cinco facadas para derrubar
+export const ACT = { reload: 0, cycle: 0, draw: 0, pickup: .5, whistle: .9, drink: 2.4, bandage: 4, throw: 1.05, revive: 8, mapa: 1e9, bate: .85, come: 2.2, empina: 2.2, segura: 1e9, segcantil: 1e9, segband: 1e9, segbife: 1e9, escova: 2.4, feno: 2, faca: 1e9, facada: .52, bino: 1e9 }, ACTS = Object.keys(ACT);
 export const ARMAS = Object.keys(WEAPONS);
 export const frente = (yaw, p = 0) => [-Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)];
 const G_ = (t, r) => GEAR[t + (r ? '-' + r : '')];
@@ -173,7 +174,7 @@ export class Jogo {
   // quem vence usando um bot não fica com a vitória: ela vai para a última pessoa que ficou viva com o próprio personagem
   ultimaPessoa(time) { const T = this.atores.filter(a => a.time === time); if (T.some(a => a.gente) || !T.some(a => a.dono && this.vivo(a))) return null; const u = this.atores.filter(a => a.gente).sort((a, b) => b.saiuT - a.saiuT)[0]; return u && !u.bot ? u.id : null; }
   // ---------- fatos ----------
-  ev_dano(d) { const a = this.atores[d.a]; a.hp = d.h; if (a.rig) a.rig.flinch = 1; a.apanhou = this.t; }
+  ev_dano(d) { const a = this.atores[d.a]; if (d.w === 'faca') this.audio.tocar('carne', this.pos(a)); a.hp = d.h; if (a.rig) a.rig.flinch = 1; a.apanhou = this.t; }
   ev_cai(d) { const a = this.atores[d.a]; a.mon = null; a.st = 'caido'; a.dor = d.z || 0; a.hp = 100; a.act = null; if (a.cav !== null) this.soltarDoCavalo(a); this.audio.tocar('cair', this.pos(a)); this.feed(d); }
   ev_morre(d) { const a = this.atores[d.a]; a.mortes = (a.mortes || 0) + 1; for (const i of d.as || []) this.atores[i].assist = (this.atores[i].assist || 0) + 1; a.st = d.d ? 'duelo' : 'morto'; a.saiuT = this.t; a.hp = 0; a.act = null; a.mt = 0; a.corpo = { x: a.x, y: a.y, z: a.z, t: 0 }; if (d.ab && !this.host) this.atores[d.ab[0]].abates = d.ab[1]; this.audio.tocar('morte', this.pos(a)); this.feed(d); }
   ev_eliminado(d) { const a = this.atores[d.a]; a.st = 'morto'; a.saiuT = this.t; }
@@ -201,6 +202,16 @@ export class Jogo {
   ped_olha(d) { this.atores[d.i].olha = d.a; }
   ped_ping(d) { this.avisar('ping', d); }
   ev_ping(d) { this.atores[d.i].ping = d.p; }
+  // facada: curta, na direção do olhar, com um pouco de folga para os lados. Vale em gente e em cavalo
+  facada(a, o, f) {
+    const al = a.cav !== null ? 3.1 : 2.35, lx = Math.cos(a.yaw), lz = -Math.sin(a.yaw); let m = null; for (const [u, v] of [[0, 0], [.16, 0], [-.16, 0], [0, -.2], [0, .14], [.3, -.1], [-.3, -.1]]) { const d = [f[0] + lx * u, f[1] + v, f[2] + lz * u], l = Math.hypot(...d), q = this.raio(a, o.x, o.y, o.z, d[0] / l, d[1] / l, d[2] / l, al); if (q.alvo || q.cavalo) { m = q; break; } if (!m && q.pegou) m = q; }
+    if (!m) return null; if (m.alvo) this.pedir('hit', { i: a.id, a: m.alvo.id, v: FACADA, c: 0, w: 'faca', p: m.parte }); else if (m.cavalo) this.pedir('hit', { i: a.id, h: m.cavalo.id, v: FACADA, w: 'faca' }); return m;
+  }
+  // escovado, o cavalo corre um pouco mais (uma vez só, não soma) e fica 15 segundos sem cansar
+  ped_escovou(d) { const h = this.cavalos[d.h]; if (h && !['morto', 'sumiu'].includes(h.st)) this.avisar('escovou', d); }
+  ev_escovou(d) { const h = this.cavalos[d.h]; h.pelo = Math.max(h.pelo || 0, d.v); h.descansa = this.t + 15; this.relincha(h, .5, 1.05); }
+  ped_lamp(d) { const a = this.atores[d.i]; if (a && this.vivo(a)) this.avisar('lamp', d); }
+  ev_lamp(d) { const a = this.atores[d.i]; a.lamp = !!d.v; if (d.h != null) this.cavalos[d.h].lamp = !!d.v; this.audio.tocar('clique', { ...this.pos(a), tom: d.v ? 1.1 : .85 }); }
   ped_din(d) { this.avisar('din', d); }
   ev_din(d) { const m = new THREE.Mesh(itemGeo('dinamite'), CHARMAT); m.castShadow = true; this.S.add(m); const s = this.audio.tocar('pavio', { x: d.o[0], y: d.o[1], z: d.o[2] }); this.din.push({ ...d, x: d.o[0], y: d.o[1], z: d.o[2], v: [...d.v], t: 2.6, m, s }); }
   dinamites(dt) {
@@ -258,7 +269,7 @@ export class Jogo {
   }
   // ---------- quadro ----------
   update(dt, cam, frustum) {
-    this.orca = Math.min(1, .08 + dt * 60); this.cam = cam; const novo = this.t < 0 && this.t + dt >= 0; this.t += dt; if (novo) this.ouv.comeca?.(); if (this.zona) this.z = this.zona.em(Math.max(0, this.t)); this.dinamites(dt); this.tiros(dt); if (this.W.vidros) for (const a of this.atores) if (a.st === 'vivo' && a.cav === null) this.W.vidros.passa(a, this.W, this.cam, this.audio);
+    this.orca = Math.min(1, .08 + dt * 60); this.cam = cam; const novo = this.t < 0 && this.t + dt >= 0; this.t += dt; if (novo) this.ouv.comeca?.(); if (this.zona) this.z = this.zona.em(Math.max(0, this.t)); this.noite = this.treino ? 0 : noiteEm(clamp(this.t / this.T, 0, 1)); if (this.noite > .12 && !this.acendeu) { this.acendeu = true; /* escureceu: todos os lampiões acendem */ for (const a of this.atores) a.lamp = true; for (const h of this.cavalos) h.lamp = true; this.ouv.anoitece?.(); } this.dinamites(dt); this.tiros(dt); if (this.W.vidros) for (const a of this.atores) if (a.st === 'vivo' && a.cav === null) this.W.vidros.passa(a, this.W, this.cam, this.audio);
     if (this.host && this.t > 0) {
       this.bots.update(dt); this.seg = (this.seg || 0) + dt; if (this.seg >= 1) { this.seg -= 1; this.umSegundo(); }
       for (const h of this.cavalos) if (h.r === null && h.st !== 'morto' && h.st !== 'sumiu') { if (h.sel && h.st === 'livre' && this.camPerto(h) > 260) continue; this.cavaloLivre(h, dt); }
@@ -279,11 +290,11 @@ export class Jogo {
     else if ((R.pisou || 0) !== (a.pis || 0)) { a.pis = R.pisou; if (a.passo > .3) toca = true; } else if (a.passo > meiaPassada(sp, a.cr) * 1.12) toca = true;
     if (!toca) return; a.passo = 0; const s = 1 - this.buff(a, 'sil'); this.audio.tocar(a.piso || 'passo_areia', eu ? { vol: (a.cr > .5 ? .25 : a.corre ? .6 : .5) * s } : { x: a.x, y: a.y, z: a.z, vol: (a.cr > .5 ? .3 : a.corre ? 1.25 : 1) * s }); if (a.piso !== 'passo_madeira' && a.corre) this.fx.dust(a.x, a.y, a.z, 1.1);
   }
-  veste(a) { a.rig = new Rig(a.char, a.hat, { jacket: a.jaqueta, gear: a.gear }); this.S.add(a.rig.group); }
+  veste(a) { a.rig = new Rig(a.char, a.hat, { jacket: a.jaqueta, gear: a.gear }); poeLampiao(a.rig.mesh.skeleton.bones[0], -.235, -.10, .03, CHARMAT); this.S.add(a.rig.group); }
   // o que a placa precisa receber antes de a partida começar: cada tarefa monta uma pessoa, um cavalo ou uma peça e diz o que desenhar
   *aquecer() {
     for (const a of this.atores) { if (!a.rig) this.veste(a); const g = a.rig.group; for (const l of [0, 1]) { a.rig.setLod(l); g.visible = true; yield [g]; g.visible = false; } }
-    for (const h of this.cavalos) { if (!h.rig) { h.rig = new HorseRig(h.coat); this.S.add(h.rig.group); } const g = h.rig.group; for (const l of [0, 1]) { h.rig.setLod(l); g.visible = true; yield [g]; g.visible = false; } }
+    for (const h of this.cavalos) { if (!h.rig) { h.rig = new HorseRig(h.coat); poeLampiao(h.rig.mesh.skeleton.bones[0], .34, .06, -.46, CHARMAT, 1.15); this.S.add(h.rig.group); } const g = h.rig.group; for (const l of [0, 1]) { h.rig.setLod(l); g.visible = true; yield [g]; g.visible = false; } }
     const V = new Map(), W = new Map(), poe = (id, sk) => W.set(weaponName(id, sk), [id, sk]); for (const l of this.loot.values()) { V.set([l.it.t, l.it.id, l.it.skin].join(), l.it); if (l.it.t === 'arma') poe(l.it.id, l.it.skin); } for (const a of this.atores) for (const [k, s] of [['revolver', a.skin], ['winchester', a.win], ['escopeta', a.esc]]) poe(k, s);
     for (const it of V.values()) yield new THREE.Mesh(geoItem(it), CHARMAT); for (const [id, sk] of W.values()) { yield new THREE.Mesh(weaponGeo(id, sk, 0), CHARMAT); yield new THREE.Mesh(weaponGeo(id, sk, 1), CHARMAT); const v = skinned(weaponViva(id, sk), PECAS[WEAPONS[id].type]); yield v; v.skeleton.dispose(); }
   }
@@ -291,7 +302,7 @@ export class Jogo {
     if (a !== this.eu && !(a.bot && this.host) && a.alvo) { const q = a.alvo, k = 14; if (Math.hypot(q.x - a.x, q.z - a.z) > 12) { a.x = q.x; a.y = q.y; a.z = q.z; } const ox = a.x, oz = a.z; a.x = damp(a.x, q.x, k, dt); a.y = damp(a.y, q.y, k, dt); a.z = damp(a.z, q.z, k, dt); a.yaw = dampAng(a.yaw, q.yaw, k, dt); a.pitch = damp(a.pitch, q.pitch, k, dt); if (dt > 0) { a.vx = damp(a.vx, (a.x - ox) / dt, 12, dt); a.vz = damp(a.vz, (a.z - oz) / dt, 12, dt); } }
     if (a.mon) { const m = a.mon, pr = m.preso; if (!m.passo(dt) || a.st !== 'vivo' || m.sobe && a.cav !== m.h.id) { a.mon = null; if (!m.sobe && a.rig) a.rig.cai = .4; } if (pr && !m.preso && a.st === 'vivo' && !a.act) this.acao(a, 'draw', WEAPONS[a.arma]?.draw || .34); }
     if (a.act && a !== this.eu) { a.act.t += dt; if (a.act.t >= a.act.d && a.act.k !== 'mapa') a.act = null; } a.kick = damp(a.kick, 0, 13, dt); if (a.spin < 1) a.spin = Math.min(1, a.spin + dt / .36); a.tiroT = Math.max(0, (a.tiroT || 0) - dt);
-    let eu1 = false; const m = a.corpo, p = m || a; if (m) { m.t += dt; if (m.t > 14 && a.rig) { this.S.remove(a.rig.group); a.rig.solta(); a.rig = null; } } const d = Math.hypot(p.x - this.cam.x, p.z - this.cam.z), on = (this.vivo(a) || (m && m.t < 14)) && d < 270 && !(a === this.eu && this.primeira && !(eu1 = a.st === 'vivo' && !a.mon && a.pitch < -.42 && this.cam.y < 900));
+    let eu1 = false; const m = a.corpo, p = m || a; if (m) { m.t += dt; if (m.t > 14 && a.rig) { this.S.remove(a.rig.group); a.rig.solta(); a.rig = null; } } const d = Math.hypot(p.x - this.cam.x, p.z - this.cam.z) / (this.lupa || 1), on = (this.vivo(a) || (m && m.t < 14)) && d < 270 && !(a === this.eu && this.primeira && !(eu1 = a.st === 'vivo' && !a.mon && a.pitch < -.42 && a.act?.k !== 'bino' && this.cam.y < 900));
     if (!on) { if (a.rig) a.rig.group.visible = false; return; }
     if (!a.rig) { if (this.criou) return; this.criou = 1; this.veste(a); }
     const R = a.rig, h = a.cav !== null ? this.cavalos[a.cav] : null; R.setLod(d > 38 * QL.corpo ? 1 : 0); const vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(p.x, p.y + 1.2, p.z), 1.6)); R.group.visible = vis; if (h) { // preso à sela: a mesma posição e a mesma inclinação do cavalo, em ladeira, salto ou empinada
@@ -307,7 +318,7 @@ export class Jogo {
   quadroCavalo(h, dt, fr) {
     if (h.st === 'sumiu') return; const rd = h.r !== null ? this.atores[h.r] : null; if (!this.host && h.alvo2 && !(rd === this.eu)) { const q = h.alvo2; if (Math.hypot(q.x - h.x, q.z - h.z) > 25) { h.x = q.x; h.z = q.z; } h.x = damp(h.x, q.x, 12, dt); h.y = damp(h.y, q.y, 12, dt); h.z = damp(h.z, q.z, 12, dt); h.yaw = dampAng(h.yaw, q.yaw, 10, dt); h.vel = damp(h.vel, q.v, 8, dt); } else if (this.host && rd && !this.local(rd) && h.alvo2) { const q = h.alvo2; h.x = damp(h.x, q.x, 12, dt); h.y = damp(h.y, q.y, 12, dt); h.z = damp(h.z, q.z, 12, dt); h.yaw = dampAng(h.yaw, q.yaw, 10, dt); h.vel = q.v; }
     for (const i of [h.r, h.g]) if (i !== null && this.atores[i] !== undefined) { const a = this.atores[i]; a.x = h.x; a.y = h.y; a.z = h.z; const f = frente(h.yaw); a.vx = f[0] * h.vel; a.vz = f[2] * h.vel; }
-    if (h.st === 'morto') { h.mt = (h.mt || 0) + dt; if (h.mt > 30) { if (h.rig) this.S.remove(h.rig.group); h.st = 'sumiu'; return; } } const d = Math.hypot(h.x - this.cam.x, h.z - this.cam.z); if (d > 330) { if (h.rig) h.rig.group.visible = false; return; } if (!h.rig) { if (this.criou) return; this.criou = 1; h.rig = new HorseRig(h.coat); this.S.add(h.rig.group); } const R = h.rig, vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(h.x, h.y + 1.2, h.z), 2)); R.group.visible = vis; R.group.position.set(h.x, h.y, h.z); const f = frente(h.yaw), inc = clamp((this.W.height(h.x + f[0], h.z + f[2]) - this.W.height(h.x - f[0], h.z - f[2])) / 2, -.6, .6); { const gy = this.W.height(h.x, h.z), ar = h.st !== 'morto' && (h.ar || h.y - gy > .4); if (dt > 0) { h.vyE = h.ar ? h.vy : damp(h.vyE || 0, (h.y - (h.yp ?? h.y)) / dt, 12, dt); h.yp = h.y; if (h.pouso > 0) h.pouso = Math.max(0, h.pouso - dt * 3.6); } if (h.noAr && !ar) { h.pouso = 1; for (let i = 0; i < 4; i++) this.fx.dust(h.x + (Math.random() - .5), h.y, h.z + (Math.random() - .5), 2.2); this.audio.tocar('casco', { x: h.x, y: h.y, z: h.z, vol: 1.6, tom: .8 }); } h.noAr = ar; h.gir = damp(h.gir || 0, ar ? clamp(h.vyE * .045, -.24, .26) : 0, 9, dt); }
+    if (h.st === 'morto') { h.mt = (h.mt || 0) + dt; if (h.mt > 30) { if (h.rig) this.S.remove(h.rig.group); h.st = 'sumiu'; return; } } const d = Math.hypot(h.x - this.cam.x, h.z - this.cam.z); if (d > 330) { if (h.rig) h.rig.group.visible = false; return; } if (!h.rig) { if (this.criou) return; this.criou = 1; h.rig = new HorseRig(h.coat); poeLampiao(h.rig.mesh.skeleton.bones[0], .34, .06, -.46, CHARMAT, 1.15); this.S.add(h.rig.group); } const R = h.rig, vis = d < 25 || !fr || fr.intersectsSphere(this.esf.set(V.set(h.x, h.y + 1.2, h.z), 2)); R.group.visible = vis; R.group.position.set(h.x, h.y, h.z); const f = frente(h.yaw), inc = clamp((this.W.height(h.x + f[0], h.z + f[2]) - this.W.height(h.x - f[0], h.z - f[2])) / 2, -.6, .6); { const gy = this.W.height(h.x, h.z), ar = h.st !== 'morto' && (h.ar || h.y - gy > .4); if (dt > 0) { h.vyE = h.ar ? h.vy : damp(h.vyE || 0, (h.y - (h.yp ?? h.y)) / dt, 12, dt); h.yp = h.y; if (h.pouso > 0) h.pouso = Math.max(0, h.pouso - dt * 3.6); } if (h.noAr && !ar) { h.pouso = 1; for (let i = 0; i < 4; i++) this.fx.dust(h.x + (Math.random() - .5), h.y, h.z + (Math.random() - .5), 2.2); this.audio.tocar('casco', { x: h.x, y: h.y, z: h.z, vol: 1.6, tom: .8 }); } h.noAr = ar; h.gir = damp(h.gir || 0, ar ? clamp(h.vyE * .045, -.24, .26) : 0, 9, dt); }
     if (h.relT < 2.1) h.relT += dt * h.relV; const bo = h.relT < 2 && h.st !== 'morto' ? ((n, E) => { const i = h.relT / .05, k = i | 0; return clamp(lerp(E[k] || 0, E[k + 1] || 0, i - k) / 48, 0, 1.15) ** .6; })(0, BOCA[h.relK]) : 0;
     const ac = rd?.act?.k === 'empina' && !rd.gar ? rd.act : null, eu_ = ac ? clamp(ac.t / ac.d, 0, 1) : 0, sm = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }; h.emp = ac ? sm(eu_ / .28) * sm((1 - eu_) / .3) : 0; const te = h.emp * .72;
     h.inc = damp(h.inc || 0, h.noAr ? 0 : Math.atan(inc), 6, dt); R.group.rotation.set(h.inc + h.gir + te, h.yaw, 0, 'YXZ'); if (te) R.group.position.set(h.x - f[0] * .55 * (1 - Math.cos(te)), h.y + .55 * Math.sin(te), h.z - f[2] * .55 * (1 - Math.cos(te))); R.setLod(d > 45 * QL.corpo ? 1 : 0);
@@ -331,7 +342,7 @@ export class Jogo {
   // ---------- rede: retratos ----------
   meu() { const a = this.eu, h = a.cav !== null && !a.gar ? this.cavalos[a.cav] : null, q = v => Math.round(v * 100) / 100; return [q(a.x), q(a.y), q(a.z), q(a.yaw), q(a.pitch), this.flags(a), ARMAS.indexOf(a.arma), a.act ? ACTS.indexOf(a.act.k) : -1, a.act ? q(a.act.d) : 0, ...(h ? [q(h.yaw), q(h.vel)] : [])]; }
   flags(a) { return (a.cr > .5 ? 1 : 0) | (a.corre ? 2 : 0) | (a.aim ? 4 : 0) | (a.ads ? 8 : 0) | (a.chao ? 0 : 16) | (a.cav !== null && !a.gar && this.cavalos[a.cav].bebe > 0 ? 32 : 0); }
-  aplicar(a, s) { if (a.st === 'morto' || a.st === 'duelo') return; const [x, y, z, yaw, pitch, f, w, ac, ad, hy, hv] = s; a.alvo = { x, y, z, yaw, pitch }; a.cr = f & 1 ? 1 : 0; a.corre = f & 2; a.aim = f & 4; a.ads = f & 8; a.chao = !(f & 16); if (a.cav !== null && !a.gar && !this.local(a)) this.cavalos[a.cav].bebe = f & 32 ? 1 : 0; if (ARMAS[w]) a.arma = ARMAS[w]; const k = ACTS[ac]; if (!k) a.act = null; else if (a.act?.k !== k) { this.acao(a, k, ad); if (k === 'bate') this.audio.tocar('tapa', this.pos(a)); if (k === 'empina') this.relincha(this.cavalos[a.cav], 1.6); } if (hy !== undefined && a.cav !== null && !a.gar) this.cavalos[a.cav].alvo2 = { x, y, z, yaw: hy, v: hv }; }
+  aplicar(a, s) { if (a.st === 'morto' || a.st === 'duelo') return; const [x, y, z, yaw, pitch, f, w, ac, ad, hy, hv] = s; a.alvo = { x, y, z, yaw, pitch }; a.cr = f & 1 ? 1 : 0; a.corre = f & 2; a.aim = f & 4; a.ads = f & 8; a.chao = !(f & 16); if (a.cav !== null && !a.gar && !this.local(a)) this.cavalos[a.cav].bebe = f & 32 ? 1 : 0; if (ARMAS[w]) a.arma = ARMAS[w]; const k = ACTS[ac]; if (!k) a.act = null; else if (a.act?.k !== k) { this.acao(a, k, ad); if (k === 'bate') this.audio.tocar('tapa', this.pos(a)); if (k === 'facada') this.audio.tocar('faca_golpe', this.pos(a)); if (k === 'empina') this.relincha(this.cavalos[a.cav], 1.6); } if (hy !== undefined && a.cav !== null && !a.gar) this.cavalos[a.cav].alvo2 = { x, y, z, yaw: hy, v: hv }; }
   retrato(para) { // do anfitrião para um cliente: só o que está perto dele
     const q = v => Math.round(v * 100) / 100, c = para, o = this.atores[para.olha] || para, A = [], H = []; for (const a of this.atores) { if (a === c || !this.vivo(a)) continue; if (a.time !== c.time && Math.hypot(a.x - o.x, a.z - o.z) > 420) continue; A.push([a.id, q(a.hp), q(a.x), q(a.y), q(a.z), q(a.yaw), q(a.pitch), this.flags(a), ARMAS.indexOf(a.arma), a.act ? ACTS.indexOf(a.act.k) : -1, a.act ? q(a.act.d) : 0]); } for (const h of this.cavalos) if (!['morto', 'sumiu'].includes(h.st) && h.r !== c.id && (h.dono === c.id || Math.hypot(h.x - o.x, h.z - o.z) < 420)) H.push([h.id, q(h.x), q(h.y), q(h.z), q(h.yaw), q(h.vel)]); return { t: q(this.t), h: q(c.hp), v: this.vivos, A, H };
   }

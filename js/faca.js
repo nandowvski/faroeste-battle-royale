@@ -1,0 +1,32 @@
+// Faca Bowie e binóculo: as duas peças que todo mundo leva no cinto. O cabo da faca e o corpo do binóculo ficam no eixo y, no tamanho real.
+import { THREE } from './geo.js';
+const peca = () => { const P = [], N = [], C = [], U = []; return {
+  tri(a, b, c, cor, sup, na, nb, nc) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1, f = n.map(q => q / l); for (const [p, m] of [[a, na], [b, nb], [c, nc]]) { P.push(...p); N.push(...(m || f)); C.push(...cor, 1 - sup / 12.75); U.push(0, 0, 0); } },
+  quad(a, b, c, d, cor, sup, na, nb, nc, nd) { this.tri(a, b, c, cor, sup, na, nb, nc); this.tri(a, c, d, cor, sup, na, nc, nd); },
+  // torno: anéis [y, raio x, raio z] em volta do eixo y, com centro em x0
+  torno(A, n, cor, sup, x0 = 0) { const p = (q, i) => { const a = i / n * Math.PI * 2; return [x0 + Math.sin(a) * q[1], q[0], Math.cos(a) * q[2]]; }, m = (q, r, i) => { const a = i / n * Math.PI * 2, s = (q[1] - r[1]) / ((r[0] - q[0]) || 1e-6), v = [Math.sin(a), Math.max(-4, Math.min(4, s)), Math.cos(a)], l = Math.hypot(...v); return v.map(k => k / l); }; for (let k = 0; k < A.length - 1; k++) for (let i = 0; i < n; i++) { const a = A[k], b = A[k + 1]; this.quad(p(a, i), p(a, i + 1), p(b, i + 1), p(b, i), typeof cor === 'function' ? cor(k) : cor, sup, m(a, b, i), m(a, b, i + 1), m(a, b, i + 1), m(a, b, i)); } },
+  geo() { const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['normal', N, 3], ['color', C, 4], ['aU', U, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.computeBoundingSphere(); g.computeBoundingBox(); return g; } }; };
+let FAC = null, BIN = null;
+export function geoFaca() {
+  if (FAC) return FAC; const g = peca(), ACO = [.62, .63, .66], FIO = [.86, .87, .90], LAT = [.62, .42, .14], MAD = [.17, .075, .035];
+  // cabo de madeira, mais grosso no meio, com pomo e guarda de latão; fio para -z, que é para onde os dedos apontam
+  g.torno([[-.062, .0115, .0160], [-.045, .0125, .0175], [-.015, .0130, .0185], [.020, .0120, .0165], [.050, .0112, .0150]], 14, MAD, 3); g.torno([[-.080, .001, .001], [-.078, .0115, .0155], [-.068, .0140, .0190], [-.061, .0125, .0170]], 14, LAT, 1);
+  g.torno([[.050, .001, .001], [.0501, .0125, .0360], [.0585, .0125, .0360], [.0586, .001, .001]], 16, LAT, 1); for (const y of [-.038, .028]) for (const s of [1, -1]) { const n = 8, r = .0034; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, q = t => [s * .0137, y + Math.sin(t) * r, Math.cos(t) * r], c = [s * .0146, y, 0]; s > 0 ? g.tri(c, q(b), q(a), LAT, 1) : g.tri(c, q(a), q(b), LAT, 1); } }
+  // lâmina: costas retas com a ponta recortada em curva; o chanfro desce até o fio
+  const L = .245, y0 = .058, n = 26, E = 2.6e-3; const cost = t => t < .64 ? .0205 : .0205 - .030 * ((t - .64) / .36) ** 1.0 + .0075 * Math.sin((t - .64) / .36 * Math.PI) * -1, fio = t => t < .70 ? -.0205 - .0025 * Math.sin(t / .70 * Math.PI * .5) : -.0230 + .0135 * ((t - .70) / .30) ** 2.1;
+  for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, F = t => { const c = cost(t), f = Math.min(fio(t), c), k = f + (c - f) * .46, e = E * (1 - t * .45); return { y: y0 + t * L, c, f, k, e }; }, a = F(t0), b = F(t1); for (const s of [1, -1]) { const q = (A, B, C2, D, cor) => s > 0 ? g.quad(A, B, C2, D, cor, 1) : g.quad(D, C2, B, A, cor, 1); q([s * a.e, a.y, a.c], [s * a.e, a.y, a.k], [s * b.e, b.y, b.k], [s * b.e, b.y, b.c], ACO); q([s * a.e, a.y, a.k], [0, a.y, a.f], [0, b.y, b.f], [s * b.e, b.y, b.k], FIO); } g.quad([-a.e, a.y, a.c], [a.e, a.y, a.c], [b.e, b.y, b.c], [-b.e, b.y, b.c], ACO, 1); }
+  return FAC = g.geo();
+}
+// binóculo de campanha: dois tubos de latão com couro, ocular embaixo (-y, para o olho) e objetiva em cima (+y, para longe)
+export function geoBino() {
+  if (BIN) return BIN; const g = peca(), LAT = [.60, .40, .14], COU = [.075, .045, .030], VID = [.05, .09, .13];
+  for (const s of [-1, 1]) { const x = s * .034; g.torno([[-.070, .001, .001], [-.070, .0170, .0170], [-.058, .0175, .0175], [-.056, .0125, .0125], [-.030, .0125, .0125]], 20, LAT, 1, x); g.torno([[-.030, .0155, .0155], [-.028, .0185, .0185], [.040, .0245, .0245]], 20, COU, 4, x); g.torno([[.040, .0262, .0262], [.060, .0275, .0275], [.062, .0262, .0262], [.062, .0230, .0230], [.052, .0225, .0225]], 20, LAT, 1, x); g.torno([[.052, .0226, .0226], [.055, .001, .001]], 20, VID, 7, x); }
+  for (const y of [-.022, .030]) { const a = .0045; for (const [u, v] of [[a, a], [-a, a], [-a, -a], [a, -a]]) { const p = u === v ? [[-.03, y - u, v], [.03, y - u, v], [.03, y + u, v], [-.03, y + u, v]] : [[-.03, y + v, -u], [.03, y + v, -u], [.03, y + v, u], [-.03, y + v, u]]; g.quad(...p, LAT, 1); g.quad(...p.slice().reverse(), LAT, 1); } } g.torno([[-.034, .001, .001], [-.034, .0075, .0075], [.036, .0075, .0075], [.036, .001, .001]], 12, LAT, 1); g.torno([[-.046, .001, .001], [-.046, .0105, .0105], [-.034, .0105, .0105], [-.034, .001, .001]], 14, LAT, 1);
+  return BIN = g.geo();
+}
+// lampião de querosene, pendurado no cinto e na sela
+let LAM = null; export function geoLampiao() {
+  if (LAM) return LAM; const g = peca(), F = [.055, .050, .048], V = [1, .72, .34]; g.torno([[-.085, .001, .001], [-.085, .040, .040], [-.072, .044, .044], [-.050, .040, .040], [-.044, .024, .024]], 12, F, 1); g.torno([[-.044, .024, .024], [-.018, .034, .034], [.012, .032, .032], [.036, .021, .021]], 12, V, 7); g.torno([[.036, .030, .030], [.044, .032, .032], [.056, .018, .018], [.066, .020, .020], [.074, .001, .001]], 12, F, 1);
+  for (const s of [-1, 1]) { const r = .0035, x = s * .040; for (let i = 0; i < 5; i++) { const a = i / 5 * 6.2832, b = (i + 1) / 5 * 6.2832, p = (t, y) => [x + Math.sin(t) * r, y, Math.cos(t) * r]; g.quad(p(a, -.06), p(b, -.06), p(b, .045), p(a, .045), F, 1); } } { const n = 10, r = .0025, R = .040; for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const A = q => q / n * Math.PI, p = (q, w) => { const c = R + Math.cos(w * Math.PI / 2) * r; return [Math.cos(A(q)) * c, .045 + Math.sin(A(q)) * c * 1.35, Math.sin(w * Math.PI / 2) * r]; }; g.quad(p(i, k), p(i + 1, k), p(i + 1, k + 1), p(i, k + 1), F, 1); } } return LAM = g.geo();
+}
+export function poeLampiao(osso, x, y, z, mat, e = 1) { const m = new THREE.Mesh(geoLampiao(), mat); m.position.set(x, y, z); m.scale.setScalar(e); m.castShadow = true; m.frustumCulled = false; osso.add(m); return m; }

@@ -1,5 +1,5 @@
 // Capim, moitas baixas e pedrinhas: ladrilhos de 8 m sorteados uma vez e guardados; o vento e o sumiço ao longe são da placa de vídeo.
-import { G, THREE, MATI, TEMPO, nevoa } from './geo.js';
+import { G, THREE, MATI, TEMPO, nevoa, LAMPS, QL } from './geo.js'; import { CLARAO, RUAS } from './gi.js';
 import { rng, noise, smooth } from './util.js';
 const T = 8, FUNDO = [.36, .20, .065], PONTA = [.95, .62, .22];
 function tufo(seed, n, seg, larg) { // folhas curvas, escuras no pé e douradas na ponta
@@ -14,10 +14,10 @@ export class Relva {
   constructor(W) {
     this.W = W; this.R = 62; this.tiles = new Map(); this.U = { olho: { value: new THREE.Vector3() }, alc: { value: 62 } }; this.p = { x: 1e9, z: 1e9 }; this.falta = true;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); mat.onBeforeCompile = s => {
-      nevoa(s); s.uniforms.t = TEMPO; s.uniforms.olho = this.U.olho; s.uniforms.alc = this.U.alc; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t, alc; uniform vec3 olho; varying float vA;').replace('#include <begin_vertex>', `vec3 bp=instanceMatrix[3].xyz; float d=distance(bp.xz,olho.xz), sm=1.-smoothstep(alc*.72,alc,d); vec3 transformed=position*sm; float y=position.y; vA=y;
+      nevoa(s); Object.assign(s.uniforms, CLARAO, { lamps: LAMPS }); s.uniforms.t = TEMPO; s.uniforms.olho = this.U.olho; s.uniforms.alc = this.U.alc; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t, alc; uniform vec3 olho; varying float vA;').replace('#include <begin_vertex>', `vec3 bp=instanceMatrix[3].xyz; float d=distance(bp.xz,olho.xz), sm=1.-smoothstep(alc*.72,alc,d); vec3 transformed=position*sm; float y=position.y; vA=y;
         float v=sin(t*1.7+bp.x*.21+bp.z*.13)*.5+sin(t*3.9+bp.x*.9-bp.z*.7)*.18+.35; vec2 e=vec2(.94,.34)*v*y*y*.30; e+=(bp.xz-olho.xz)/max(d,.3)*smoothstep(1.1,.35,d)*y*.7; mat3 gi=mat3(instanceMatrix); transformed.xz+=(vec3(e.x,0.,e.y)*gi).xz*sm/max(.2,dot(gi[1],gi[1]));
         float h=fract(sin(dot(floor(bp.xz*3.),vec2(12.98,78.23)))*4375.85), q=sin(bp.x*.05+1.)*sin(bp.z*.043)*.5+.5; vColor.rgb*=mix(vec3(.86,.80,.72),vec3(1.10,1.04,.92),h)*mix(vec3(1.),vec3(.80,.92,.70),q*.7);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vA;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;').replace('#include <opaque_fragment>', `{ float b=pow(max(dot(normalize(-vViewPosition),(viewMatrix*vec4(solD,0.)).xyz),0.),3.); outgoingLight+=diffuseColor.rgb*solC*b*smoothstep(.05,.5,vA)*1.1; } outgoingLight*=.62+.38*smoothstep(0.,.28,vA);\n#include <opaque_fragment>`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vA; uniform vec4 lamps[6];\n#define LN ${QL.lamps}\n${RUAS}`).replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;').replace('#include <opaque_fragment>', `{ float b=pow(max(dot(normalize(-vViewPosition),(viewMatrix*vec4(solD,0.)).xyz),0.),3.); outgoingLight+=diffuseColor.rgb*solC*b*smoothstep(.05,.5,vA)*1.1; } { vec3 wP=cameraPosition-transpose(mat3(viewMatrix))*vViewPosition; float lp=ruas(wP,1.); for(int i=0;i<LN;i++) lp+=lampada(lamps[i],wP,vec3(0.,1.,0.)); outgoingLight+=diffuseColor.rgb*lp/(1.+lp*.55)*vec3(1.,.60,.26)*.45; } outgoingLight*=.62+.38*smoothstep(0.,.28,vA);\n#include <opaque_fragment>`);
     };
     const faz = (g, n, m) => { const q = new THREE.InstancedMesh(g, m, n); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.frustumCulled = false; q.count = 0; q.receiveShadow = true; q.castShadow = false; W.group.add(q); return q; };
     this.perto = faz(tufo(3, 16, 3, .016), 2600, mat); this.longe = faz(tufo(5, 7, 1, .034), 7000, mat);

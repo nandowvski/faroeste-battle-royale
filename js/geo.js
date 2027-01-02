@@ -213,7 +213,7 @@ export const LUZES = `
   #if NUM_HEMI_LIGHTS > 0
   { vec3 wn=normalize(vWN), nW=normalize((vec4(normal,0.)*viewMatrix).xyz), L=vec3(0.); float fora=1.; irradiance=gi(irradiance,vWP,wn,nW,fora);
     #ifdef LN
-    for(int i=0;i<LN;i++){ vec3 d=lamps[i].xyz-vWP; float q=max(0.,1.-dot(d,d)/(lamps[i].w*lamps[i].w+.001)); L+=q*q*(.45+.55*max(dot(nW,normalize(d)),0.)); } reflectedLight.indirectDiffuse+=L*vec3(1.,.60,.26)*.8*fora*diffuseColor.rgb;
+    for(int i=0;i<LN;i++) L+=lampada(lamps[i],vWP,nW); L+=ruas(vWP,nW.y); reflectedLight.indirectDiffuse+=L/(1.+L*.55)*1.25*vec3(1.,.60,.26)*fora*diffuseColor.rgb;
     #endif
     #ifdef LEVE
     reflectedLight.indirectSpecular+=irradiance*material.specularColor*(1.-.6*material.roughness)*.5; reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(6.)); }

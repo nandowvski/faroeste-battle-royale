@@ -26,7 +26,7 @@ const PONTOS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
 
 export function initHud(settings) {
   const raiz = document.getElementById('hud'); raiz.hidden = true;
-  const chuva = el('h-chuva', raiz), sangue = el('h-sangue', raiz), camNomes = el('', raiz), rotulos = Array.from({ length: 14 }, () => { const e = el('h-nome', camNomes, '<span></span><small></small>'); e.hidden = e._h = true; return e; });
+  const chuva = el('h-chuva', raiz), sangue = el('h-sangue', raiz), bino = el('h-bino', raiz, '<svg viewBox="-160 -90 320 180" preserveAspectRatio="xMidYMid slice"><path fill-rule="evenodd" d="M-400-300H400V300H-400ZM0-54.800A74 74 0 1 0 0 54.800A74 74 0 1 0 0-54.800Z"/><path class="b" d="M0-54.800A74 74 0 1 0 0 54.800A74 74 0 1 0 0-54.800Z"/></svg><b></b>'), camNomes = el('', raiz), rotulos = Array.from({ length: 14 }, () => { const e = el('h-nome', camNomes, '<span></span><small></small>'); e.hidden = e._h = true; return e; });
   const base = el('h-base', raiz);
   const canvas = (cls, pai, w, h) => { const c = el(cls, pai, '', 'canvas'); c.width = w; c.height = h; return c; };
 
@@ -213,6 +213,7 @@ export function initHud(settings) {
     ver(telando, s.telando); if (s.telando) txt(telando, 'Assistindo ' + s.telando);
     if (avisoT > 0 && (avisoT -= dt) <= 0) aviso.classList.remove('on');
 
+    ver(bino, s.bino); if (s.bino) txt(bino.lastChild, s.bino + '×');
     const m = s.mira || { visivel: false, abre: 0 }; ver(mira, m.visivel && !mapaAberto); ver(nomeAlvo, m.alvo); if (m.alvo) txt(nomeAlvo, m.alvo);
     if (m.visivel) {
       const cfg = m.alvo ? { ...settings.mira, cor: '#ff2f22', opacidade: 1 } : settings.mira, ab = Math.round(Math.max(0, Math.min(1, m.abre)) * 40) / 40, k = `${ab}|${cfg.estilo}|${cfg.cor}|${cfg.tamanho}|${cfg.abertura}|${cfg.espessura}|${cfg.ponto}|${cfg.contorno}|${cfg.opacidade}`;

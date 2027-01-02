@@ -1,11 +1,12 @@
 // Mãos e armas em primeira pessoa: dedos de verdade, recarga bala a bala, saque, mira, coice e itens.
 // Tudo no espaço da câmera (x direita, y cima, -z frente). A mão esquerda é a direita espelhada.
 import { THREE } from './geo.js'; import { MAOMAT, MAOOSSO } from './render.js'; import { Mola, clamp, damp, lerp, smooth } from './util.js'; import { SEG } from './data.js'; import { models } from './assets.js';
-import { itemGeo, skinned } from './models.js'; import { DEDOS } from './dedos.js'; import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { dentada, enfaixa, gole } from './usa.js';
+import { itemGeo, skinned } from './models.js'; import { DEDOS } from './dedos.js'; import { ArmaViva, PENTE, pico, recarga } from './armas.js'; import { dentada, enfaixa, gole } from './usa.js'; import { geoFaca, geoBino } from './faca.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), qe = (x, y, z, q = Q()) => q.setFromEuler(E.set(x, y, z)), M4 = new THREE.Matrix4(), sen = Math.sin, cos = Math.cos;
 const EIXO = V(...DEDOS[4].d).normalize().cross(V(...DEDOS[4].n).normalize()).negate().normalize(), X = V(1, 0, 0), Y = V(0, 1, 0), t1 = Q(), t2 = Q(), a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), EB = V();
 // mão em cada peça: [punho, giro, dedos (indicador, médio, anelar, mínimo, polegar)]. Gerado por tools/pegadas.mjs
 const PEGA = {
+  faca: [[.029,-.006,.081], [0,.16,0], [[1.02,1.42,.95,.02],[1.06,1.46,.98,0],[1.10,1.48,.98,-.02],[1.14,1.48,.95,-.05],[.10,.86,.30,.45,.60]]],
   rev: [[0.071,0.011,0.069], [-0.399,0.385,0.005], [[.02,1.10,.40,-.10],[1.12,.74,.72,.0],[.96,.86,.72,-.02],[.74,1.0,.72,-.02],[-0.267,-0.269,-0.388,0.086,-0.106]]],
   revE: [[0.09,-0.042,0.013], [-0.312,1.182,-0.001], [[1.27,0.304,0.466,-0.011],[0.882,0.724,0.571,0.003],[0.703,0.776,0.598,0.104],[1.233,1.7,1.05,-0.125],[0.9,0.551,-0.9,-0.1,-0.136]]],
   winchester: [[0.046,0.017,0.094], [-0.42,0.309,-0.373], [[-0.1,0.383,0.877,0.13],[-0.03,1.73,1.08,0],[-0.1,1.669,1.041,-0.062],[-0.1,1.367,1.05,-0.128],[0.537,0.411,0.711,1.011,1.093]]],
@@ -136,6 +137,14 @@ export class Maos {
       this.arma.some(); this.held.visible = true; if (this.itB !== 'feno') { this.held.geometry = geoFeno(); this.itB = 'feno'; } this.itA = ''; const e = smooth(.08, .36, u), v = smooth(.86, 1, u), m = smooth(.42, .55, u) * sen(t * 15) * .006, c = 1 - smooth(.50, .86, u) * .85; P.set(.30, -.58, -.24).lerp(a5.set(.03 + bx, -.085 + by + m, -.60 - m), e * (1 - v)); qe(-.15, .12, .05, R); this.held.position.copy(P); this.held.quaternion.copy(R); this.held.scale.setScalar(Math.max(.05, c));
       HR.copy(R).multiply(qe(0, 0, -Math.PI / 2, t2)).multiply(qe(0, -.22, 0, t1)); H.set(-.005, -.020, .085).applyQuaternion(R).add(P); this.mao(0, H, HR, G.tapa, S1, 'feno', dt); fora(1); return fecha();
     } this.held.scale.setScalar(1);
+    if (k === 'faca' || k === 'facada') { // empunhada como um martelo, com a lâmina para a frente; a facada recolhe e entra reta
+      this.arma.some(); this.held.visible = true; if (this.itB !== 'faca') { this.held.geometry = geoFaca(); this.itB = 'faca'; } const e = this.entraF = Math.min(1, (this.entraF || 0) + dt * 5), q = k === 'facada', A = q ? pico(0, .24, .26, .40, u) : 0, B = q ? smooth(.24, .40, u) * (1 - smooth(.52, 1, u)) : 0;
+      P.set(.175 + bx, -.185 + by, -.44).lerp(L.set(.235, -.17, -.33), A).lerp(L.set(.10, -.150, -.60), B); P.y -= (1 - e) ** 2 * .34; qe(-.82, .30, .16, R); R.slerp(qe(-1.05, .42, .30, t2), A); R.slerp(qe(-1.18, .46, -.10, t2), B); this.held.position.copy(P); this.held.quaternion.copy(R); const d = this.em('faca', 1, P, R, H, HR); this.mao(0, H, HR, d, S1, 'faca', dt, 30); esq(); return fecha();
+    } this.entraF = 0;
+    if (k === 'bino') { // sobe com as duas mãos até o olho
+      this.arma.some(); this.held.visible = true; if (this.itB !== 'bino') { this.held.geometry = geoBino(); this.itB = 'bino'; } const e = smooth(0, .34, act.t); P.set(.02, -.40, -.34).lerp(L.set(0, -.012, -.155), e); qe(-Math.PI / 2 - .5 * (1 - e), 0, 0, R); this.held.position.copy(P); this.held.quaternion.copy(R);
+      for (const i of [0, 1]) { const g = i ? -1 : 1; H.set(g * .078, -.052, .052).add(P); this.mao(i, H, qe(.45, g * .34, g * -.95, HR), G.ninho, i ? S2 : S1, 'bino', dt, 30); } return fecha();
+    }
     if (k === 'throw') { this.arma.some(); const r = smooth(.6, 1, u); this.mao(0, H.set(.12, .02, -.52).lerp(L.set(.3, -.55, -.2), r), qe(-.5 - r * .4, .5, .2, HR), G.aberta, S1, 'solto', dt); esq(); return fecha(); }
     if (k === 'revive') { this.arma.some(); const e = Math.abs(sen(u * 40)) * .045, i = smooth(0, .05, u); this.mao(0, H.set(.055, -.14 - e - (1 - i) * .3, -.44), qe(-.75, .55, -.75, HR), G.empurra, S1, 'rev', dt); this.mao(1, L.set(-.05, -.165 - e - (1 - i) * .3, -.43), qe(-.75, -.6, .75, LR), G.empurra, S2, 'rev', dt); return fecha(); }
     if (k === 'mapa') { this.arma.some(); for (const i of [0, 1]) { const g = i ? -1 : 1; this.mao(i, H.set(g * .4, -.2, -.4), qe(.35, g * .35, g * -.35, HR), G.folha, [g * .5, -.6, -.1], 'mapa', dt); } return fecha(); }

@@ -1,9 +1,10 @@
 // Vidro das janelas: um desenho só para todas. Reflete o céu e o sol por fora, o cômodo por dentro, e estilhaça com tiro, dinamite ou alguém atravessando.
+import { CLARAO } from './gi.js';
 import { THREE, SOL, SOLC, DET, CUBO, REFLEXO } from './geo.js';
 const N = 3200, V = new THREE.Vector3();
 const ac = (i, n) => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); };
 const BARULHO = `float hh(float n){ return fract(sin(n)*43758.5453); }`;
-const LUZ = `uniform vec3 solD,solC,cT,cM,cL,fogColor; uniform float fogNear,fogFar; varying vec3 vP;
+const LUZ = `uniform float nt; uniform vec3 solD,solC,cT,cM,cL,fogColor; uniform float fogNear,fogFar; varying vec3 vP;
   vec3 ceu(vec3 r){ return mix(mix(cL,cM,smoothstep(0.,.16,r.y)),cT,smoothstep(.1,.65,r.y)); }
   vec3 nevoa(vec3 c){ float d=distance(vP,cameraPosition), f=smoothstep(fogNear,fogFar,d); f*=f*.35+.65; float s=pow(max(dot(normalize(vP-cameraPosition),solD),0.),6.); return mix(c,mix(fogColor,solC,s*.55),f); }`;
 const FIM = `\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n`;
@@ -11,7 +12,7 @@ export class Vidros {
   constructor(cena, L, U) {
     this.L = L; this.n = L.length; this.C = new Map(); this.k = 0; this.t = 0; const n = this.n, quad = () => new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3);
     L.forEach((q, i) => { q.i = i; const k = this.chave(q.x, q.z); (this.C.get(k) || this.C.set(k, []).get(k)).push(q); });
-    this.fog = cena.fog; const un = this.U = { solD: SOL, solC: SOLC, cT: U.top, cM: U.mid, cL: U.low, det: DET, fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 1e4 }, t: { value: 0 }, ...CUBO };
+    this.fog = cena.fog; const un = this.U = { solD: SOL, solC: SOLC, cT: U.top, cM: U.mid, cL: U.low, det: DET, fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 1e4 }, t: { value: 0 }, nt: CLARAO.nt, ...CUBO };
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', quad()); g.setIndex([0, 1, 2, 0, 2, 3]); const P = new Float32Array(n * 4), Q = new Float32Array(n * 4), H = new Float32Array(n * 2);
     L.forEach((q, i) => { P.set([q.x, q.y, q.z, q.e], i * 4); Q.set([q.w, q.h, 0, ac(i, 3) * 97], i * 4); }); g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 4)); this.Q = new THREE.InstancedBufferAttribute(Q, 4); this.H = new THREE.InstancedBufferAttribute(H, 2); g.setAttribute('iQ', this.Q); g.setAttribute('iH', this.H); g.instanceCount = n;
     const K = new Float32Array(n * 2); L.forEach((q, i) => K.set([q.tp || 0, q.arco || 0], i * 2)); g.setAttribute('iK', new THREE.InstancedBufferAttribute(K, 2));
@@ -41,6 +42,7 @@ export class Vidros {
           vec3 t=tinta(id)*(.55+.9*texture2D(det,z*1.9+id*7.).r)*(1.+onda*.7); float sol=pow(max(dot(-V,solD),0.),3.); vec3 tr=t*(ceu(vec3(-V.x,abs(V.y)*.6+.12,-V.z))*1.5+solC*(.42+2.2*sol)); if(!dentro) tr=t*(cM*.28+solC*.1);
           float ch=smoothstep(.017,.010,li); c=mix(tr+re*fr*.7,vec3(.030,.028,.026)*(cM+solC),ch); a=.97; }
         c=mix(c,(cM*.8+solC*.6)*.9,borda*.75); a=max(a,borda*.85);
+        if(!dentro&&nt>.01){ float cla=(.55+.45*texture2D(det,vec2(vQ.w*.37,.2)).g)*(1.-borda)*(vK.x>.5&&vK.x<1.5?.35:1.); c=mix(c,vec3(1.35,.66,.22)*cla*(.75+.5*(q.y/vQ.y+.5)),nt*.80); a=max(a,nt*.86); }
         gl_FragColor=vec4(nevoa(c/max(a,.001)),a);
         ${FIM} }`.replaceAll('pó', 'suj') })); this.m.frustumCulled = false; this.m.renderOrder = 2; this.m.name = 'vidros'; cena.add(this.m);
     // cacos: cada um é um triângulo que voa, bate no chão e fica deitado brilhando

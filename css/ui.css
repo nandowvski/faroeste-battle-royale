@@ -570,3 +570,6 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .h-placar .vi h3{color:#8ef07a}.h-placar .mo h3{color:#e07a5f}.h-placar .mo p b{color:#b9a68a}.h-placar .g,.cl .g{background:#ffc94d1c}.h-placar .eu,.cl .eu{background:#ffc94d33;outline:1px solid #ffc94d88}
 .resultado.com{width:min(70rem,95vw);display:grid;grid-template-columns:1fr 1.1fr;gap:1.6rem;align-items:stretch}.resultado .re{display:flex;flex-direction:column;gap:.4rem}.resultado aside{display:flex;flex-direction:column;min-height:0;position:relative}.resultado .cl{position:absolute;inset:3rem 0 0;overflow-y:auto;padding-right:.3rem}
 .resultado .cab{display:flex;justify-content:flex-end;gap:0;font-size:.7rem;color:#d9b57a;margin:0;padding-right:1.1rem}.resultado .cab span{width:3.2rem;text-align:center}.cl p em{width:3.2rem;text-align:center;flex:none}.cl p{padding-right:.2rem}.resultado.com .numeros{display:grid;grid-template-columns:repeat(3,1fr)}
+
+/* binóculo: duas lentes que se encontram no meio */
+.h-bino{position:absolute;inset:0;z-index:0}.h-bino[hidden]{display:none}.h-bino svg{position:absolute;inset:0;width:100%;height:100%}.h-bino path{fill:#050302}.h-bino .b{fill:none;stroke:#050302;stroke-width:5;stroke-opacity:.55}.h-bino b{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);color:#e9c07c;font-size:1.1rem;opacity:.85}

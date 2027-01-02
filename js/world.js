@@ -1,4 +1,5 @@
 // Mundo: terreno, cidades, deserto, colisão e raios.
+import { CLARAO } from './gi.js';
 import { G, MAT, TMAT, SPLAT, LAMPS, DET, SOL, SOLC, TEMPO, K, nevoa, detail, THREE, lin } from './geo.js';
 import { rng, noise, fbm, smooth, lerp, clamp } from './util.js';
 import { Site, SIGNS } from './buildings.js';
@@ -274,13 +275,14 @@ export class World {
     const q = this.pocaM = new THREE.Mesh(g, m); q.matrixAutoUpdate = false; q.receiveShadow = true; q.name = 'cochos'; this.group.add(q);
   }
   sky() { // céu pintado: três faixas de cor, sol com halo e nuvens que andam, iluminadas do lado do sol
-    this.skyU = { top: { value: new THREE.Color(0x3f8fd2) }, mid: { value: new THREE.Color(0x8cc3e6) }, low: { value: new THREE.Color(0xd6c4bf) }, sol: SOL, solc: SOLC, t: TEMPO, det: DET, nuv: { value: new THREE.Color(0x8d96a8) }, fecha: { value: 0 }, brilho: { value: 1 }, raio: { value: 0 }, po: { value: 0 }, poC: { value: new THREE.Color(0xd9a673) } };
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.9999999;}', fragmentShader: `varying vec3 d; uniform vec3 top,mid,low,sol,solc,nuv,poC; uniform float po; uniform float t,fecha,brilho,raio; uniform sampler2D det;
+    this.skyU = { top: { value: new THREE.Color(0x3f8fd2) }, mid: { value: new THREE.Color(0x8cc3e6) }, low: { value: new THREE.Color(0xd6c4bf) }, sol: SOL, solc: SOLC, t: TEMPO, det: DET, nuv: { value: new THREE.Color(0x8d96a8) }, fecha: { value: 0 }, brilho: { value: 1 }, raio: { value: 0 }, nt: CLARAO.nt, po: { value: 0 }, poC: { value: new THREE.Color(0xd9a673) } };
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.9999999;}', fragmentShader: `varying vec3 d; uniform vec3 top,mid,low,sol,solc,nuv,poC; uniform float po; uniform float t,fecha,brilho,raio,nt; uniform sampler2D det; float H(vec3 p){ return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55); }
       float N(vec2 p){ return texture2D(det,p).g*.50+texture2D(det,p*2.3+vec2(t*.0007,.3)).g*.27+texture2D(det,p*5.7+.6).g*.15+texture2D(det,p*13.1).g*.08; }
       void main(){ vec3 v=normalize(d); float h=v.y, s=max(dot(v,sol),0.); vec3 c=mix(low,mid,smoothstep(-.02,.15,h)); c=mix(c,top,smoothstep(.08,.62,h)); float claro=1.-fecha;
         c+=solc*(pow(s,5.)*.13+pow(s,40.)*.30)*claro*(1.-h*.35); c+=solc*(smoothstep(.99955,.99972,s)*26.+pow(s,900.)*2.2)*claro*brilho;
+        if(nt>.02&&h>.0){ vec3 g=v*170., i0=floor(g), f=fract(g)-.5; float r=H(i0), m=step(.9915,r), e=length(f-(vec3(H(i0+1.),H(i0+2.),H(i0+3.))-.5)*.5); c+=vec3(.85,.92,1.15)*m*smoothstep(.16,.02,e)*(.5+2.2*fract(r*977.))*(.75+.25*sin(t*3.+r*900.))*nt*nt*claro*smoothstep(.0,.2,h); float vl=texture2D(det,v.xz*.35+v.y*.2).g; c+=vec3(.16,.20,.34)*pow(max(0.,1.-abs(dot(v,normalize(vec3(.6,.35,.7))))*2.1),2.)*vl*.55*nt*claro; }
         if(h>.015){ vec2 p=v.xz/(h+.16); vec2 q=p*.052+vec2(t*.00042,t*.00016); float n=N(q), m=texture2D(det,q*.31+.17).g, lim=mix(.285,.10,fecha)-(m-.27)*.30, a=smoothstep(lim,lim+.085,n)*smoothstep(.015,.14,h);
-          if(a>.003){ vec2 L=normalize(sol.xz)*.013; float n2=N(q+L), luz=clamp(.55+(n-n2)*8.,0.,1.), gordo=smoothstep(lim,lim+.20,n); vec3 k=mix(nuv,vec3(1.18,1.10,1.0)*mix(vec3(1.),vec3(.12,.23,.12),fecha),luz*(1.-gordo*.30)); k+=vec3(.55,.95,.55)*raio*(.3+luz); k+=solc*pow(s,10.)*(1.-gordo)*1.3*claro; k=mix(k,c,smoothstep(.22,.02,h)*.75); c=mix(c,k,a*.94); } }
+          if(a>.003){ vec2 L=normalize(sol.xz)*.013; float n2=N(q+L), luz=clamp(.55+(n-n2)*8.,0.,1.), gordo=smoothstep(lim,lim+.20,n); vec3 k=mix(nuv,vec3(1.18,1.10,1.0)*mix(vec3(1.),vec3(.12,.23,.12),fecha),luz*(1.-gordo*.30)); k*=mix(1.,.085,nt*(1.-fecha)); k+=vec3(.55,.95,.55)*raio*(.3+luz); k+=solc*pow(s,10.)*(1.-gordo)*1.3*claro; k=mix(k,c,smoothstep(.22,.02,h)*.75); c=mix(c,k,a*.94); } }
         c+=vec3(.10,.18,.10)*raio; { float al=texture2D(det,normalize(v.xz+1e-5)*.55+vec2(h*.5-t*.004,h*.8)).g; float k=po*smoothstep(.10+po*.62,-.02,h-(al-.27)*.25*po); c=mix(c,poC*(1.+pow(s,8.)*.9)+solc*pow(s,24.)*.5,clamp(k,0.,1.)); } gl_FragColor=vec4(min(c,vec3(24.)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -298,7 +300,7 @@ export class World {
     const V = this.view, u = this.ulod ||= [1e9, 1e9, 0]; if (Math.hypot(p.x - u[0], p.z - u[1]) > 1 || V !== u[2]) { u[0] = p.x; u[1] = p.z; u[2] = V; for (const c of this.chunks) { const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)); c.near.visible = d < 400; c.far.visible = !c.near.visible && d < V + 200; }
     for (const s of this.sites) { const d = Math.hypot(p.x - s.x, p.z - s.z) - s.r; s.near.visible = d < 160; s.far.visible = !s.near.visible && d < V; s.nn.visible = s.inn.visible = d < 25 && s.near.visible; s.nf.visible = d < 60; if (s.sg) s.sg.visible = d < 200; }
     for (const c of this.propCells) c.m.visible = Math.hypot(p.x - c.x, p.z - c.z) < V * .42 + 140; }
-    if (this.lampL && (this.lt = (this.lt || 0) + 1) % 12 === 1) { const L = []; for (const l of this.lampL) { const d = Math.hypot(l[0] - p.x, (l[1] - p.y) * 1.5, l[2] - p.z); if (d < 60) L.push([d - l[3], l]); } L.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 6; i++) L[i] ? LAMPS.value[i].set(...L[i][1]) : LAMPS.value[i].set(0, -999, 0, 0); }
+    if (0) { const L = []; for (const l of this.lampL) { const d = Math.hypot(l[0] - p.x, (l[1] - p.y) * 1.5, l[2] - p.z); if (d < 60) L.push([d - l[3], l]); } L.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 6; i++) L[i] ? LAMPS.value[i].set(...L[i][1]) : LAMPS.value[i].set(0, -999, 0, 0); }
     this.rede.update(p); this.arvores.update(p, V * .42 + 140); this.relva.R = this.grassR; this.relva.update(p); this.skyG.position.set(p.x, 0, p.z);
   }
   // ---------- física ----------
