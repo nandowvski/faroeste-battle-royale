@@ -27,7 +27,7 @@ export class Nave {
   volta(d) {
     const j = this.j, a = j.atores[d.a], W = j.W; Object.assign(a, { hp: 100, stam: 1, x: d.x, z: d.z, y: W.height(d.x, d.z), vx: 0, vy: 0, vz: 0, act: null, corpo: null, alvo: null, cr: 0, aim: 0, ads: 0, pitch: 0, choque: 0, cho: null }); if (d.dorme) { a.et = null; a.st = 'vivo'; a.chao = true; j.ouv.etvolta?.(a, d); return; }
     const G = rng(d.s), kit = { rev: G.int(1, 1e9), win: G.int(1, 1e9) }; Object.assign(a, { arma: 'revolver_raro', ws: kit.rev, jaqueta: '', gear: '', esp: 0, kit: 0, cantilm: 0 }); a.pod = { ...a.pod, jaq: null, bandoleira: null, coldre: null, esporas: null, kit: null, cantilm: null }; a.rig?.look(a.hat, '', ''); a.raio = true; /* quem volta atira com eletricidade */ a.et = { f: 'vem', ver: false, kit }; let h = null;
-    if (d.cav && !j.semCav) { for (const o of j.cavalos) if (o.dono === a.id) o.dono = null; j.cavalos.push(h = { id: j.cavalos.length, x: d.x, z: d.z, y: a.y + 400, yaw: d.g, vel: 0, coat: 'fantasma', fantasma: true, max: 220, hp: 220, mult: 1.2, est: 0, inf: true, dono: a.id, r: null, g: null, st: 'livre', t: 0, sel: false, et: true }); }
+    if (d.cav && !j.semCav) { for (const o of j.cavalos) if (o.dono === a.id) o.dono = null; j.cavalos.push(h = { id: j.cavalos.length, x: d.x, z: d.z, y: a.y + 400, yaw: d.g, vel: 0, coat: 'fantasma', fantasma: true, senhor: a.id, ultR: a.id, max: 220, hp: 220, mult: 1.2, est: 0, inf: true, dono: a.id, r: null, g: null, st: 'livre', t: 0, sel: false, et: true }); }
     this.monta(); this.E = { k: 'volta', a, h, t0: d.t, g: d.g, x: d.x, z: d.z, y: W.height(d.x, d.z), sai: VOLTA.sai }; this.som = {}; j.ouv.etvolta?.(a, d);
   }
   // ---------- caminho no céu ----------
