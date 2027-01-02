@@ -21,7 +21,10 @@ export function charGeo(id, hat, jacket = '', fp = false, gear = '', lod = 0) {
     const P = [{ m: id + l, keep }]; if (jacket) P.push({ m: 'jq_' + jacket + (ROSTO[id].inv === 'f' ? '_f' : '') + l, keep: g => !fp || g.g === 'manga' }); if (hat && !fp) P.push({ m: 'hat_' + hat + l, at: ROSTO[id].chapeu, bone: 3 }); return merge(P);
   }); roupas.set(nova, { n: 0, v: ++vez, ch }); return nova;
 }
-export const horseGeo = (id, lod = 0) => memo('h' + id + lod, () => merge([{ m: 'cav_' + id + (lod ? '_1' : '') }]));
+export const horseGeo = (id, lod = 0) => memo('h' + id + lod, () => {
+  if (id !== 'fantasma') return merge([{ m: 'cav_' + id + (lod ? '_1' : '') }]); // o fantasma é o preto sem crina, sem cauda e sem olhos (no lugar deles vai fogo: js/fogo.js), pintado de preto fosco
+  const g = merge([{ m: 'cav_preto' + (lod ? '_1' : ''), keep: q => !['crina', 'cauda', 'olhos'].includes(q.g) }]), c = g.attributes.color; for (let i = 0; i < c.count; i++) { const m = .2126 * c.array[i * 4] + .7152 * c.array[i * 4 + 1] + .0722 * c.array[i * 4 + 2]; for (let k = 0; k < 3; k++) c.array[i * 4 + k] = m * .055 + 60; } return g;
+});
 const comPele = (m, s) => s && models.has(m + '_' + s) ? m + '_' + s : m;
 export const weaponName = (id, skin) => { const w = WEAPONS[id]; return w.type === 'escopeta' ? (w.rare ? 'escopeta_rara' : comPele('escopeta', skin)) : w.type === 'rev' ? 'rev_' + (w.skin || skin || 'cano_longo') : w.rare ? 'winchester_rara' : comPele('winchester', skin); };
 export const itemGeo = (id, lod = 0) => memo('i' + id + lod, () => merge([{ m: id + (lod && models.has(id + '_1') ? '_1' : ''), keep: g => g.t !== 'mao' }], false));

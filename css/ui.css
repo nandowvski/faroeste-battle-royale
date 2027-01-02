@@ -593,3 +593,12 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 
 /* loja com seta do mouse */
 .h-cursor.solto{z-index:9}.h-cursor.solto.on{display:block}.h-loja footer kbd{margin-left:.7rem}.h-loja footer kbd:first-child{margin-left:0}.h-loja .x{display:grid;place-items:center;padding:0;width:2rem;height:2rem;margin-left:.8rem;border:1px solid #a8763c;border-radius:.35rem;background:rgba(255,220,160,.08);color:#f4e6cb;font-size:1rem;line-height:1}.h-loja .x.on{background:#a8442c;border-color:#ffb79a}.h-loja .bf{margin-left:auto}.h-loja .li .dev{display:block;color:#a6e88f;opacity:1}
+
+/* missão na nave: contador de ETs e o véu que escurece a tela */
+.h-missao{position:absolute;left:50%;top:7%;transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;padding:.55rem 1.3rem .8rem .9rem;background:linear-gradient(160deg,rgba(4,26,18,.86),rgba(2,12,10,.86));border:1px solid #2fd07a;border-radius:.6rem;color:#d8ffe6;overflow:hidden;box-shadow:0 0 1.6rem rgba(40,230,120,.28)}
+.h-missao[hidden]{display:none}.h-missao svg{width:2rem;height:2.4rem;fill:#8fcf9f}.h-missao svg .o{fill:#03100b}.h-missao small{display:block;font-size:.68rem;letter-spacing:.16em;opacity:.8}.h-missao b{font:400 1.5rem Bevan,serif;line-height:1.1;white-space:nowrap}.h-missao>i{position:absolute;left:0;bottom:0;height:.22rem;width:0;background:#3df58e;transition:width .2s}
+.h-veu{position:fixed;inset:0;z-index:5;pointer-events:none}.h-veu[hidden]{display:none}
+
+/* choque do tiro elétrico */
+.h-choque{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);display:flex;align-items:center;gap:.55rem;padding:.35rem .9rem;background:rgba(6,18,44,.82);border:1px solid #5aa8ff;border-radius:.4rem;color:#d6e9ff;box-shadow:0 0 1.2rem rgba(70,150,255,.45)}
+.h-choque[hidden]{display:none}.h-choque svg{width:1.2rem;height:1.2rem;color:#8cc4ff;fill:#8cc4ff}.h-choque b{letter-spacing:.05em}.h-choque span{font-size:.8rem;opacity:.85}

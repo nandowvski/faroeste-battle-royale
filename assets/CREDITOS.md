@@ -39,3 +39,5 @@ Cavalos e cascos: `assets/som/CREDITOS.md`. Vozes do tutorial: `assets/voz/CREDI
 - Winchester: [Lightning Pump Action Rifle](https://opengameart.org/content/lightning-pump-action-rifle), LonesomeDucky, CC0 1.0.
 - Programa gráfico: [three.js](https://threejs.org), licença MIT.
 - Letras: Bevan, Barlow Semi Condensed e uma letra com serifa do Google Fonts, SIL Open Font License 1.1.
+
+Nave, sala, ETs, Cavalo Fantasma, fogo verde e eletricidade: feitos para o jogo (`js/nave.js`, `js/sala.js`, `js/fogo.js`, `js/eletrico.js`, `tools/et.py`). Sons e trilha da missão (`assets/nave`): sintetizados com `tools/sons_nave.py`.

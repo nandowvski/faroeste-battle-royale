@@ -50,7 +50,10 @@ for i, yy in enumerate(ys):
         else: WQ[i, j, 2] = 1
         if yy < 1.02: q = ss(1.02, .55, yy); e = .5 + .5 * np.clip(Q[i, j, 0] / .12, -1, 1); w = np.zeros(19); w[0] = 1 - q * .9; w[10] = q * .9 * e; w[13] = q * .9 * (1 - e); WQ[i, j] = w
 for _ in range(3): Q[1:-1] = (Q[:-2] + Q[2:] + 2 * Q[1:-1] + np.roll(Q, 1, 1)[1:-1] + np.roll(Q, -1, 1)[1:-1]) / 6; WQ = (np.roll(WQ, 1, 1) + np.roll(WQ, -1, 1) + 2 * WQ) / 4
-AMAR, VERD = np.array((.72, .47, .055)), np.array((.035, .20, .060)); FAIXA = lambda i, j: VERD if j % 8 in (0, 1) or i >= nv - 4 else AMAR
+AZUL, PRE_, BRA_ = np.array((.030, .135, .50)), np.array((.012, .012, .014)), np.array((.80, .79, .75)); FAIXA = lambda i, j: (PRE_ if i >= nv - 3 else BRA_) if i >= nv - 5 else PRE_ if j % 8 == 0 else BRA_ if j % 8 == 1 else AZUL
+def listra(P, T, N, W, v, cor_): # corta cada triângulo em 16 e pinta por faixas
+    for _ in range(2): a, b, c = T.T; n = len(P); m = len(T); P = np.concatenate([P, (P[a] + P[b]) / 2, (P[b] + P[c]) / 2, (P[c] + P[a]) / 2]); N = np.concatenate([N, N[a] + N[b], N[b] + N[c], N[c] + N[a]]); W = np.concatenate([W, (W[a] + W[b]) / 2, (W[b] + W[c]) / 2, (W[c] + W[a]) / 2]); v = np.concatenate([v, (v[a] + v[b]) / 2, (v[b] + v[c]) / 2, (v[c] + v[a]) / 2]); i = np.arange(m); ab, bc, ca = n + i, n + m + i, n + 2 * m + i; T = np.concatenate([np.stack(q, 1) for q in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))])
+    k = T.reshape(-1); C = np.repeat(np.array([cor_(x) for x in v[T].mean(1)]), 3, 0); N = N / (np.linalg.norm(N, axis=1)[:, None] + 1e-9); q, i1, inv = np.unique(np.round(np.concatenate([P[k], C], 1), 5), axis=0, return_index=True, return_inverse=True); k = k[i1]; return P[k], inv.reshape(-1, 3), N[k], W[k], C[i1]
 Pv, Tv, Cv, Wv = [], [], [], []; i4 = lambda i, j: (i, j % nu)
 Nq = np.cross(np.roll(Q, -1, 1) - np.roll(Q, 1, 1), np.gradient(Q, axis=0)); Nq /= np.linalg.norm(Nq, axis=2)[..., None] + 1e-9
 if (Nq * (Q - Q.mean(1, keepdims=True))).sum() < 0: Nq = -Nq
@@ -75,7 +78,7 @@ def gola(a, rr=.096):
         rr -= .004
 N = normais(P, T)
 if (N * Nb[us] * sg).sum() < 0: T = T[:, ::-1]; N = -N
-CO = np.where((wv > .09)[:, None], AMAR, VERD) * (.92 + .08 * np.sin(P @ np.array([40., 25, 60])))[:, None]; L.append(grupo('camisola', P, T, N, B0.W[us], CO, 5)); L.append(grupo('camisola', P - N * .004, T[:, ::-1], -N, B0.W[us], CO * .45, 5))
+ab_ = np.abs(P[:, 0]) * .72 + (1.5 - P[:, 1]) * .69; CO = np.tile(AZUL * .4, (len(P), 1)); L.append(grupo('camisola', P - N * .004, T[:, ::-1], -N, B0.W[us], CO, 5)); PUNHO = np.percentile(ab_[wv > .09], 35); L.append(grupo('camisola', *(lambda q: (q[0], q[1], q[2], q[3], q[4], 5))(listra(P, T, N, B0.W[us], ab_, lambda x: AZUL if x > PUNHO else PRE_ if int((PUNHO - x) / .030) % 2 else BRA_))))
 ng, mg = 72, 8; kn = 14; FO = np.zeros((kn, ng, 3))
 for j in range(ng): # do pescoço até onde o ombro começa a cair
     a = j / ng * 2 * np.pi; g0 = gola(a, .088); r0 = np.hypot(g0[0], g0[2] - ZC); hs = []
@@ -87,10 +90,10 @@ for j in range(ng): # do pescoço até onde o ombro começa a cair
 for _ in range(5): FO = (np.roll(FO, 1, 1) + np.roll(FO, -1, 1) + 2 * FO) / 4
 P = FO.reshape(-1, 3); T = np.array([t for i in range(kn - 1) for j in range(ng) for a, b, c, d in [(i * ng + j, i * ng + (j + 1) % ng, (i + 1) * ng + (j + 1) % ng, (i + 1) * ng + j)] for t in ([a, b, c], [a, c, d])]); N = normais(P, T)
 if N[:, 1].sum() < 0: T = T[:, ::-1]; N = -N
-wi = cKDTree(CP[:len(B0.W)]).query(P, 4)[1]; w = B0.W[wi].mean(1); L.append(grupo('camisola', P, T, N, w, VERD, 5)); L.append(grupo('camisola', P - N * .004, T[:, ::-1], -N, w, VERD * .45, 5)); yg = FO[0]
+wi = cKDTree(CP[:len(B0.W)]).query(P, 4)[1]; w = B0.W[wi].mean(1); ab_ = np.abs(P[:, 0]) * .72 + (1.5 - P[:, 1]) * .69; L.append(grupo('camisola', *(lambda q: (q[0], q[1], q[2], q[3], q[4], 5))(listra(P, T, N, w, ab_, lambda x: PRE_ if int((PUNHO - x) / .030) % 2 else BRA_)))); L.append(grupo('camisola', P - N * .004, T[:, ::-1], -N, w, AZUL * .4, 5)); yg = FO[0]
 P = np.array([yg[i] + np.array([np.sin(i / ng * 2 * np.pi), 0, -np.cos(i / ng * 2 * np.pi)]) * np.cos(b) * .013 + np.array([0, 1, 0]) * np.sin(b) * .013 for i in range(ng) for b in np.arange(mg) / mg * 2 * np.pi]); N = (P - np.repeat(yg, mg, 0)) / .013; T = np.array([t for i in range(ng) for j in range(mg) for a, b, c, d in [(i * mg + j, i * mg + (j + 1) % mg, (i + 1) % ng * mg + (j + 1) % mg, (i + 1) % ng * mg + j)] for t in ([a, b, c], [a, c, d])])
 if (np.cross(P[T[0, 1]] - P[T[0, 0]], P[T[0, 2]] - P[T[0, 0]]) @ N[T[0, 0]]) < 0: T = T[:, ::-1]
-w = np.zeros((len(P), 19)); w[:, 2] = 1; L.append(grupo('camisola', P, T, N, w, AMAR, 5))
+w = np.zeros((len(P), 19)); w[:, 2] = 1; L.append(grupo('camisola', P, T, N, w, AZUL, 5))
 # cabelo curto e cheio, e sobrancelhas: fio por fio, na superfície da cabeça
 ro = next(g for g in L if g['g'] == 'rosto' and len(g['p']) > 400); CAB = BVHTree.FromPolygons([tuple(p) for p in ro['p']], [tuple(int(i) for i in t) for t in ro['ix']]); C0 = np.array([0, 1.755, -.050]); rc = np.random.default_rng(7)
 def na_cabeca(d): h = CAB.ray_cast(Vector(C0 + d * .35), Vector(-d), .35); return None if h[0] is None else (np.array(h[0]), np.array(h[1]) * np.sign(np.array(h[1]) @ d))

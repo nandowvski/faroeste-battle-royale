@@ -22,6 +22,7 @@ function geoCarroca() { // frente em -z. Baú preto com frisos dourados, teto cu
 function geoRoda() { if (ROD) return ROD; const g = peca(), R = .56, n = 24, aro = (r0, r1, x, c, s) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = (t, r, u) => [u, Math.sin(t) * r, Math.cos(t) * r], na = [0, Math.sin(a), Math.cos(a)], nb = [0, Math.sin(b), Math.cos(b)]; g.quad(p(a, r1, x), p(b, r1, x), p(b, r1, -x), p(a, r1, -x), c, s, na, nb, nb, na); g.quad(p(b, r0, x), p(a, r0, x), p(a, r0, -x), p(b, r0, -x), c, s); g.quad(p(a, r0, x), p(b, r0, x), p(b, r1, x), p(a, r1, x), c, s); g.quad(p(b, r0, -x), p(a, r0, -x), p(a, r1, -x), p(b, r1, -x), c, s); } }; aro(R - .075, R - .012, .032, MAD2, 3); aro(R - .012, R, .034, [.10, .10, .11], 1); aro(.002, .085, .075, MAD, 3); aro(.002, .045, .095, OURO, 1); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; tubo(g, [[0, Math.sin(a) * .07, Math.cos(a) * .07], [0, Math.sin(a) * (R - .06), Math.cos(a) * (R - .06)]], [.022, .016], MAD2, 3, 6); } return ROD = g.geo(); }
 
 // ---------- o que ele vende ----------
+// estoque limitado: cada item sai uma vez só por vendedor, para quem comprar primeiro (v.vend guarda o que já foi)
 // preços em bifes: roupa 5, 8 ou 12; equipamento 2, 3 ou 5 (comum, raro, épico)
 const ROUPA = [5, 8, 12], EQUIP = [2, 3, 5], raridade = r => { const q = r(); return q < .25 ? 0 : q < .62 ? 1 : 2; };
 export function estoque(seed, v, fase) {
@@ -32,11 +33,11 @@ export function estoque(seed, v, fase) {
   for (let i = 0; i < 2; i++) { const id = de(HATS, raridade(r)); poe({ t: 'chapeu', id, s: s() }, HATS[id], 'hat', ROUPA, 'hat:' + id); } for (let i = 0; i < 2; i++) { const id = de(JACKETS, raridade(r)); poe({ t: 'jaqueta', id, s: s() }, JACKETS[id], 'jaq', ROUPA, 'i:jaqueta_' + id); }
   const eq = ['esporas', 'coldre', 'bandoleira', 'kit', 'cantilm'].sort(() => r() - .5).slice(0, 2); for (const t of eq) { const k = raridade(r); poe({ t, r: k, s: s() }, GEAR[t + (k ? '-' + k : '')], t, EQUIP, t === 'kit' ? 'i:bandagem' : t === 'cantilm' ? 'i:cantil' : t === 'esporas' ? 'i:esporas' : 'gear:' + t); }
   { const id = r.pick(['revolver_raro', 'winchester_rara', 'escopeta_rara']); poe({ t: 'arma', id, s: s() }, null, 'arma', ROUPA, 'w:' + id); } L.push({ k: 'escova', escova: 1, nome: 'Escova Épica', txt: 'Uma escovada: +20% de velocidade no cavalo', rar: 2, preco: 10, ic: 'escova', um: 1 });
-  return L.map(q => ({ ...q, cor: q.rar === undefined ? '#f4e6cb' : RARC[q.rar], sel: q.rar === undefined ? '' : `${SIMB[q.rar]} ${RAR[q.rar]}` }));
+  return L.map(q => ({ ...q, um: 1, cor: q.rar === undefined ? '#f4e6cb' : RARC[q.rar], sel: q.rar === undefined ? '' : `${SIMB[q.rar]} ${RAR[q.rar]}` }));
 }
 
 // tempos da cena do cantil, em segundos
-const BEBE = { pega: 1, bebeu: 4, devolve: 4.9, fala: 5.3, solta: 9, fim: 9.6 };
+const BEBE = { pega: 1, bebeu: 4, devolve: 4.9, fala: 4.1, solta: 9, fim: 9.6 };
 // o presente de quem deu água: um item lendário sorteado, com 30% de um efeito só
 export function presente(n) {
   const r = rng(n ^ 0x2f6b), s = 'Z' + r.int(1, 1e6), ep = T => r.pick(Object.keys(T).filter(i => T[i].rar === 2 && !T[i].beta)), t = r.pick(['chapeu', 'jaqueta', 'esporas', 'kit', 'cantilm', 'coldre', 'bandoleira', 'arma']);
@@ -48,8 +49,8 @@ export class Vendedores {
   }
   // pedaços de estrada sem cidade, sem rio e sem nada no caminho
   trechos(W) {
-    const S = []; for (const l of ROADS) { let P = []; const fecha = () => { if (P.length > 32) S.push(P); P = []; }; for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 4)); for (let k = 0; k < n; k++) { const [x, z] = naEstrada(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n), ok = Math.max(Math.abs(x), Math.abs(z)) < HALF - 110 && riverDist(x, z) > 30 && !TOWNS.some(t => Math.hypot(t.x - x, t.z - z) < 125) && !RANCHES.some(t => Math.hypot(t.x - x, t.z - z) < (t.r || 30) + 14) && ![[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]].some(([u, v]) => W.blocked(x + u, z + v)) && Math.abs(W.height(x + 2, z) - W.height(x - 2, z)) + Math.abs(W.height(x, z + 2) - W.height(x, z - 2)) < 2.4; if (ok) P.push([x, z]); else fecha(); } } fecha(); }
-    return S.map(P => { for (let k = 0; k < 6; k++) P = P.map((p, i) => i && i < P.length - 1 ? [(P[i - 1][0] + p[0] * 2 + P[i + 1][0]) / 4, (P[i - 1][1] + p[1] * 2 + P[i + 1][1]) / 4] : p); const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, L, n: L.at(-1) }; });
+    const S = []; for (const [rua, l] of ROADS.entries()) { let P = []; /* ROADS são só as ruas principais, as largas do mapa */ const fecha = () => { if (P.length > 32) { P.rua = rua; S.push(P); } P = []; }; for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 4)); for (let k = 0; k < n; k++) { const [x, z] = naEstrada(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n), ok = Math.max(Math.abs(x), Math.abs(z)) < HALF - 110 && riverDist(x, z) > 30 && !TOWNS.some(t => Math.hypot(t.x - x, t.z - z) < 125) && !RANCHES.some(t => Math.hypot(t.x - x, t.z - z) < (t.r || 30) + 14) && ![[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]].some(([u, v]) => W.blocked(x + u, z + v)) && Math.abs(W.height(x + 2, z) - W.height(x - 2, z)) + Math.abs(W.height(x, z + 2) - W.height(x, z - 2)) < 2.4; if (ok) P.push([x, z]); else fecha(); } } fecha(); }
+    return S.map(P => { const rua = P.rua; for (let k = 0; k < 6; k++) P = P.map((p, i) => i && i < P.length - 1 ? [(P[i - 1][0] + p[0] * 2 + P[i + 1][0]) / 4, (P[i - 1][1] + p[1] * 2 + P[i + 1][1]) / 4] : p); const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, L, n: L.at(-1), rua }; });
   }
   ponto(t, s) { const { P, L, n } = t; s = clamp(s, 0, n); let i = Math.min(P.length - 2, Math.max(0, s / n * P.length | 0)); while (i > 0 && L[i] > s) i--; while (i < P.length - 2 && L[i + 1] < s) i++; const k = (s - L[i]) / (L[i + 1] - L[i] || 1); return [P[i][0] + (P[i + 1][0] - P[i][0]) * k, P[i][1] + (P[i + 1][1] - P[i][1]) * k]; }
   // a bebida: ele recebe o cantil, bebe, devolve, agradece e só então joga o presente ao lado da carroça
@@ -58,7 +59,7 @@ export class Vendedores {
   }
   bebida(v) {
     const g = v.agua, j = this.j; if (!g) return; const t = j.t - g.t0; if (t > BEBE.devolve && !g.dev) { g.dev = 1; j.ouv.cantilVolta?.(v, g); } if (t > BEBE.fala && !g.disse) { g.disse = 1; j.ouv.vendFala?.(v, 'agua'); }
-    if (t > BEBE.solta && !g.soltou) { g.soltou = 1; const c = Math.cos(v.yaw), s = Math.sin(v.yaw), a = g.l * 1.75, b = -1.1, x = v.x + c * a + s * b, z = v.z - s * a + c * b; j.fx.puff(x, v.y + .5, z, 12, [1.5, 1.15, .5], 1.1, .16, .6, 1); if (j.host) j.ped_solta({ it: presente(g.n), x, y: j.W.height(x, z), z }); j.audio.tocar('pegar', { x, y: v.y + 1, z }); } if (t > BEBE.fim) v.agua = null;
+    if (t > BEBE.solta && !g.soltou) { g.soltou = 1; j.ouv.vendFala?.(v, 'presente'); const c = Math.cos(v.yaw), s = Math.sin(v.yaw), a = g.l * 1.75, b = -1.1, x = v.x + c * a + s * b, z = v.z - s * a + c * b; j.fx.puff(x, v.y + .5, z, 12, [1.5, 1.15, .5], 1.1, .16, .6, 1); if (j.host) j.ped_solta({ it: presente(g.n), x, y: j.W.height(x, z), z }); j.audio.tocar('pegar', { x, y: v.y + 1, z }); } if (t > BEBE.fim) v.agua = null;
   }
   // some como mágico: a fumaça cresce, cobre tudo e, quando ela evapora, não tem mais carroça
   magia(v) { const j = this.j; if (v.fora || !v.g?.visible) return; v.nev = { x: v.x, y: v.y, z: v.z, ate: j.t + 15 }; j.fx.magia(v.x, v.y, v.z, v.yaw); j.audio.tocar('vend_magica', { x: v.x - Math.sin(v.yaw), y: v.y + 1.5, z: v.z - Math.cos(v.yaw) }); }
@@ -70,15 +71,15 @@ export class Vendedores {
   // a cada fase da chuva, quem ia ficar de fora reaparece em outra estrada dentro do próximo círculo
   sorteia(fase) {
     const j = this.j, z = j.z, r = rng((j.cfg.seed ^ 0x19c3) + fase * 7919), dentro = (x, y) => !z || z.nr === undefined || Math.hypot(x - z.nx, y - z.nz) < Math.max(z.nr * .96, 20); for (const v of this.V) {
-      if (v.acabou || v.vai || v.tr >= 0 && !v.fora && !v.sai) continue; v.sai = 0; v.fum = false; const C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i) && this.T[i].P.some(p => dentro(...p))); v.fora = !C.length; if (v.fora) continue; const [tr, s] = this.longe(v, C, r, dentro); v.tr = tr; v.s = s; [v.x, v.z] = this.ponto(this.T[tr], s); v.d = r() < .5 ? 1 : -1; v.novo = true; }
+      if (v.acabou || v.vai || v.tr >= 0 && !v.fora && !v.sai) continue; v.sai = 0; v.fum = false; const C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i) && this.T[i].P.some(p => dentro(...p))); v.fora = !C.length; if (v.fora) continue; const [tr, s] = this.longe(v, C, r, dentro); v.tr = tr; v.s = s; v.fl = fase; v.vend = null; [v.x, v.z] = this.ponto(this.T[tr], s); v.d = r() < .5 ? 1 : -1; v.novo = true; }
   }
   // dos pontos de estrada sorteados, fica o que está mais longe dos outros vendedores: eles se espalham pelo mapa
   longe(v, C, r, dentro) {
-    let m = null, d = -1; for (let n = 0; n < 24; n++) { const i = r.pick(C), t = this.T[i], k = r.int(0, t.P.length - 1); if (!dentro(...t.P[k])) { if (m) continue; } const [x, z] = t.P[k]; let q = 900; for (const o of this.V) if (o !== v && !o.fora && o.tr >= 0) q = Math.min(q, Math.hypot(o.x - x, o.z - z)); q = dentro(x, z) ? q : -.5; if (q > d) { d = q; m = [i, t.L[k]]; } }
+    let m = null, d = -1; for (let n = 0; n < 40; n++) { const i = r.pick(C), t = this.T[i], k = r.int(0, t.P.length - 1); if (!dentro(...t.P[k])) { if (m) continue; } const [x, z] = t.P[k]; let q = 900; for (const o of this.V) if (o !== v && !o.fora && o.tr >= 0) q = Math.min(q, Math.hypot(o.x - x, o.z - z)); if (!dentro(x, z)) q = -.5; else if (this.V.some(o => o !== v && !o.fora && o.tr >= 0 && this.T[o.tr].rua === t.rua)) q *= .25; /* cada um na sua rua, enquanto der */ if (q > d) { d = q; m = [i, t.L[k]]; } }
     return m;
   }
   // no modo de explorar o mapa ele aparece de novo em outra estrada, com mercadoria nova
-  reaparece(v) { const j = this.j, r = rng((j.cfg.seed ^ 0x5a17) + v.i * 31 + (v.vez = (v.vez || 0) + 1) * 977), C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i)); [v.tr, v.s] = this.longe(v, C.length ? C : this.T.map((t, i) => i), r, () => true); [v.x, v.z] = this.ponto(this.T[v.tr], v.s); v.d = r() < .5 ? 1 : -1; v.fora = v.acabou = v.deu = false; v.volta = 0; v.fez?.clear(); v.novo = true; v.fl = undefined; v.oi = 0; }
+  reaparece(v) { const j = this.j, r = rng((j.cfg.seed ^ 0x5a17) + v.i * 31 + (v.vez = (v.vez || 0) + 1) * 977), C = this.T.map((t, i) => i).filter(i => !this.V.some(o => o !== v && !o.fora && o.tr === i)); [v.tr, v.s] = this.longe(v, C.length ? C : this.T.map((t, i) => i), r, () => true); [v.x, v.z] = this.ponto(this.T[v.tr], v.s); v.d = r() < .5 ? 1 : -1; v.fora = v.acabou = v.deu = false; v.volta = 0; v.fez?.clear(); v.vend = null; v.novo = true; v.oi = 0; }
   get aberto() { const j = this.j; return j.explorar || this.total >= MIN_VIVOS && (j.host ? j.vivos : j.vivosRede ?? j.vivos) >= MIN_VIVOS; }
   perto(a, r) { let m = null, d = r; for (const v of this.V) { if (v.fora) continue; const q = Math.hypot(v.x - a.x, v.z - a.z); if (q < d && Math.abs(v.y - a.y) < 4) { d = q; m = v; } } return m; }
   // a carroça é sólida: empurra quem encosta
