@@ -4,7 +4,7 @@ const P = {
   config: '<circle cx="12" cy="12" r="3.2"/><path d="M10.3 2h3.4l.5 2.8 1.8.8 2.4-1.7 2.4 2.4-1.7 2.4.8 1.8 2.8.5v3.4l-2.8.5-.8 1.8 1.7 2.4-2.4 2.4-2.4-1.7-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.4 1.7-2.4-2.4 1.7-2.4-.8-1.8L1.300 13.700v-3.400l2.800-.5.800-1.800-1.700-2.400 2.400-2.400 2.400 1.700 1.800-.8z"/>',
   amigos: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6.5 7-6.5s7 2.500 7 6.500zM16 5a3.3 3.3 0 010 6.400M18 14c2.500.8 4 2.800 4 6h-3"/>',
   loja: '<path d="M5 8h14l1 13H4zM8.500 10V6.500a3.500 3.500 0 017 0V10"/>',
-  sair: '<path d="M14 4H4v16h10M9 12h12M17 8l4 4-4 4"/>',
+  encolher: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>', sair: '<path d="M14 4H4v16h10M9 12h12M17 8l4 4-4 4"/>',
   voltar: '<path d="M11 6l-6 6 6 6M5 12h15"/>', seta: '<path d="M9 5l7 7-7 7"/>', ir: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   pessoa: '<circle cx="12" cy="7.500" r="4" fill="currentColor"/><path d="M4 21c0-5 3.500-7 8-7s8 2 8 7z" fill="currentColor"/>',
   cadeado: '<rect x="5" y="10" width="14" height="11" rx="1.500" fill="currentColor"/><path d="M8 10V7a4 4 0 018 0v3"/>',

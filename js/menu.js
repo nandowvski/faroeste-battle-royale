@@ -99,7 +99,7 @@ export function initMenu(hooks = {}) {
     menu() {
       const p = account.profile, l = levelOf(p.xp);
       const item = (a, i, t) => `<button class="m-item" data-a="${a}">${ic(i)}<span>${t}</span></button>`;
-      return `${lado('')}${novaVersao ? `<div class="novidade">Saiu a versão ${novaVersao}<button class="bt ouro" data-a="renovar">Atualizar agora</button></div>` : ''}<nav class="principal">${item('jogar', 'jogar', 'JOGAR')}${item('tutorial', 'chapeu', 'TUTORIAL').replace('</button>', fezTreino() ? '</button>' : '<em class="novo-t">NOVO</em></button>')}${item('configuracoes', 'config', 'CONFIGURAÇÕES')}${item('amigos', 'amigos', 'AMIGOS')}${item('loja', 'loja', 'LOJA')}${item('sair', 'sair', 'SAIR')}</nav>
+      return `${lado('')}${novaVersao ? `<div class="novidade">Saiu a versão ${novaVersao}<button class="bt ouro" data-a="renovar">Atualizar agora</button></div>` : ''}<nav class="principal">${item('jogar', 'jogar', 'JOGAR')}${item('tutorial', 'chapeu', 'TUTORIAL').replace('</button>', fezTreino() ? '</button>' : '<em class="novo-t">NOVO</em></button>')}${item('configuracoes', 'config', 'CONFIGURAÇÕES')}${item('amigos', 'amigos', 'AMIGOS')}${item('loja', 'loja', 'LOJA')}${item('sair', 'encolher', 'SAIR')}${item('deslogar', 'sair', account.convidado ? 'ENTRAR NA CONTA' : 'DESLOGAR')}</nav>
         <div class="perfil"><div class="avatar">${ic('chapeu')}</div><div><b>${esc(p.nick)}</b><span class="nv"><b>Nível ${l.lv}</b>${account.convidado ? '<em>sem conta</em>' : ''}${l.lv < MAXLV ? `<em>${pc(l)}% para o nível ${l.lv + 1}</em>` : '<em>nível máximo</em>'}</span><div class="xp" title="${l.xp} de ${l.need} XP"><i style="width:${pc(l)}%"></i></div></div><button class="engr" data-a="configuracoes" aria-label="Configurações">${ic('config')}</button></div>
         <div class="dicas solta">${dicas(['ENTER', 'Selecionar'], ['↑↓', 'Navegar'])}</div><div class="assina">FAROESTE • BATTLE ROYALE</div>`;
     },
@@ -155,7 +155,7 @@ export function initMenu(hooks = {}) {
       const esc_ = (k, t, l) => { const [a, b] = k.split('.'); return `<div class="op"><span>${t}</span><div class="seg">${l.map(([v, n]) => `<button class="${settings[a][b] === v ? 'sel' : ''}" data-a="opc" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; };
       const abas = {
         conta: () => `<div class="conta-topo"><div><h3>NICK</h3><form class="nick"><input name="nick" value="${esc(p.nick)}" maxlength="16" spellcheck="false" autocomplete="off"><button class="bt ouro-b">Trocar nick</button></form></div>
-          <div><h3>CONTA</h3><p class="nota">${account.convidado ? 'Jogando sem conta: o progresso fica só neste navegador.' : 'Login: <b>' + esc(p.login) + '</b>'}</p><button class="bt" data-a="sair">${account.convidado ? 'Entrar ou criar conta' : 'Sair da conta'}</button></div></div>
+          <div><h3>CONTA</h3><p class="nota">${account.convidado ? 'Jogando sem conta: o progresso fica só neste navegador.' : 'Login: <b>' + esc(p.login) + '</b>'}</p><button class="bt" data-a="deslogar">${account.convidado ? 'Entrar ou criar conta' : 'Deslogar'}</button></div></div>
           <h3>PERSONAGEM</h3><div class="pers">${Object.entries(CHARS).map(([k, c]) => `<button class="${p.personagem === k ? 'sel' : ''}" data-a="pers" data-v="${k}"><canvas data-p="char:${k}" width="220" height="300"></canvas><b>${c.name}</b></button>`).join('')}</div>`,
         mira: () => `<div class="duas"><div>${esc_('mira.estilo', 'Estilo', [['cruz', 'Cruz'], ['cruz_t', 'Cruz T'], ['circulo', 'Círculo'], ['ponto', 'Ponto']])}${esc_('mira.movimento', 'Movimento', [['parada', 'Parada'], ['abre', 'Abre ao andar']])}
           <div class="op"><span>Cor</span><div class="cores">${['#ffffff', '#5dff5d', '#ffe14a', '#ff4a3a', '#4ad8ff', '#ff6ae0'].map(c => `<button class="${settings.mira.cor === c ? 'sel' : ''}" style="--c:${c}" data-a="opc" data-k="mira.cor" data-v="${c}" aria-label="Cor ${c}"></button>`).join('')}<input type="color" data-k="mira.cor" value="${settings.mira.cor}"></div></div>
@@ -262,13 +262,13 @@ export function initMenu(hooks = {}) {
     await tentar(async () => { await hooks.entrarSala?.(c); if (!sala) mostraSala({ codigo: c, anfitriao: false, jogadores: [] }); });
   }
   async function sairConta() {
-    if (!await confirmar('Sair', account.convidado ? 'Voltar para a tela de login? Seu progresso sem conta continua neste navegador.' : 'Deseja sair da sua conta?', 'Sair')) return;
+    if (!await confirmar(account.convidado ? 'Entrar na conta' : 'Deslogar', account.convidado ? 'Voltar para a tela de login? Seu progresso sem conta continua neste navegador.' : 'Deseja sair da sua conta?', account.convidado ? 'Continuar' : 'Deslogar')) return;
     if (sala) { hooks.sairSala?.(); sala = null; }
     await tentar(() => account.sair()); listaAmigos = null; modoLogin = 'entrar'; show('login');
   }
 
   const A = {
-    voltar, jogar: () => ir('jogar'), tutorial: () => ir('tutorial'), treinar: () => hooks.tutorial?.(), padraoTeclas: () => { Object.assign(settings.teclas, DEF.teclas); saveSettings(); render(true); toast('Padrão restaurado.'); }, configuracoes: () => ir('configuracoes'), amigos: () => ir('amigos'), loja: () => ir('loja'), sair: sairConta, paraLogin: sairConta, retomar,
+    voltar, jogar: () => ir('jogar'), tutorial: () => ir('tutorial'), treinar: () => hooks.tutorial?.(), padraoTeclas: () => { Object.assign(settings.teclas, DEF.teclas); saveSettings(); render(true); toast('Padrão restaurado.'); }, configuracoes: () => ir('configuracoes'), amigos: () => ir('amigos'), loja: () => ir('loja'), sair: () => { if (!hooks.sairCheia?.()) toast('O jogo já está fora da tela cheia.'); }, deslogar: sairConta, paraLogin: sairConta, retomar,
     abandonar: async () => { if (atual === 'pausa' && !await confirmar('Sair da partida', 'Você vai abandonar esta partida.', 'Sair')) return; abandonar(); },
     denovo: () => { if (op.tipo !== 'solo') { ir('jogar'); return A.tipo(op.tipo); } hide(); hooks.jogar?.({ ...op }); },
     ml: v => { modoLogin = v; render(); }, olho: (v, b) => { const i = b.parentElement.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; i.focus(); },
