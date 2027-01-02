@@ -30,6 +30,6 @@ export class Montanha {
   update(cam) { if (!this.g) return; const d = Math.hypot(cam.x - this.m.x, cam.z - this.m.z), v = d < 1100 && cam.z < 3000; this.g.visible = v; const q = Math.hypot(cam.x - this.p.x, cam.z - this.p.z); this.f.visible = v && q < 260; if (q < 45 && Math.random() < .05) { const p = this.p, s = (Math.random() - .5) * 2; this.j.gelo.ar(p.x - Math.cos(p.a) * .8 - Math.sin(p.a) * s, p.y + .3, p.z - Math.sin(p.a) * .8 + Math.cos(p.a) * s, [Math.cos(p.a) * .7, .12, Math.sin(p.a) * .7], .9, 3.2, .8); } }
   // a caverna é montada na hora: aqui só deixa os lobos baixados quando alguém chega perto
   chega(a) { if (!this.ch && this.p && Math.hypot(a.x - this.p.x, a.z - this.p.z) < 90) { this.ch = 1; carregaLobo(); } }
-  *aquecer() { if (this.g) yield [this.g, this.f]; }
+  *aquecer() { if (!this.g) return; this.g.frustumCulled = this.f.frustumCulled = false; this.g.visible = this.f.visible = true; yield [this.g, this.f]; this.g.frustumCulled = this.f.frustumCulled = true; }
   destruir() { for (const m of [this.g, this.f]) if (m) { this.j.S.remove(m); m.geometry.dispose(); m.material.dispose(); } }
 }

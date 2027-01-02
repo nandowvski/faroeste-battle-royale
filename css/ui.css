@@ -606,3 +606,4 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .h-choque[data-k=fogo]{background:rgba(48,16,4,.84);border-color:#ff8a3c;color:#ffe6cf;box-shadow:0 0 1.2rem rgba(255,110,20,.45)}.h-choque[data-k=fogo] svg{fill:#ffb066;color:#ffb066}
 .h-choque[data-k=gelo]{background:rgba(10,30,44,.84);border-color:#a9e3ff;color:#e8f8ff;box-shadow:0 0 1.2rem rgba(150,220,255,.45)}.h-choque[data-k=gelo] svg{fill:#c9efff;color:#c9efff}
 .h-missao[data-l=true] svg{display:none}.h-missao[data-l=true] i{background:#8fd6ff}
+.h-choque[data-k=agua]{background:rgba(4,30,40,.84);border-color:#5fd0e6;color:#dcf8ff;box-shadow:0 0 1.2rem rgba(60,180,210,.5)}.h-choque[data-k=agua] svg{fill:#8fe6f5;color:#8fe6f5}

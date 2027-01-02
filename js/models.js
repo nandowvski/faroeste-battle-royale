@@ -22,7 +22,7 @@ export function charGeo(id, hat, jacket = '', fp = false, gear = '', lod = 0) {
   }); roupas.set(nova, { n: 0, v: ++vez, ch }); return nova;
 }
 export const horseGeo = (id, lod = 0) => memo('h' + id + lod, () => {
-  if (id === 'fogo' || id === 'raio' || id === 'gelo') return horseGeo('fantasma', lod);
+  if (id === 'fogo' || id === 'raio' || id === 'gelo' || id === 'agua') return horseGeo('fantasma', lod);
   if (id !== 'fantasma') return merge([{ m: 'cav_' + id + (lod ? '_1' : '') }]); // o fantasma é o preto sem crina, sem cauda e sem olhos (no lugar deles vai fogo: js/fogo.js), pintado de preto fosco
   const g = merge([{ m: 'cav_preto' + (lod ? '_1' : ''), keep: q => !['crina', 'cauda', 'olhos'].includes(q.g) }]), c = g.attributes.color; for (let i = 0; i < c.count; i++) { const m = .2126 * c.array[i * 4] + .7152 * c.array[i * 4 + 1] + .0722 * c.array[i * 4 + 2]; for (let k = 0; k < 3; k++) c.array[i * 4 + k] = m * .055 + 60; } return g;
 });
