@@ -1,7 +1,7 @@
 // Menus: login, principal, jogar, amigos, loja, configurações, pausa, resultado, carregando.
 import { account, catalogo } from './account.js';
 import { settings, saveSettings, DEF, PRESETS } from './settings.js';
-import { VERSION, HATS, JACKETS, SIMB, ofertaAtual, faltaOferta, REVOLVERS, GEAR, PACKS, CHARS, RAR, RARC, MAXLV, PREMIO_NIVEL, MOEDAS_ABATE, levelOf } from './data.js';
+import { VERSION, BUILD, HATS, JACKETS, SIMB, ofertaAtual, faltaOferta, REVOLVERS, GEAR, PACKS, CHARS, RAR, RARC, MAXLV, PREMIO_NIVEL, MOEDAS_ABATE, levelOf } from './data.js';
 import { ic } from './icons.js';
 import { desenharMira } from './hud.js';
 
@@ -42,7 +42,7 @@ export function initMenu(hooks = {}) {
 
   // aba aberta há tempo continua no jogo antigo: avisa quando sai versão nova e troca os arquivos guardados
   let novaVersao = '';
-  const verVersao = async () => { try { const v = (await (await fetch('versao.txt', { cache: 'no-store' })).text()).trim(); if (/^v\d+\.\d+$/.test(v) && v !== VERSION && v !== novaVersao) { novaVersao = v; if (atual === 'menu') render(true); } } catch { } };
+  const verVersao = async () => { try { const v = (await (await fetch('versao.txt', { cache: 'no-store' })).text()).trim(); const m = /^(v\d+\.\d+) (\d+)$/.exec(v), nv = m && `${m[1]}.${m[2]}`; if (m && +m[2] > BUILD && nv !== novaVersao) { novaVersao = nv; if (atual === 'menu') render(true); } } catch { } };
   setTimeout(verVersao, 3000); setInterval(() => { if (atual) verVersao(); }, 120000);
   const renovar = async () => { const L = new Set([location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && /\.(m?js|css|bin)$/.test(u))]); await Promise.allSettled([...L].map(u => fetch(u, { cache: 'reload' }))); location.reload(); };
   function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 3200); }
@@ -64,7 +64,7 @@ export function initMenu(hooks = {}) {
   }
 
   // ---------- moldura ----------
-  const versao = `PC <u>•</u> ${VERSION}`;
+  const versao = `PC <u>•</u> ${VERSION}.${BUILD}`;
   const lado = nome => `<div class="canto">${logo()}${nome ? `<div class="secao">${nome}</div>` : ''}<div class="versao">${versao}</div></div>`;
   const dicas = (...l) => l.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
   const painel = (cls, titulo, sub, extra, corpo, rodape) => `${lado(titulo)}<section class="painel grande ${cls}">
