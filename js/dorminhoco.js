@@ -8,9 +8,12 @@ export class Dorminhoco {
   }
   update(dt, cam) {
     let b = null, d = 46; for (const q of this.L) { const e = Math.hypot(q.x - cam.x, q.z - cam.z); if (e < d) { d = e; b = q; } } if (!b) { if (this.m) this.m.visible = false; return; }
-    const m = this.m || this.monta(), s = b.sono; m.visible = true; m.position.set(...s.p); m.rotation.set(Math.PI / 2, s.yaw, 0); const t0 = this.t; this.t = (this.t + dt) % CICLO; if (this.t < t0) this.ronca(s); const a = smooth(.05, 1.6, this.t) * (1 - smooth(1.9, 3.7, this.t)), B = m.skeleton.bones; B[1].scale.set(1 + a * .02, 1, 1 + a * .13); B[2].scale.set(1 + a * .03, 1, (1 + a * .07) / (1 + a * .13)); B[3].scale.set(1 / (1 + a * .02) / (1 + a * .03), 1, 1 / (1 + a * .07)); B[3].rotation.x = .22 - a * .07;
+    const m = this.m || this.monta(), s = b.sono; m.visible = true; m.position.set(...s.p); m.rotation.set(Math.PI / 2, s.yaw, 0); const t0 = this.t; this.t = (this.t + dt) % CICLO; if (this.t < t0) this.ronca(s); this.ouve(s, cam); const a = smooth(.05, 1.6, this.t) * (1 - smooth(1.9, 3.7, this.t)), B = m.skeleton.bones; B[1].scale.set(1 + a * .02, 1, 1 + a * .13); B[2].scale.set(1 + a * .03, 1, (1 + a * .07) / (1 + a * .13)); B[3].scale.set(1 / (1 + a * .02) / (1 + a * .03), 1, 1 / (1 + a * .07)); B[3].rotation.x = .22 - a * .07;
   }
-  ronca(s) { const a = this.j.audio; if (a.dura('ronco')) a.tocar('ronco', { x: s.p[0], y: s.p[1] + .3, z: s.p[2] }); }
+  // só se ouve do segundo andar (ou da sacada); quem desce no meio do ronco deixa de ouvir
+  la(s, c) { return c.y > s.p[1] - .15 && c.y < s.p[1] + 3.5 && Math.hypot(c.x - s.p[0], c.z - s.p[2]) < 17; }
+  ouve(s, cam) { this.cam = cam; if (this.som && !this.la(s, cam)) { this.som.parar?.(.3); this.som = null; } }
+  ronca(s) { const a = this.j.audio; if (a.dura('ronco') && this.cam && this.la(s, this.cam)) this.som = a.tocar('ronco', { x: s.p[0], y: s.p[1] + .3, z: s.p[2] }); }
   // alguém na frente da porta trancada?
   porta(a) { return this.L.some(b => Math.hypot(a.x - b.sono.porta[0], a.z - b.sono.porta[2]) < 1.7 && Math.abs(a.y - b.sono.porta[1]) < 1.2); }
   *aquecer() { if (!this.L.length) return; const m = this.m || this.monta(); m.visible = true; yield [m]; m.visible = false; }

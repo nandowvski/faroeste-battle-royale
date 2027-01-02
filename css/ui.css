@@ -600,5 +600,5 @@ input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#c8955a;cursor:po
 .h-veu{position:fixed;inset:0;z-index:5;pointer-events:none}.h-veu[hidden]{display:none}
 
 /* choque do tiro elétrico */
-.h-choque{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);display:flex;align-items:center;gap:.55rem;padding:.35rem .9rem;background:rgba(6,18,44,.82);border:1px solid #5aa8ff;border-radius:.4rem;color:#d6e9ff;box-shadow:0 0 1.2rem rgba(70,150,255,.45)}
-.h-choque[hidden]{display:none}.h-choque svg{width:1.2rem;height:1.2rem;color:#8cc4ff;fill:#8cc4ff}.h-choque b{letter-spacing:.05em}.h-choque span{font-size:.8rem;opacity:.85}
+.h-choque{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);display:flex;align-items:center;gap:.55rem;padding:.35rem .9rem;background:rgba(4,30,18,.84);border:1px solid #3df58e;border-radius:.4rem;color:#d8ffe6;box-shadow:0 0 1.2rem rgba(40,230,120,.4)}
+.h-choque[hidden]{display:none}.h-choque svg{width:1.2rem;height:1.2rem;color:#6dffa6;fill:#6dffa6}.h-choque b{letter-spacing:.05em}.h-choque span{font-size:.8rem;opacity:.85}
